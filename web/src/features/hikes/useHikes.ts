@@ -60,7 +60,11 @@ export function useMarkHikeDone() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: markHikeDone,
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all }),
+    // Not awaited: the refetched hike is no longer planned, which unmounts the dialog before the callbacks given to
+    // mutate (toast, closing) could run.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.all })
+    },
   })
 }
 
