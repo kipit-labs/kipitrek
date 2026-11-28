@@ -71,7 +71,8 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
-          <Toaster richColors position="top-center" />
+          {/* Above the buttons floating at the bottom of a page on a phone: comments, the map's hike list. */}
+          <Toaster richColors mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 4rem)' }} />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
