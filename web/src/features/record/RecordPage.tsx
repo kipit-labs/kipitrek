@@ -179,7 +179,9 @@ function RecordButtons() {
   function save() {
     const name = t('record.defaultName', { date: formatDate(new Date(startedAt ?? Date.now()).toISOString()) })
     const file = new File([toGpx(segments, name)], 'recording.gpx', { type: 'application/gpx+xml' })
-    const onError = (err: unknown) => toast.error(errorMessage(err, t('record.saveFailed')))
+    // At the top, even on a phone: the recording panel fills the bottom, Save under the toast.
+    const failed = (message: string) => toast.error(message, { position: 'top-center' })
+    const onError = (err: unknown) => failed(errorMessage(err, t('record.saveFailed')))
     if (plannedId) {
       markDone.mutate(
         { id: plannedId, file },
@@ -198,7 +200,7 @@ function RecordButtons() {
       {
         onSuccess: ([result]) => {
           if (!result?.hike) {
-            toast.error(codeMessage(result?.code, result?.params, t('record.saveFailed')))
+            failed(codeMessage(result?.code, result?.params, t('record.saveFailed')))
             return
           }
           reset()
