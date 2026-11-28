@@ -38,6 +38,15 @@ test('a planned route is marked as planned', async ({ page, account: _, phone })
   await expect(page.getByText('Imported 1 planned hike')).toBeVisible()
 })
 
+test('a planned hike is marked as done', async ({ page, account: _ }) => {
+  const planned = await importGPX(page, 'route.gpx', true)
+  await page.goto(`/hikes/${planned.id}`)
+  await page.getByRole('button', { name: 'Mark as done' }).click()
+  await page.getByRole('dialog', { name: 'Mark as done' }).getByRole('button', { name: 'Mark as done' }).click()
+  await expect(page.getByText('Marked as done')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark as done' })).toBeHidden()
+})
+
 test('an invalid file is reported, not imported', async ({ page, account: _, phone }) => {
   await openNav(page, phone)
   await page.getByRole('button', { name: 'Import GPX' }).click()
