@@ -1,6 +1,6 @@
 module github.com/kipit-labs/kipitrek
 
-go 1.26.11
+go 1.26.3
 
 require (
 	github.com/fogleman/gg v1.3.0
@@ -8,7 +8,7 @@ require (
 	github.com/go-chi/httprate v0.16.0
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/google/uuid v1.6.0
-	github.com/kipit-labs/kipitid/social v0.0.0-20261129074326-a38b05843720
+	github.com/kipit-labs/kipitid/social v0.0.0-20261129080144-40665f9fd332
 	github.com/tkrajina/gpxgo v1.5.1
 	github.com/twpayne/go-geom v1.7.0
 	golang.org/x/crypto v0.57.0

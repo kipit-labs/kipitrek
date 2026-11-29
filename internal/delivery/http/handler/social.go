@@ -30,6 +30,9 @@ type SocialHandler struct {
 	users Users
 }
 
+// HikeItemPattern is where kudos and comments on a hike are served.
+const HikeItemPattern = "/api/hikes/{id}"
+
 // NewSocialHandler mounts the shared routes; hike resolves /api/hikes/{id}
 // for kudos and comments.
 func NewSocialHandler(svc *social.Service, in *social.Interactions, hike socialhttp.ItemFunc, users Users) *SocialHandler {
@@ -41,15 +44,15 @@ func NewSocialHandler(svc *social.Service, in *social.Interactions, hike socialh
 			}
 			return u.ID.String(), true
 		},
-		WriteError: func(w http.ResponseWriter, err error) { writeError(w, nil, err) },
+		WriteError: writeError,
 	}
 	mux := http.NewServeMux()
 	socialhttp.Mount(mux, svc, o)
-	socialhttp.MountItems(mux, "/api/hikes/{id}", in, hike, o)
+	socialhttp.MountItems(mux, HikeItemPattern, in, hike, o)
 	return &SocialHandler{mux: mux, svc: svc, users: users}
 }
 
-// ServeHTTP answers the shared routes; the router lists each one, behind
+// ServeHTTP answers the shared routes; the router mounts each one behind
 // kipitrek's session middleware.
 func (h *SocialHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
 

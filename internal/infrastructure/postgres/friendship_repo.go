@@ -48,7 +48,7 @@ func (r *FriendshipRepository) GetPerson(ctx context.Context, id string) (social
 	return social.Person{ID: m.ID.String(), Name: m.Name}, social.Visibility(m.Visibility), nil
 }
 
-func (r *FriendshipRepository) Get(ctx context.Context, a, b string) (social.Friendship, error) {
+func (r *FriendshipRepository) GetFriendship(ctx context.Context, a, b string) (social.Friendship, error) {
 	ids, err := parseIDs(a, b)
 	if err != nil {
 		return social.Friendship{}, err
@@ -60,7 +60,7 @@ func (r *FriendshipRepository) Get(ctx context.Context, a, b string) (social.Fri
 	return m.toSocial(), nil
 }
 
-func (r *FriendshipRepository) Create(ctx context.Context, f social.Friendship) error {
+func (r *FriendshipRepository) CreateFriendship(ctx context.Context, f social.Friendship) error {
 	ids, err := parseIDs(f.RequesterID, f.AddresseeID)
 	if err != nil {
 		return err
@@ -76,7 +76,7 @@ func (r *FriendshipRepository) Create(ctx context.Context, f social.Friendship) 
 	return err
 }
 
-func (r *FriendshipRepository) Accept(ctx context.Context, requesterID, addresseeID string, at time.Time) error {
+func (r *FriendshipRepository) AcceptFriendship(ctx context.Context, requesterID, addresseeID string, at time.Time) error {
 	ids, err := parseIDs(requesterID, addresseeID)
 	if err != nil {
 		return err
@@ -88,7 +88,7 @@ func (r *FriendshipRepository) Accept(ctx context.Context, requesterID, addresse
 	return affected(res)
 }
 
-func (r *FriendshipRepository) Delete(ctx context.Context, a, b string) error {
+func (r *FriendshipRepository) DeleteFriendship(ctx context.Context, a, b string) error {
 	ids, err := parseIDs(a, b)
 	if err != nil {
 		return err

@@ -59,7 +59,7 @@ func TestInteractionRepositoryHikes(t *testing.T) {
 	if err := repo.AddKudos(ctx, h, bo, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := repo.Counts(ctx, "", []string{h, "not-a-uuid"}); err != nil || c[h] != (social.Counts{Kudos: 1, Comments: 1}) {
+	if c, err := repo.InteractionCounts(ctx, "", []string{h, "not-a-uuid"}); err != nil || c[h] != (social.Counts{Kudos: 1, Comments: 1}) {
 		t.Errorf("Counts signed out = %+v, %v", c, err)
 	}
 
