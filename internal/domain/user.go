@@ -75,7 +75,7 @@ type UserRepository interface {
 	// no use any more. It returns ErrConflict
 	// when the account has a subject already, or the subject has an account. A person of kipitid's world with the
 	// subject who isn't on kipitrek (not Joined) is merged into the account instead: their friendships and tags move
-	// to it, theirs winning where accepted, and their user goes. owesImport sets ImportOwed in the same write.
+	// to it, theirs winning where accepted, their bans and sign-out everywhere too, and their user goes. owesImport sets ImportOwed in the same write.
 	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owesImport bool) error
 	// Settled clears ImportOwed once kipitid took the account's friendships.
 	Settled(ctx context.Context, id uuid.UUID) error

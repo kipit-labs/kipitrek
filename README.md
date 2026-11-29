@@ -80,7 +80,8 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
     kipitid doesn't hold (either side can).
   - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
-    person (their friendships and tags move to the account, theirs winning where accepted). If kipitid can't take
+    person (their friendships and tags move to the account, theirs winning where accepted, and an admin's ban on
+    them holds). If kipitid can't take
     them, the account stays linked (its password and sessions gone) but no session starts (`503`) until it has: the
     retry, or any later sign-in at kipitid, pushes the account's friendships as the sync left them, so one removed at
     kipitid meanwhile stays removed.

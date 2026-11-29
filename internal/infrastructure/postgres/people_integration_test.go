@@ -287,6 +287,10 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	if err := p.RevokeSessions(ctx, person.Subject, revoked); err != nil {
 		t.Fatal(err)
 	}
+	banned := revoked.Add(-time.Hour)
+	if err := users.SetBan(ctx, person.ID, &banned, "spam"); err != nil {
+		t.Fatal(err)
+	}
 	if err := users.LinkSubject(ctx, dee.ID, issuer, person.Subject, true); err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +307,8 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 		t.Errorf("%d tags on Dee", tags)
 	}
 	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed ||
-		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) {
+		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) ||
+		got.BannedAt == nil || !got.BannedAt.Equal(banned) || got.BanReason != "spam" {
 		t.Errorf("linked = %+v", got)
 	}
 
