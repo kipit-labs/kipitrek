@@ -1,13 +1,14 @@
 package auth
 
 import (
-	"github.com/google/uuid"
 	"context"
 	"errors"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
