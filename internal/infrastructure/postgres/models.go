@@ -25,9 +25,11 @@ type UserModel struct {
 	InvitedAt       *time.Time
 	// Issuer and Subject are who the user is at the OpenID Connect provider, unique together; NULL for an account
 	// made here (any number of them).
-	Issuer    *string   `gorm:"uniqueIndex:idx_users_issuer_subject"`
-	Subject   *string   `gorm:"uniqueIndex:idx_users_issuer_subject"`
-	CreatedAt time.Time `gorm:"not null"`
+	Issuer  *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
+	Subject *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
+	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships.
+	ImportOwedAt *time.Time
+	CreatedAt    time.Time `gorm:"not null"`
 }
 
 func (UserModel) TableName() string { return "users" }
@@ -47,6 +49,7 @@ func (m UserModel) toDomain() *domain.User {
 		InvitedAt:       m.InvitedAt,
 		Issuer:          deref(m.Issuer),
 		Subject:         deref(m.Subject),
+		ImportOwed:      m.ImportOwedAt != nil,
 		CreatedAt:       m.CreatedAt,
 	}
 }

@@ -6,7 +6,9 @@ package main
 // its /api/v1), through the real wire() on PostGIS. The client module's own journeys run against kipitid itself.
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -340,7 +342,6 @@ func TestAPIKipitidLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.sync(t)
-	cyID := a.userID(t, k, cy)
 
 	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
 	b := a.browser(t)
@@ -351,7 +352,16 @@ func TestAPIKipitidLink(t *testing.T) {
 	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusServiceUnavailable); code != kipitid.ErrUnavailable.Code {
 		t.Errorf("kipitid down: %q", code)
 	}
-	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK) // not linked: her password session goes on
+	// Linked: the password is no use any more, and no session starts until kipitid holds her friendships.
+	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	again := a.browser(t)
+	if at := again.visit(kipitid.StartPath); at.String() != appURL+"/login?error="+kipitid.ErrUnavailable.Code {
+		t.Errorf("signing in again while kipitid is down landed on %s", at)
+	}
+	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	// Meanwhile Cy unfriends her in another app: the retry mustn't bring it back.
+	unfriend(t, k, cy.Subject, deeAt.Subject)
+	a.sync(t)
 	down.Store(false)
 	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
 	var me meJSON
@@ -360,11 +370,29 @@ func TestAPIKipitidLink(t *testing.T) {
 		t.Fatalf("linked as %+v", me)
 	}
 	got := b.connections()
-	if !slices.Equal(ids(got.Friends), []string{cyID}) || !slices.Equal(ids(got.Outgoing), []string{bo.id}) {
+	if len(got.Friends) != 0 || !slices.Equal(ids(got.Outgoing), []string{bo.id}) {
 		t.Errorf("Dee's connections: %+v", got)
 	}
-	if got, want := atKipitid(k), []string{cy.Subject + ">" + deeAt.Subject + "+", deeAt.Subject + ">" + a.subject(t, bo.id)}; !slices.Equal(got, sorted(want)) {
-		t.Errorf("kipitid has %q, want %q", got, sorted(want))
+	if got, want := atKipitid(k), []string{deeAt.Subject + ">" + a.subject(t, bo.id)}; !slices.Equal(got, want) {
+		t.Errorf("kipitid has %q, want %q", got, want)
+	}
+	again.visit(kipitid.StartPath)
+	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+}
+
+// unfriend is from unfriending to at kipitid, in another app.
+func unfriend(t *testing.T, k *clienttest.Kipitid, from, to string) {
+	t.Helper()
+	body, _ := json.Marshal(kipitid.FriendshipRequest{From: from, To: to})
+	req, _ := http.NewRequest(http.MethodDelete, k.URL+"/api/v1/friendships", bytes.NewReader(body))
+	req.SetBasicAuth(k.ClientID, k.ClientSecret)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode >= 300 {
+		t.Fatalf("unfriending at kipitid: %d", res.StatusCode)
 	}
 }
 

@@ -254,7 +254,7 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := users.LinkSubject(ctx, dee.ID, issuer, person.Subject); err != nil {
+	if err := users.LinkSubject(ctx, dee.ID, issuer, person.Subject, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.GetByID(ctx, person.ID); !errors.Is(err, domain.ErrNotFound) {
@@ -269,24 +269,24 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	if tags != 1 {
 		t.Errorf("%d tags on Dee", tags)
 	}
-	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" {
+	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed {
 		t.Errorf("linked = %+v", got)
 	}
 
-	if err := users.UnlinkSubject(ctx, dee.ID, "hash"); err != nil {
+	if err := users.Settled(ctx, dee.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := users.GetByID(ctx, dee.ID); got.Subject != "" || got.Issuer != "" || got.PasswordHash != "hash" {
-		t.Errorf("unlinked = %+v", got)
+	if got, _ := users.GetByID(ctx, dee.ID); got.ImportOwed || got.Subject != person.Subject {
+		t.Errorf("settled = %+v", got)
 	}
-	if err := users.UnlinkSubject(ctx, uuid.New(), "x"); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("unlinking nobody: %v", err)
+	if err := users.Settled(ctx, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("settling nobody: %v", err)
 	}
 	// A subject someone on kipitrek has links no one else.
 	if err := users.Join(ctx, y.ID, uuid.NewString()+"@test.local", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := users.LinkSubject(ctx, dee.ID, issuer, y.Subject); !errors.Is(err, domain.ErrConflict) {
+	if err := users.LinkSubject(ctx, dee.ID, issuer, y.Subject, true); !errors.Is(err, domain.ErrConflict) {
 		t.Errorf("linking someone on kipitrek's subject: %v", err)
 	}
 	if got := relations(t, friends, y.ID); len(got) != 1 {

@@ -52,7 +52,10 @@ type User struct {
 	// Issuer and Subject are who the user is at the OpenID Connect provider (kipitid) they sign in with, a subject
 	// unique at its issuer; both "" for an account that signs in here. Such an account signs in only there.
 	Issuer, Subject string
-	CreatedAt       time.Time
+	// ImportOwed is set while kipitid has yet to take the friendships of an account the link step linked: no session
+	// starts until it has (Linked).
+	ImportOwed bool
+	CreatedAt  time.Time
 }
 
 // Joined reports whether the user is on kipitrek: false for a person of kipitid's world who never signed in here,
@@ -68,10 +71,10 @@ type UserRepository interface {
 	// no use any more. It returns ErrConflict
 	// when the account has a subject already, or the subject has an account. A person of kipitid's world with the
 	// subject who isn't on kipitrek (not Joined) is merged into the account instead: their friendships and tags move
-	// to it, theirs winning where accepted, and their user goes.
-	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error
-	// UnlinkSubject undoes LinkSubject when the link step fails after it: the account signs in here again, with hash.
-	UnlinkSubject(ctx context.Context, id uuid.UUID, hash string) error
+	// to it, theirs winning where accepted, and their user goes. owesImport sets ImportOwed in the same write.
+	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owesImport bool) error
+	// Settled clears ImportOwed once kipitid took the account's friendships.
+	Settled(ctx context.Context, id uuid.UUID) error
 	// Join gives a person of kipitid's world their email at their first sign-in here, at: they are on kipitrek from
 	// then on. ErrEmailTaken when another account has it, ErrConflict when they joined already.
 	Join(ctx context.Context, id uuid.UUID, email string, at time.Time) error

@@ -49,7 +49,7 @@ func (f *fakeUsers) GetBySubject(_ context.Context, issuer, subject string) (*do
 	return nil, domain.ErrNotFound
 }
 
-func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject string) error {
+func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject string, owesImport bool) error {
 	u, ok := f.byID[id]
 	if !ok {
 		return domain.ErrNotFound
@@ -57,16 +57,16 @@ func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject
 	if _, err := f.GetBySubject(context.Background(), issuer, subject); err == nil || u.Subject != "" {
 		return domain.ErrConflict
 	}
-	u.Issuer, u.Subject, u.PasswordHash = issuer, subject, ""
+	u.Issuer, u.Subject, u.PasswordHash, u.ImportOwed = issuer, subject, "", owesImport
 	return nil
 }
 
-func (f *fakeUsers) UnlinkSubject(_ context.Context, id uuid.UUID, hash string) error {
+func (f *fakeUsers) Settled(_ context.Context, id uuid.UUID) error {
 	u, ok := f.byID[id]
 	if !ok {
 		return domain.ErrNotFound
 	}
-	u.Issuer, u.Subject, u.PasswordHash = "", "", hash
+	u.ImportOwed = false
 	return nil
 }
 

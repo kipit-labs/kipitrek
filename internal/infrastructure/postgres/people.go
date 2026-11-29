@@ -111,7 +111,7 @@ func (r *UserRepository) Join(ctx context.Context, id uuid.UUID, email string, a
 }
 
 // LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
-func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error {
+func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owesImport bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var person UserModel
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
@@ -124,8 +124,11 @@ func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, 
 		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
 		}
-		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).
-			Updates(map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""})
+		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
+		if owesImport {
+			set["import_owed_at"] = time.Now()
+		}
+		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).Updates(set)
 		if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
 			return domain.ErrConflict
 		}
@@ -171,8 +174,8 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 	return nil
 }
 
-func (r *UserRepository) UnlinkSubject(ctx context.Context, id uuid.UUID, hash string) error {
-	return r.update(ctx, id, map[string]any{"issuer": nil, "subject": nil, "password_hash": hash})
+func (r *UserRepository) Settled(ctx context.Context, id uuid.UUID) error {
+	return r.update(ctx, id, map[string]any{"import_owed_at": nil})
 }
 
 func (r *UserRepository) Leave(ctx context.Context, id uuid.UUID, at time.Time) error {

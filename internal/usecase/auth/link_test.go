@@ -121,16 +121,16 @@ type linkRace struct {
 	before func(f *fakeUsers, id uuid.UUID)
 }
 
-func (r *linkRace) LinkSubject(ctx context.Context, id uuid.UUID, iss, subject string) error {
+func (r *linkRace) LinkSubject(ctx context.Context, id uuid.UUID, iss, subject string, owes bool) error {
 	r.before(r.fakeUsers, id)
-	return r.fakeUsers.LinkSubject(ctx, id, iss, subject)
+	return r.fakeUsers.LinkSubject(ctx, id, iss, subject, owes)
 }
 
 // A link that loses a race to another one starts no session and links nothing.
 func TestLinkOIDCRace(t *testing.T) {
 	for name, before := range map[string]func(f *fakeUsers, id uuid.UUID){
 		"the account linked to another subject": func(f *fakeUsers, id uuid.UUID) {
-			_ = f.LinkSubject(context.Background(), id, issuer, "sub-eve")
+			_ = f.LinkSubject(context.Background(), id, issuer, "sub-eve", false)
 		},
 		"the subject made an account": func(f *fakeUsers, _ uuid.UUID) {
 			_ = f.Create(context.Background(), &domain.User{ID: uuid.New(), Email: "ana2@example.com", Issuer: issuer, Subject: ana.Subject})
