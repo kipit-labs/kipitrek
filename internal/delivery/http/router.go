@@ -24,7 +24,9 @@ type Deps struct {
 	Summits *handler.SummitHandler
 	Admin   *handler.AdminHandler
 	// OIDC signs people in at the provider (kipitid); nil without one.
-	OIDC          *handler.OIDCHandler
+	OIDC *handler.OIDCHandler
+	// Poke is kipitid saying its people changed; nil unless the provider is kipitid.
+	Poke          http.HandlerFunc
 	Authenticator middleware.Authenticator
 	// Static is the built frontend (index.html at its root). Optional.
 	Static fs.FS
@@ -59,6 +61,9 @@ func NewRouter(d Deps) http.Handler {
 		deleteAccount := middleware.NewLimiter(5, time.Minute, "account deletion attempts")
 
 		r.Get("/config", d.Admin.Config)
+		if d.Poke != nil {
+			r.Post("/kipitid/poke", d.Poke)
+		}
 		r.With(register.ByIP).Post("/auth/register", d.Auth.Register)
 		r.With(loginByIP.ByIP, loginByEmail.ByEmail).Post("/auth/login", d.Auth.Login)
 		r.Post("/auth/logout", d.Auth.Logout)

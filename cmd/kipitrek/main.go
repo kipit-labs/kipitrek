@@ -10,8 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitrek/internal/delivery/http"
@@ -74,9 +76,12 @@ func run() error {
 		slog.Info("SMTP not configured: emails are not verified and no email is sent")
 	}
 
-	a, err := wire(cfg, db, mailer)
+	a, err := wire(ctx, cfg, db, mailer)
 	if err != nil {
 		return err
+	}
+	if a.puller != nil {
+		go a.puller.Run(ctx, func(err error) { slog.Warn("kipitid sync", "err", err) })
 	}
 	go purgeExpired(ctx, a.auth)
 	go refreshDerived(ctx, a.hikes)
@@ -119,10 +124,16 @@ type app struct {
 	auth    *auth.Service
 	hikes   *hike.Service
 	weather *weather.Service // nil when WEATHER_URL is empty
+	// puller keeps the copy of kipitid's people and friendships; nil unless the provider is kipitid.
+	puller *kipitid.Puller
 }
 
-// wire builds the application on db. mailer may be nil (no SMTP).
-func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
+// providerHTTP reaches the sign-in provider; nil is the client module's default. Tests make it fail.
+var providerHTTP *http.Client
+
+// wire builds the application on db. mailer may be nil (no SMTP). With kipitid as the provider, people, friendships
+// and profiles are kipitid's, and the app keeps a copy (a.puller).
+func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 	users := postgres.NewUserRepository(db)
 	sessions := postgres.NewSessionRepository(db)
 	authSvc, err := auth.NewService(
@@ -144,17 +155,36 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 	var oidcH *handler.OIDCHandler
 	if cfg.OIDCIssuer != "" {
 		oidcH = handler.NewOIDCHandler(authSvc, authH, kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID,
-			ClientSecret: cfg.OIDCClientSecret, AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure})
+			ClientSecret: cfg.OIDCClientSecret, AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure, HTTPClient: providerHTTP})
 		slog.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
 	}
 	adminSvc := admin.NewService(users, sessions, authSvc)
 	accountSvc := account.NewService(users)
-	socialSvc := social.NewService(postgres.NewFriendshipRepository(db), time.Now)
+	friendships := postgres.NewFriendshipRepository(db)
+	socialSvc := social.NewService(friendships, time.Now)
+	var friends socialhttp.Service = socialSvc
 	hikeSvc := hike.NewService(postgres.NewHikeRepository(db), gpx.NewParser(), socialSvc)
 	interactions := social.NewInteractions(socialSvc, postgres.NewInteractionRepository(db))
 	summitSvc := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(overpass.DefaultURL), hikeSvc)
 
 	a := &app{auth: authSvc, hikes: hikeSvc}
+	var poke http.HandlerFunc
+	if oidcH != nil {
+		connected, err := isKipitid(ctx, oidcH.Client())
+		if err != nil {
+			return nil, err
+		}
+		if connected {
+			a.puller = oidcH.Client().Puller(postgres.NewPeople(db, cfg.OIDCIssuer), friendships)
+			friends, poke = a.puller.Friends(socialSvc), a.puller.Poke
+			authSvc.ConnectKipitid(func(ctx context.Context, id uuid.UUID) error {
+				_, err := a.puller.Linked(ctx, id.String())
+				return err
+			})
+			accountSvc.ConnectKipitid(profiles{a.puller})
+			slog.Info("connected to kipitid: people, friends and profiles are its")
+		}
+	}
 	if cfg.WeatherURL != "" {
 		a.weather = weather.NewService(postgres.NewWeatherRepository(db), gpx.NewParser(), openmeteo.NewClient(cfg.WeatherURL))
 	}
@@ -164,7 +194,8 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 		OIDC:           oidcH,
 		Account:        handler.NewAccountHandler(accountSvc),
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
-		Social:         handler.NewSocialHandler(socialSvc, interactions, hikeSvc.Item, accountSvc),
+		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, accountSvc),
+		Poke:           poke,
 		Summits:        handler.NewSummitHandler(summitSvc),
 		Admin:          handler.NewAdminHandler(adminSvc, authSvc),
 		Authenticator:  authSvc,

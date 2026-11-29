@@ -10,12 +10,13 @@ import (
 )
 
 type UserModel struct {
-	ID           uuid.UUID `gorm:"type:uuid;primaryKey"`
-	Email        string    `gorm:"not null;uniqueIndex"`
-	Name         string    `gorm:"not null;default:''"`
-	PasswordHash string    `gorm:"not null"`
-	Visibility   string    `gorm:"not null;default:private"`
-	Language     string    `gorm:"not null;default:''"`
+	ID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	// Email is NULL for a person of kipitid's world who hasn't signed in here yet.
+	Email        *string `gorm:"uniqueIndex"`
+	Name         string  `gorm:"not null;default:''"`
+	PasswordHash string  `gorm:"not null"`
+	Visibility   string  `gorm:"not null;default:private"`
+	Language     string  `gorm:"not null;default:''"`
 	// EmailVerifiedAt is nil until the email verification link is followed.
 	EmailVerifiedAt *time.Time
 	IsAdmin         bool `gorm:"not null;default:false"`
@@ -34,7 +35,7 @@ func (UserModel) TableName() string { return "users" }
 func (m UserModel) toDomain() *domain.User {
 	return &domain.User{
 		ID:              m.ID,
-		Email:           m.Email,
+		Email:           deref(m.Email),
 		Name:            m.Name,
 		PasswordHash:    m.PasswordHash,
 		Visibility:      social.Visibility(m.Visibility),
@@ -64,6 +65,15 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+// KipitidCursorModel is how far the copy of a kipitid's people goes, one row per issuer.
+type KipitidCursorModel struct {
+	Issuer string `gorm:"primaryKey"`
+	Epoch  string `gorm:"not null"`
+	Seq    int64  `gorm:"not null"`
+}
+
+func (KipitidCursorModel) TableName() string { return "kipitid_cursors" }
 
 // FriendshipModel is a friend request; AcceptedAt is set once accepted. A
 // unique index on the unordered pair (see Migrate) allows one row per pair.

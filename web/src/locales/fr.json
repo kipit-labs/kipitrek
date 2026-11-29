@@ -200,6 +200,7 @@
     "oidc_account_invalid": "Le fournisseur de connexion n'a envoyé aucune adresse e-mail valide.",
     "reauth_required": "Par sécurité, reconnectez-vous avant de supprimer votre compte.",
     "at_provider": "Ce compte se connecte avec votre fournisseur de connexion : son mot de passe est là-bas.",
+    "kipitid_refused": "kipitid a refusé la modification. Réessayez plus tard.",
     "oidc_unavailable": "Le fournisseur de connexion est injoignable. Réessayez plus tard.",
     "oidc_expired": "Cette connexion a expiré ou a été commencée dans un autre navigateur. Recommencez.",
     "oidc_refused": "Le fournisseur de connexion a refusé la connexion."

@@ -61,6 +61,41 @@ func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject
 	return nil
 }
 
+func (f *fakeUsers) UnlinkSubject(_ context.Context, id uuid.UUID, hash string) error {
+	u, ok := f.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	u.Issuer, u.Subject, u.PasswordHash = "", "", hash
+	return nil
+}
+
+func (f *fakeUsers) Join(_ context.Context, id uuid.UUID, email string, at time.Time) error {
+	u, ok := f.byID[id]
+	switch {
+	case !ok:
+		return domain.ErrNotFound
+	case u.Joined():
+		return domain.ErrConflict
+	}
+	if _, err := f.GetByEmail(context.Background(), email); err == nil {
+		return domain.ErrEmailTaken
+	}
+	u.Email, u.CreatedAt = email, at
+	return nil
+}
+
+// Leave keeps who the user is at kipitid, nothing else.
+func (f *fakeUsers) Leave(_ context.Context, id uuid.UUID, at time.Time) error {
+	u, ok := f.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	f.byID[id] = &domain.User{ID: id, Name: u.Name, Visibility: u.Visibility, Language: u.Language, Issuer: u.Issuer,
+		Subject: u.Subject, CreatedAt: at}
+	return nil
+}
+
 func (f *fakeUsers) SetAdmin(_ context.Context, id uuid.UUID, admin bool) error {
 	u, ok := f.byID[id]
 	if !ok {

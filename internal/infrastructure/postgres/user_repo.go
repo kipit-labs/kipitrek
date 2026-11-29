@@ -22,7 +22,7 @@ func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db:
 func (r *UserRepository) Create(ctx context.Context, u *domain.User) error {
 	m := UserModel{
 		ID:              u.ID,
-		Email:           u.Email,
+		Email:           orNull(u.Email),
 		Name:            u.Name,
 		PasswordHash:    u.PasswordHash,
 		Visibility:      string(u.Visibility),
@@ -65,25 +65,6 @@ func (r *UserRepository) GetBySubject(ctx context.Context, issuer, subject strin
 		return nil, mapErr(err)
 	}
 	return m.toDomain(), nil
-}
-
-// LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
-func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error {
-	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).
-		Updates(map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""})
-	if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
-		return domain.ErrConflict
-	}
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		if _, err := r.GetByID(ctx, id); err != nil {
-			return err
-		}
-		return domain.ErrConflict
-	}
-	return nil
 }
 
 func (r *UserRepository) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error {

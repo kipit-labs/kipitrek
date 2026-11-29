@@ -22,6 +22,9 @@ type Config struct {
 	// sign in too.
 	OIDC       string `json:"oidc,omitempty"`
 	LocalLogin bool   `json:"localLogin"`
+	// Kipitid: the provider is kipitid, which keeps the people, friendships and profiles, and where accounts are
+	// deleted (deleting one here leaves kipitrek only).
+	Kipitid bool `json:"kipitid,omitempty"`
 }
 
 // AdminUser is a user as listed in the admin panel.
@@ -35,7 +38,9 @@ type AdminUser struct {
 	BanReason       string     `json:"banReason"`
 	InvitedAt       *time.Time `json:"invitedAt"`
 	// AtProvider: the provider signs the account in, and its groups decide whether it is admin.
-	AtProvider bool       `json:"atProvider,omitempty"`
+	AtProvider bool `json:"atProvider,omitempty"`
+	// Joined is false for a person of kipitid's world not on kipitrek (yet).
+	Joined     bool       `json:"joined"`
 	Hikes      int64      `json:"hikes"`
 	LastSeenAt *time.Time `json:"lastSeenAt"`
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -52,6 +57,7 @@ func NewAdminUser(u *domain.AdminUser) AdminUser {
 		BanReason:       u.BanReason,
 		InvitedAt:       u.InvitedAt,
 		AtProvider:      u.Subject != "",
+		Joined:          u.Joined(),
 		Hikes:           u.Hikes,
 		LastSeenAt:      u.LastSeenAt,
 		CreatedAt:       u.CreatedAt,
