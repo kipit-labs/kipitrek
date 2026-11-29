@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/kipit-labs/kipitid/social"
+
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -18,12 +20,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
+// writeError answers err as kipitrek's error JSON. r is only logged, and may
+// be nil (the shared social routes don't pass it).
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *domain.ValidationError
+	var se *social.Error
 	var be *domain.BannedError
 	switch {
 	case errors.As(err, &ve):
 		writeJSON(w, http.StatusBadRequest, dto.Error{Error: ve.Message, Field: ve.Field, Code: ve.Code, Params: ve.Params})
+	case errors.As(err, &se) && errors.Is(se.Kind, social.ErrInvalid):
+		writeJSON(w, http.StatusBadRequest, dto.Error{Error: se.Msg, Field: se.Field, Code: se.Code, Params: se.Params})
 	case errors.As(err, &be):
 		writeJSON(w, http.StatusForbidden, dto.Error{Error: "your account was suspended: " + be.Reason, Code: "banned", Reason: be.Reason})
 	case errors.Is(err, domain.ErrEmailDisabled):
@@ -47,7 +54,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrInvalidGPX):
 		writeJSON(w, http.StatusBadRequest, dto.Error{Error: err.Error(), Code: "invalid_gpx"})
 	default:
-		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+		args := []any{"err", err}
+		if r != nil {
+			args = append(args, "method", r.Method, "path", r.URL.Path)
+		}
+		slog.Error("request failed", args...)
 		writeJSON(w, http.StatusInternalServerError, dto.Error{Error: "internal server error", Code: "internal"})
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -17,10 +18,21 @@ import (
 // TrackTolerance is the simplification tolerance in degrees (~5m) used for map display.
 const TrackTolerance = 0.00005
 
-// Access decides whether viewer (uuid.Nil when anonymous) may see owner's hikes.
+// Access is the shared social rules (kipitid/social.Service): who sees whose
+// hikes and who is friends with whom. A viewer of "" is signed out.
 type Access interface {
-	CanView(ctx context.Context, viewer, owner uuid.UUID) (bool, error)
-	AreFriends(ctx context.Context, a, b uuid.UUID) (bool, error)
+	CanView(ctx context.Context, viewerID, ownerID string) (bool, error)
+	CanViewItem(ctx context.Context, viewerID string, it social.Item) (bool, error)
+	Relation(ctx context.Context, viewerID, otherID string) (social.Relation, error)
+}
+
+// socialID is a user id as the social rules take it: "" for uuid.Nil, the
+// anonymous visitor.
+func socialID(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return id.String()
 }
 
 type Service struct {
@@ -36,7 +48,7 @@ func NewService(hikes domain.HikeRepository, parser domain.TrackParser, access A
 
 // authorize hides hikes the viewer may not see as not found.
 func (s *Service) authorize(ctx context.Context, viewer, owner uuid.UUID) error {
-	ok, err := s.access.CanView(ctx, viewer, owner)
+	ok, err := s.access.CanView(ctx, socialID(viewer), socialID(owner))
 	if err != nil {
 		return err
 	}
@@ -155,6 +167,35 @@ func (s *Service) List(ctx context.Context, viewer, owner uuid.UUID) ([]domain.H
 // Get returns a hike with its participants. Tagging a friend shares the hike
 // with them, so it is visible to whoever can see its owner or a participant.
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, error) {
+	h, err := s.find(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.access.CanViewItem(ctx, socialID(viewer), socialItem(h))
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, domain.ErrNotFound
+	}
+	return h, nil
+}
+
+// Item is the hike as the social rules see it, for kudos and comments; a
+// malformed id is not found.
+func (s *Service) Item(ctx context.Context, id string) (social.Item, error) {
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		return social.Item{}, domain.ErrNotFound
+	}
+	h, err := s.find(ctx, uid)
+	if err != nil {
+		return social.Item{}, err
+	}
+	return socialItem(h), nil
+}
+
+func (s *Service) find(ctx context.Context, id uuid.UUID) (*domain.Hike, error) {
 	h, err := s.hikes.Find(ctx, id)
 	if err != nil {
 		return nil, err
@@ -162,24 +203,16 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, 
 	if h.Participants, err = s.hikes.ListParticipants(ctx, id); err != nil {
 		return nil, err
 	}
-	for _, u := range append([]uuid.UUID{h.UserID}, participantIDs(h)...) {
-		ok, err := s.access.CanView(ctx, viewer, u)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			return h, nil
-		}
-	}
-	return nil, domain.ErrNotFound
+	return h, nil
 }
 
-func participantIDs(h *domain.Hike) []uuid.UUID {
-	ids := make([]uuid.UUID, len(h.Participants))
-	for i, u := range h.Participants {
-		ids[i] = u.ID
+// socialItem has no visibility of its own: a hike follows its owner's.
+func socialItem(h *domain.Hike) social.Item {
+	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String()}
+	for _, u := range h.Participants {
+		it.Participants = append(it.Participants, u.ID.String())
 	}
-	return ids
+	return it
 }
 
 // Tag adds one of the owner's friends to a hike, so it shows on their profile too.
@@ -190,11 +223,11 @@ func (s *Service) Tag(ctx context.Context, owner, id, friend uuid.UUID) error {
 	if friend == owner {
 		return &domain.ValidationError{Field: "user", Message: "you are already on your own hike", Code: "own_hike"}
 	}
-	ok, err := s.access.AreFriends(ctx, owner, friend)
+	rel, err := s.access.Relation(ctx, owner.String(), friend.String())
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if rel != social.RelationFriends {
 		return &domain.ValidationError{Field: "user", Message: "you can only tag your friends", Code: "not_friend"}
 	}
 	return s.hikes.AddParticipant(ctx, id, friend, s.now().UTC())

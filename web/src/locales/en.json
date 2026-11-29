@@ -165,6 +165,8 @@
     "current_session": "This is your current session; sign out instead.",
     "invalid_visibility": "Pick private, friends or public.",
     "invalid_language": "That language is not supported.",
+    "comment_empty": "Write a comment first.",
+    "comment_too_long": "A comment is at most {{max}} characters.",
     "self_friend": "You can't befriend yourself.",
     "search_too_long": "The search is too long.",
     "no_pending_invite": "They have no pending invite; ban them instead.",

@@ -5,90 +5,69 @@ package postgres
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialtest"
+	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
-func TestInteractionRepository(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
-	ctx := context.Background()
-	db, err := Open(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Migrate(db); err != nil {
-		t.Fatal(err)
-	}
-	users, hikes, repo := NewUserRepository(db), NewHikeRepository(db), NewInteractionRepository(db)
-
-	newUser := func() uuid.UUID {
-		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: "Tester", PasswordHash: "x", CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
-		return u.ID
-	}
-	alice, bob := newUser(), newUser()
-	h := &domain.Hike{ID: uuid.New(), UserID: alice, Name: "Hike", CreatedAt: time.Now(),
+// newHike adds a hike owned by owner; deleting the owner deletes it.
+func newHike(t *testing.T, db *gorm.DB, owner string) string {
+	t.Helper()
+	h := &domain.Hike{ID: uuid.New(), UserID: uuid.MustParse(owner), Name: "Hike", CreatedAt: time.Now(),
 		Segments: []domain.Segment{{{Lon: 6, Lat: 45}, {Lon: 6.01, Lat: 45.01}}}}
-	if err := hikes.Create(ctx, h); err != nil {
+	if err := NewHikeRepository(db).Create(context.Background(), h); err != nil {
 		t.Fatal(err)
 	}
+	return h.ID.String()
+}
 
-	for range 2 {
-		if err := repo.AddKudos(ctx, h.ID, bob, time.Now()); err != nil {
-			t.Fatal(err)
+func TestInteractionRepository(t *testing.T) {
+	socialtest.RunInteractions(t, func(t *testing.T) socialtest.InteractionFixture {
+		db, newPerson := socialDB(t)
+		return socialtest.InteractionFixture{
+			Repo:      NewInteractionRepository(db),
+			NewPerson: newPerson,
+			NewItem:   func(owner string) string { return newHike(t, db, owner) },
 		}
-	}
-	if err := repo.AddKudos(ctx, uuid.New(), bob, time.Now()); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("kudos on missing hike err = %v", err)
-	}
-	for _, body := range []string{"first", "second"} {
-		if err := repo.CreateComment(ctx, &domain.Comment{ID: uuid.New(), HikeID: h.ID, UserID: bob, Body: body, CreatedAt: time.Now()}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
+}
 
-	counts, err := repo.Counts(ctx, bob, []uuid.UUID{h.ID})
-	if err != nil || counts[h.ID] != (domain.HikeInteractions{Kudos: 1, Comments: 2, Kudoed: true}) {
-		t.Errorf("bob counts = %+v, %v", counts, err)
-	}
-	if counts, _ := repo.Counts(ctx, alice, []uuid.UUID{h.ID}); counts[h.ID].Kudoed {
-		t.Error("alice kudoed her own hike")
-	}
+// What the contract leaves to each store: kudos and comments need a hike,
+// and go with it.
+func TestInteractionRepositoryHikes(t *testing.T) {
+	db, newPerson := socialDB(t)
+	ctx := context.Background()
+	repo := NewInteractionRepository(db)
+	ana, bo := newPerson("Ana", social.VisibilityPublic), newPerson("Bo", social.VisibilityPublic)
+	h := newHike(t, db, ana)
 
-	comments, err := repo.ListComments(ctx, h.ID)
-	if err != nil || len(comments) != 2 || comments[0].Body != "first" || comments[0].Author == nil || comments[0].Author.ID != bob || comments[0].Author.PasswordHash != "" {
-		t.Fatalf("comments = %+v, %v", comments, err)
+	if err := repo.AddKudos(ctx, uuid.NewString(), bo, time.Now()); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("kudos on a missing hike = %v, want ErrNotFound", err)
 	}
-	if _, err := repo.GetComment(ctx, uuid.New(), comments[0].ID); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("comment under another hike err = %v", err)
+	if _, err := repo.CreateComment(ctx, social.Comment{ItemID: "not-a-uuid", Author: social.Person{ID: bo}, Body: "hi"}); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("comment on a malformed id = %v, want ErrNotFound", err)
 	}
-	if err := repo.DeleteComment(ctx, comments[0].ID); err != nil {
+	if _, err := repo.CreateComment(ctx, social.Comment{ItemID: h, Author: social.Person{ID: bo}, Body: "hi", CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.RemoveKudos(ctx, h.ID, bob); err != nil {
+	if err := repo.AddKudos(ctx, h, bo, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if counts, _ := repo.Counts(ctx, bob, []uuid.UUID{h.ID}); counts[h.ID] != (domain.HikeInteractions{Comments: 1}) {
-		t.Errorf("after removals = %+v", counts)
+	if c, err := repo.Counts(ctx, "", []string{h, "not-a-uuid"}); err != nil || c[h] != (social.Counts{Kudos: 1, Comments: 1}) {
+		t.Errorf("Counts signed out = %+v, %v", c, err)
 	}
 
-	// Deleting the hike takes its kudos and comments with it.
-	if err := hikes.Delete(ctx, alice, h.ID); err != nil {
+	if err := NewHikeRepository(db).Delete(ctx, uuid.MustParse(ana), uuid.MustParse(h)); err != nil {
 		t.Fatal(err)
 	}
 	var left int64
-	db.Model(&HikeCommentModel{}).Where("hike_id = ?", h.ID).Count(&left)
+	db.Model(&HikeCommentModel{}).Where("hike_id = ?", h).Count(&left)
 	if left != 0 {
 		t.Errorf("%d comments left after hike delete", left)
 	}

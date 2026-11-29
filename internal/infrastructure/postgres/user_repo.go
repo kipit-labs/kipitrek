@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
@@ -100,7 +101,7 @@ func (r *UserRepository) UpdateName(ctx context.Context, id uuid.UUID, name stri
 	return nil
 }
 
-func (r *UserRepository) UpdateVisibility(ctx context.Context, id uuid.UUID, v domain.Visibility) error {
+func (r *UserRepository) UpdateVisibility(ctx context.Context, id uuid.UUID, v social.Visibility) error {
 	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ?", id).Update("visibility", string(v))
 	if res.Error != nil {
 		return res.Error

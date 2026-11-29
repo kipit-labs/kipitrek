@@ -14,12 +14,12 @@ import (
 )
 
 type Deps struct {
-	Auth          *handler.AuthHandler
-	Account       *handler.AccountHandler
-	Hikes         *handler.HikeHandler
+	Auth    *handler.AuthHandler
+	Account *handler.AccountHandler
+	Hikes   *handler.HikeHandler
+	// Social serves the routes shared with the other kipit-labs apps.
 	Social        *handler.SocialHandler
 	Summits       *handler.SummitHandler
-	Interactions  *handler.InteractionHandler
 	Admin         *handler.AdminHandler
 	Authenticator middleware.Authenticator
 	// Static is the built frontend (index.html at its root). Optional.
@@ -87,16 +87,16 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/hikes/{id}/done", d.Hikes.MarkDone)
 			r.Delete("/hikes/{id}", d.Hikes.Delete)
 			r.Get("/hikes/{id}/similar", d.Hikes.Similar)
-			r.Put("/hikes/{id}/kudos", d.Interactions.GiveKudos)
-			r.Delete("/hikes/{id}/kudos", d.Interactions.TakeKudos)
-			r.Post("/hikes/{id}/comments", d.Interactions.PostComment)
-			r.Delete("/hikes/{id}/comments/{commentId}", d.Interactions.DeleteComment)
+			r.Put("/hikes/{id}/kudos", d.Social.ServeHTTP)
+			r.Delete("/hikes/{id}/kudos", d.Social.ServeHTTP)
+			r.Post("/hikes/{id}/comments", d.Social.ServeHTTP)
+			r.Delete("/hikes/{id}/comments/{commentId}", d.Social.ServeHTTP)
 			r.Put("/hikes/{id}/participants/{userId}", d.Hikes.Tag)
 			r.Delete("/hikes/{id}/participants/{userId}", d.Hikes.Untag)
 
-			r.Get("/friends", d.Social.Friends)
-			r.Put("/friends/{id}", d.Social.AddFriend)
-			r.Delete("/friends/{id}", d.Social.RemoveFriend)
+			r.Get("/social/connections", d.Social.ServeHTTP)
+			r.Put("/social/friends/{id}", d.Social.ServeHTTP)
+			r.Delete("/social/friends/{id}", d.Social.ServeHTTP)
 
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(middleware.RequireAdmin)
@@ -126,9 +126,10 @@ func NewRouter(d Deps) http.Handler {
 			r.Get("/hikes/{id}/gpx", d.Hikes.GPX)
 			r.Get("/hikes/{id}/card.png", d.Hikes.Card)
 			r.Get("/hikes/{id}/summits", d.Summits.OnHike)
-			r.Get("/hikes/{id}/comments", d.Interactions.Comments)
+			r.Get("/hikes/{id}/comments", d.Social.ServeHTTP)
 
-			r.Get("/users/{id}", d.Social.Profile)
+			r.Get("/social/people/{id}", d.Social.ServeHTTP)
+			r.Get("/users/{id}", d.Social.User)
 			r.Get("/users/{id}/hikes", d.Hikes.UserList)
 			r.Get("/users/{id}/hikes/tracks", d.Hikes.UserTracks)
 		})

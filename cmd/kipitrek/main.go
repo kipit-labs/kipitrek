@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kipit-labs/kipitid/social"
+
 	"github.com/kipit-labs/kipitrek/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitrek/internal/delivery/http"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
@@ -25,8 +27,6 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/usecase/admin"
 	"github.com/kipit-labs/kipitrek/internal/usecase/auth"
 	"github.com/kipit-labs/kipitrek/internal/usecase/hike"
-	"github.com/kipit-labs/kipitrek/internal/usecase/interaction"
-	"github.com/kipit-labs/kipitrek/internal/usecase/social"
 	"github.com/kipit-labs/kipitrek/internal/usecase/summit"
 	"github.com/kipit-labs/kipitrek/internal/usecase/weather"
 	"github.com/kipit-labs/kipitrek/web"
@@ -140,9 +140,9 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 	}
 	adminSvc := admin.NewService(users, sessions, authSvc)
 	accountSvc := account.NewService(users)
-	socialSvc := social.NewService(users, postgres.NewFriendshipRepository(db))
+	socialSvc := social.NewService(postgres.NewFriendshipRepository(db), time.Now)
 	hikeSvc := hike.NewService(postgres.NewHikeRepository(db), gpx.NewParser(), socialSvc)
-	interactionSvc := interaction.NewService(postgres.NewInteractionRepository(db), hikeSvc)
+	interactions := social.NewInteractions(socialSvc, postgres.NewInteractionRepository(db))
 	summitSvc := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(overpass.DefaultURL), hikeSvc)
 
 	a := &app{auth: authSvc, hikes: hikeSvc}
@@ -153,10 +153,9 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 	a.router = httpdelivery.NewRouter(httpdelivery.Deps{
 		Auth:           handler.NewAuthHandler(authSvc, cfg.CookieSecure),
 		Account:        handler.NewAccountHandler(accountSvc),
-		Hikes:          handler.NewHikeHandler(hikeSvc, interactionSvc, ogimage.Render, cfg.MaxUploadMB<<20),
-		Social:         handler.NewSocialHandler(socialSvc),
+		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
+		Social:         handler.NewSocialHandler(socialSvc, interactions, hikeSvc.Item, accountSvc),
 		Summits:        handler.NewSummitHandler(summitSvc),
-		Interactions:   handler.NewInteractionHandler(interactionSvc),
 		Admin:          handler.NewAdminHandler(adminSvc, authSvc),
 		Authenticator:  authSvc,
 		Static:         web.Dist(),

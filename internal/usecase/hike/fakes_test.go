@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -205,12 +206,24 @@ func (f *fakeRepo) ListTiles(_ context.Context, userID uuid.UUID) (map[uuid.UUID
 // Everyone in friends is friends with everyone else in it.
 type ownerOnly struct{ shared, friends map[uuid.UUID]bool }
 
-func (a ownerOnly) CanView(_ context.Context, viewer, owner uuid.UUID) (bool, error) {
-	return viewer == owner || a.shared[owner], nil
+func (a ownerOnly) CanView(_ context.Context, viewer, owner string) (bool, error) {
+	return viewer == owner || a.shared[uuid.MustParse(owner)], nil
 }
 
-func (a ownerOnly) AreFriends(_ context.Context, x, y uuid.UUID) (bool, error) {
-	return a.friends[x] && a.friends[y], nil
+func (a ownerOnly) CanViewItem(ctx context.Context, viewer string, it social.Item) (bool, error) {
+	for _, u := range append([]string{it.OwnerID}, it.Participants...) {
+		if ok, _ := a.CanView(ctx, viewer, u); ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (a ownerOnly) Relation(_ context.Context, x, y string) (social.Relation, error) {
+	if a.friends[uuid.MustParse(x)] && a.friends[uuid.MustParse(y)] {
+		return social.RelationFriends, nil
+	}
+	return social.RelationNone, nil
 }
 
 type fakeParser struct {

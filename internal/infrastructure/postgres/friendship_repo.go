@@ -6,12 +6,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
+// FriendshipRepository is the social.Repo of kipitrek: people are its users.
 type FriendshipRepository struct {
 	db *gorm.DB
 }
@@ -20,17 +22,51 @@ func NewFriendshipRepository(db *gorm.DB) *FriendshipRepository { return &Friend
 
 const pairClause = "(requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)"
 
-func (r *FriendshipRepository) Get(ctx context.Context, a, b uuid.UUID) (*domain.Friendship, error) {
-	var m FriendshipModel
-	if err := r.db.WithContext(ctx).Where(pairClause, a, b, b, a).First(&m).Error; err != nil {
-		return nil, mapErr(err)
+// parseIDs reads the ids the social rules pass; a malformed one matches no
+// row, so it is not found.
+func parseIDs(ids ...string) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, len(ids))
+	for i, s := range ids {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return nil, domain.ErrNotFound
+		}
+		out[i] = id
 	}
-	return m.toDomain(), nil
+	return out, nil
 }
 
-func (r *FriendshipRepository) Create(ctx context.Context, f *domain.Friendship) error {
-	m := FriendshipModel{RequesterID: f.RequesterID, AddresseeID: f.AddresseeID, CreatedAt: f.CreatedAt}
-	err := r.db.WithContext(ctx).Omit(clause.Associations).Create(&m).Error
+func (r *FriendshipRepository) GetPerson(ctx context.Context, id string) (social.Person, social.Visibility, error) {
+	ids, err := parseIDs(id)
+	if err != nil {
+		return social.Person{}, "", err
+	}
+	var m UserModel
+	if err := r.db.WithContext(ctx).Select("id, name, visibility").First(&m, "id = ?", ids[0]).Error; err != nil {
+		return social.Person{}, "", mapErr(err)
+	}
+	return social.Person{ID: m.ID.String(), Name: m.Name}, social.Visibility(m.Visibility), nil
+}
+
+func (r *FriendshipRepository) Get(ctx context.Context, a, b string) (social.Friendship, error) {
+	ids, err := parseIDs(a, b)
+	if err != nil {
+		return social.Friendship{}, err
+	}
+	var m FriendshipModel
+	if err := r.db.WithContext(ctx).Where(pairClause, ids[0], ids[1], ids[1], ids[0]).First(&m).Error; err != nil {
+		return social.Friendship{}, mapErr(err)
+	}
+	return m.toSocial(), nil
+}
+
+func (r *FriendshipRepository) Create(ctx context.Context, f social.Friendship) error {
+	ids, err := parseIDs(f.RequesterID, f.AddresseeID)
+	if err != nil {
+		return err
+	}
+	m := FriendshipModel{RequesterID: ids[0], AddresseeID: ids[1], CreatedAt: f.CreatedAt}
+	err = r.db.WithContext(ctx).Omit(clause.Associations).Create(&m).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return domain.ErrConflict
 	}
@@ -40,11 +76,28 @@ func (r *FriendshipRepository) Create(ctx context.Context, f *domain.Friendship)
 	return err
 }
 
-func (r *FriendshipRepository) Accept(ctx context.Context, requesterID, addresseeID uuid.UUID, at time.Time) error {
+func (r *FriendshipRepository) Accept(ctx context.Context, requesterID, addresseeID string, at time.Time) error {
+	ids, err := parseIDs(requesterID, addresseeID)
+	if err != nil {
+		return err
+	}
 	res := r.db.WithContext(ctx).
 		Model(&FriendshipModel{}).
-		Where("requester_id = ? AND addressee_id = ? AND accepted_at IS NULL", requesterID, addresseeID).
+		Where("requester_id = ? AND addressee_id = ? AND accepted_at IS NULL", ids[0], ids[1]).
 		Update("accepted_at", at)
+	return affected(res)
+}
+
+func (r *FriendshipRepository) Delete(ctx context.Context, a, b string) error {
+	ids, err := parseIDs(a, b)
+	if err != nil {
+		return err
+	}
+	return affected(r.db.WithContext(ctx).Where(pairClause, ids[0], ids[1], ids[1], ids[0]).Delete(&FriendshipModel{}))
+}
+
+// affected is ErrNotFound when the statement matched no row.
+func affected(res *gorm.DB) error {
 	if res.Error != nil {
 		return res.Error
 	}
@@ -54,32 +107,32 @@ func (r *FriendshipRepository) Accept(ctx context.Context, requesterID, addresse
 	return nil
 }
 
-func (r *FriendshipRepository) Delete(ctx context.Context, a, b uuid.UUID) error {
-	return r.db.WithContext(ctx).Where(pairClause, a, b, b, a).Delete(&FriendshipModel{}).Error
-}
-
-func (r *FriendshipRepository) ListConnections(ctx context.Context, userID uuid.UUID) ([]domain.Connection, error) {
+func (r *FriendshipRepository) ListConnections(ctx context.Context, userID string) ([]social.Connection, error) {
+	ids, err := parseIDs(userID)
+	if err != nil {
+		return nil, err
+	}
 	var rows []struct {
-		UserModel   `gorm:"embedded"`
+		ID          uuid.UUID
+		Name        string
 		RequesterID uuid.UUID
 		AcceptedAt  *time.Time
 		Since       time.Time
 	}
-	err := r.db.WithContext(ctx).
+	err = r.db.WithContext(ctx).
 		Table("friendships f").
-		Select("u.id, u.email, u.name, u.visibility, u.created_at, "+
-			"f.requester_id, f.accepted_at, COALESCE(f.accepted_at, f.created_at) AS since").
-		Joins("JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END", userID).
-		Where("f.requester_id = ? OR f.addressee_id = ?", userID, userID).
+		Select("u.id, u.name, f.requester_id, f.accepted_at, COALESCE(f.accepted_at, f.created_at) AS since").
+		Joins("JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END", ids[0]).
+		Where("f.requester_id = ? OR f.addressee_id = ?", ids[0], ids[0]).
 		Order("since DESC").
 		Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
-	out := make([]domain.Connection, len(rows))
+	out := make([]social.Connection, len(rows))
 	for i, row := range rows {
-		f := domain.Friendship{RequesterID: row.RequesterID, Accepted: row.AcceptedAt != nil}
-		out[i] = domain.Connection{User: *row.toDomain(), Relation: f.RelationFor(userID), Since: row.Since}
+		f := social.Friendship{RequesterID: row.RequesterID.String(), Accepted: row.AcceptedAt != nil}
+		out[i] = social.Connection{Person: social.Person{ID: row.ID.String(), Name: row.Name}, Relation: f.RelationFor(userID), Since: row.Since}
 	}
 	return out, nil
 }

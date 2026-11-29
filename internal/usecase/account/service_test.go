@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -39,7 +40,7 @@ func (f *fakeUsers) UpdateName(_ context.Context, id uuid.UUID, name string) err
 	return nil
 }
 
-func (f *fakeUsers) UpdateVisibility(_ context.Context, id uuid.UUID, v domain.Visibility) error {
+func (f *fakeUsers) UpdateVisibility(_ context.Context, id uuid.UUID, v social.Visibility) error {
 	u, ok := f.users[id]
 	if !ok {
 		return domain.ErrNotFound
@@ -88,8 +89,8 @@ func TestUpdateVisibility(t *testing.T) {
 	svc := NewService(newFake(id))
 	ctx := context.Background()
 
-	u, err := svc.UpdateVisibility(ctx, id, domain.VisibilityFriends)
-	if err != nil || u.Visibility != domain.VisibilityFriends {
+	u, err := svc.UpdateVisibility(ctx, id, social.VisibilityFriends)
+	if err != nil || u.Visibility != social.VisibilityFriends {
 		t.Fatalf("user = %+v, %v", u, err)
 	}
 	var ve *domain.ValidationError

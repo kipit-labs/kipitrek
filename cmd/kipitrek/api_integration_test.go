@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -344,18 +345,42 @@ func TestAPIVisibilityAndFriends(t *testing.T) {
 
 	// A request alone shows nothing; once accepted, friends see the hike.
 	var rel struct{ Relation string }
-	bo.do(http.MethodPut, "/api/friends/"+ana.id, nil, &rel, http.StatusOK)
+	bo.do(http.MethodPut, "/api/social/friends/"+ana.id, nil, &rel, http.StatusOK)
 	sees(bo, false)
-	ana.do(http.MethodPut, "/api/friends/"+bo.id, nil, &rel, http.StatusOK)
+	ana.do(http.MethodPut, "/api/social/friends/"+bo.id, nil, &rel, http.StatusOK)
 	if rel.Relation != "friends" {
 		t.Fatalf("relation %q", rel.Relation)
 	}
 	sees(bo, true)
 	sees(anon, false)
 
+	// The shared profile, and since when they hike here, kipitrek's own.
+	var profile struct {
+		User     struct{ ID string }
+		Relation string
+		CanView  bool
+	}
+	bo.do(http.MethodGet, "/api/social/people/"+ana.id, nil, &profile, http.StatusOK)
+	if profile.User.ID != ana.id || profile.Relation != "friends" || !profile.CanView {
+		t.Errorf("profile %+v", profile)
+	}
+	var card struct{ ID, CreatedAt string }
+	bo.do(http.MethodGet, "/api/users/"+ana.id, nil, &card, http.StatusOK)
+	if card.ID != ana.id || card.CreatedAt == "" {
+		t.Errorf("user card %+v", card)
+	}
+	anon.do(http.MethodGet, "/api/social/people/"+ana.id, nil, nil, http.StatusNotFound)
+	anon.do(http.MethodGet, "/api/users/"+ana.id, nil, nil, http.StatusNotFound)
+	var conns struct{ Friends []struct{ ID string } }
+	ana.do(http.MethodGet, "/api/social/connections", nil, &conns, http.StatusOK)
+	if len(conns.Friends) != 1 || conns.Friends[0].ID != bo.id {
+		t.Errorf("connections %+v", conns)
+	}
+
 	// Friends interact; only the owner edits.
 	bo.do(http.MethodPut, path+"/kudos", nil, nil, http.StatusNoContent)
 	bo.do(http.MethodPost, path+"/comments", map[string]string{"body": "nice one"}, nil, http.StatusCreated)
+	bo.do(http.MethodPost, path+"/comments", map[string]string{"body": strings.Repeat("a", 1001)}, nil, http.StatusBadRequest)
 	var got hikeJSON
 	ana.do(http.MethodGet, path, nil, &got, http.StatusOK)
 	if got.Interactions == nil || got.Interactions.Kudos != 1 || got.Interactions.Comments != 1 {
@@ -370,6 +395,7 @@ func TestAPIVisibilityAndFriends(t *testing.T) {
 		t.Errorf("feed %+v", feed.Hikes)
 	}
 
-	bo.do(http.MethodDelete, "/api/friends/"+ana.id, nil, nil, http.StatusNoContent)
+	bo.do(http.MethodDelete, "/api/social/friends/"+ana.id, nil, nil, http.StatusNoContent)
 	sees(bo, false)
+	bo.do(http.MethodDelete, "/api/social/friends/"+ana.id, nil, nil, http.StatusNotFound)
 }

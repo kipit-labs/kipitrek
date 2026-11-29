@@ -4,79 +4,81 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
 	"github.com/kipit-labs/kipitrek/internal/domain"
-	"github.com/kipit-labs/kipitrek/internal/usecase/social"
 )
 
-type SocialService interface {
-	Profile(ctx context.Context, viewer, id uuid.UUID) (*social.Profile, error)
-	Connections(ctx context.Context, viewer uuid.UUID) ([]domain.Connection, error)
-	AddFriend(ctx context.Context, viewer, other uuid.UUID) (domain.Relation, error)
-	RemoveFriend(ctx context.Context, viewer, other uuid.UUID) error
+// Users finds the account behind a profile, for what kipitrek shows on top
+// of the shared one.
+type Users interface {
+	Get(ctx context.Context, id uuid.UUID) (*domain.User, error)
 }
 
+// SocialHandler serves the social routes every kipit-labs app shares
+// (kipitid/social/socialhttp: friends, profiles, kudos and comments on
+// hikes) with kipitrek's sessions and error JSON, and User, kipitrek's own
+// part of a profile.
 type SocialHandler struct {
-	svc SocialService
+	mux   *http.ServeMux
+	svc   *social.Service
+	users Users
 }
 
-func NewSocialHandler(svc SocialService) *SocialHandler {
-	return &SocialHandler{svc: svc}
+// NewSocialHandler mounts the shared routes; hike resolves /api/hikes/{id}
+// for kudos and comments.
+func NewSocialHandler(svc *social.Service, in *social.Interactions, hike socialhttp.ItemFunc, users Users) *SocialHandler {
+	o := socialhttp.Options{
+		CurrentUser: func(r *http.Request) (string, bool) {
+			u := middleware.UserFrom(r.Context())
+			if u == nil {
+				return "", false
+			}
+			return u.ID.String(), true
+		},
+		WriteError: func(w http.ResponseWriter, err error) { writeError(w, nil, err) },
+	}
+	mux := http.NewServeMux()
+	socialhttp.Mount(mux, svc, o)
+	socialhttp.MountItems(mux, "/api/hikes/{id}", in, hike, o)
+	return &SocialHandler{mux: mux, svc: svc, users: users}
 }
 
-func (h *SocialHandler) Profile(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseID(w, r)
-	if !ok {
+// ServeHTTP answers the shared routes; the router lists each one, behind
+// kipitrek's session middleware.
+func (h *SocialHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
+
+// User is the user card with since when they hike here, which the shared
+// profile lacks; found for whoever finds their profile.
+func (h *SocialHandler) User(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if _, err := h.svc.Profile(r.Context(), socialID(middleware.ViewerID(r.Context())), id); err != nil {
+		writeError(w, r, err)
 		return
 	}
-	p, err := h.svc.Profile(r.Context(), middleware.ViewerID(r.Context()), id)
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		writeError(w, r, domain.ErrNotFound)
+		return
+	}
+	u, err := h.users.Get(r.Context(), uid)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, dto.UserProfile{
-		User:       dto.NewPublicUser(p.User),
-		Visibility: string(p.User.Visibility),
-		Relation:   string(p.Relation),
-		CanView:    p.CanView,
-	})
+	writeJSON(w, http.StatusOK, dto.NewPublicUser(u))
 }
 
-func (h *SocialHandler) Friends(w http.ResponseWriter, r *http.Request) {
-	cs, err := h.svc.Connections(r.Context(), middleware.UserFrom(r.Context()).ID)
-	if err != nil {
-		writeError(w, r, err)
-		return
+// socialID is a user id as the social rules take it: "" for uuid.Nil, the
+// anonymous visitor.
+func socialID(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
 	}
-	writeJSON(w, http.StatusOK, dto.NewConnections(cs))
-}
-
-// AddFriend sends a friend request to the user in the URL, or accepts theirs.
-func (h *SocialHandler) AddFriend(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseID(w, r)
-	if !ok {
-		return
-	}
-	rel, err := h.svc.AddFriend(r.Context(), middleware.UserFrom(r.Context()).ID, id)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, dto.Relation{Relation: string(rel)})
-}
-
-// RemoveFriend unfriends, cancels or declines, whichever applies.
-func (h *SocialHandler) RemoveFriend(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseID(w, r)
-	if !ok {
-		return
-	}
-	if err := h.svc.RemoveFriend(r.Context(), middleware.UserFrom(r.Context()).ID, id); err != nil {
-		writeError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return id.String()
 }

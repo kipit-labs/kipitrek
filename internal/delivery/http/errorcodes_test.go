@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/kipit-labs/kipitid/social"
 )
 
 // The web app shows API errors in the user's language by their code, so every
@@ -40,6 +42,10 @@ func TestErrorCodesAreTranslated(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The shared social module's codes, sent by its routes.
+	for _, c := range social.Codes {
+		codes[c] = "github.com/kipit-labs/kipitid/social"
 	}
 	if len(codes) < 10 {
 		t.Fatalf("found only %d error codes; is the pattern still right?", len(codes))

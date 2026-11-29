@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -89,42 +90,6 @@ func NewPublicUsers(us []domain.User) []PublicUser {
 	return out
 }
 
-// UserProfile is a user as seen by the viewer. CanView is false when their
-// hikes are hidden from the viewer.
-type UserProfile struct {
-	User       PublicUser `json:"user"`
-	Visibility string     `json:"visibility"`
-	Relation   string     `json:"relation"`
-	CanView    bool       `json:"canView"`
-}
-
-// Connections groups the viewer's friends and pending requests.
-type Connections struct {
-	Friends  []PublicUser `json:"friends"`
-	Incoming []PublicUser `json:"incoming"`
-	Outgoing []PublicUser `json:"outgoing"`
-}
-
-func NewConnections(cs []domain.Connection) Connections {
-	out := Connections{Friends: []PublicUser{}, Incoming: []PublicUser{}, Outgoing: []PublicUser{}}
-	for i := range cs {
-		u := NewPublicUser(&cs[i].User)
-		switch cs[i].Relation {
-		case domain.RelationFriends:
-			out.Friends = append(out.Friends, u)
-		case domain.RelationIncoming:
-			out.Incoming = append(out.Incoming, u)
-		case domain.RelationOutgoing:
-			out.Outgoing = append(out.Outgoing, u)
-		}
-	}
-	return out
-}
-
-type Relation struct {
-	Relation string `json:"relation"`
-}
-
 // UpdateAccount is a partial update; nil fields are left unchanged.
 type UpdateAccount struct {
 	Name       *string `json:"name"`
@@ -171,7 +136,7 @@ type Hike struct {
 	// Participants is omitted on hikes just created by an upload.
 	Participants []PublicUser `json:"participants,omitempty"`
 	// Interactions is set on single-hike reads and the activity feed.
-	Interactions *HikeInteractions `json:"interactions,omitempty"`
+	Interactions *social.Counts `json:"interactions,omitempty"`
 }
 
 func NewHike(h *domain.Hike) Hike {

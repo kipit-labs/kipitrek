@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
@@ -36,9 +37,10 @@ type HikeService interface {
 	Untag(ctx context.Context, viewer, id, participant uuid.UUID) error
 }
 
-// InteractionCounts sums up kudos and comments for the hikes a response shows.
+// InteractionCounts sums up kudos and comments for the hikes a response
+// shows (social.Interactions).
 type InteractionCounts interface {
-	Counts(ctx context.Context, viewer uuid.UUID, hikeIDs []uuid.UUID) (map[uuid.UUID]domain.HikeInteractions, error)
+	Counts(ctx context.Context, viewerID string, itemIDs []string) (map[string]social.Counts, error)
 }
 
 // CardRenderer draws a hike's link preview image as PNG.
@@ -63,16 +65,17 @@ func (h *HikeHandler) withInteractions(ctx context.Context, viewer uuid.UUID, hi
 	if h.interactions == nil || len(hikes) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(hikes))
+	ids := make([]string, len(hikes))
 	for i, hk := range hikes {
-		ids[i] = uuid.MustParse(hk.ID)
+		ids[i] = hk.ID
 	}
-	counts, err := h.interactions.Counts(ctx, viewer, ids)
+	counts, err := h.interactions.Counts(ctx, socialID(viewer), ids)
 	if err != nil {
 		return err
 	}
 	for i := range hikes {
-		hikes[i].Interactions = dto.NewHikeInteractions(counts[ids[i]])
+		c := counts[ids[i]]
+		hikes[i].Interactions = &c
 	}
 	return nil
 }

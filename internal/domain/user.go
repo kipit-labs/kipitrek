@@ -5,24 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 )
-
-// Visibility controls who can see a user's profile and hikes.
-type Visibility string
-
-const (
-	VisibilityPrivate Visibility = "private"
-	VisibilityFriends Visibility = "friends"
-	VisibilityPublic  Visibility = "public"
-)
-
-func (v Visibility) Valid() bool {
-	switch v {
-	case VisibilityPrivate, VisibilityFriends, VisibilityPublic:
-		return true
-	}
-	return false
-}
 
 // Language is a UI language the app is translated to. Empty means the user
 // never picked one.
@@ -49,7 +33,8 @@ type User struct {
 	Email        string
 	Name         string
 	PasswordHash string
-	Visibility   Visibility
+	// Visibility is who sees the user's profile and hikes.
+	Visibility social.Visibility
 	// Language is what the user reads the app and its emails in.
 	Language Language
 	// EmailVerifiedAt is nil until the user follows the link sent to Email.
@@ -109,15 +94,10 @@ type AdminRepository interface {
 	DeletePending(ctx context.Context, id uuid.UUID) error
 }
 
-// UserDirectory looks users up on behalf of other users.
-type UserDirectory interface {
-	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
-}
-
 // AccountRepository manages the editable parts of a user's profile.
 type AccountRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
 	UpdateName(ctx context.Context, id uuid.UUID, name string) error
-	UpdateVisibility(ctx context.Context, id uuid.UUID, v Visibility) error
+	UpdateVisibility(ctx context.Context, id uuid.UUID, v social.Visibility) error
 	UpdateLanguage(ctx context.Context, id uuid.UUID, l Language) error
 }

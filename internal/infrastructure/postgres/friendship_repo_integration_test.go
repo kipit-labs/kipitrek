@@ -10,11 +10,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialtest"
+	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
-func TestFriendshipRepository(t *testing.T) {
+// socialDB is the PostGIS store the social contract runs on, and how to add
+// a user to it (deleted after the test, with what points to them).
+func socialDB(t *testing.T) (*gorm.DB, func(name string, v social.Visibility) string) {
+	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not set")
@@ -28,66 +34,41 @@ func TestFriendshipRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	users := NewUserRepository(db)
-	friends := NewFriendshipRepository(db)
-
-	newUser := func(name string, v domain.Visibility) uuid.UUID {
+	return db, func(name string, v social.Visibility) string {
 		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: name, PasswordHash: "x", Visibility: v, CreatedAt: time.Now()}
 		if err := users.Create(ctx, u); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
-		return u.ID
+		return u.ID.String()
 	}
-	tag := uuid.NewString()[:8]
-	alice := newUser("Alice "+tag, domain.VisibilityPublic)
-	bob := newUser("Bob "+tag, domain.VisibilityPrivate)
-	carol := newUser("Carol "+tag, domain.VisibilityFriends)
+}
 
-	if err := friends.Create(ctx, &domain.Friendship{RequesterID: alice, AddresseeID: bob, CreatedAt: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-	// The reverse request hits the unordered pair index.
-	if err := friends.Create(ctx, &domain.Friendship{RequesterID: bob, AddresseeID: alice, CreatedAt: time.Now()}); !errors.Is(err, domain.ErrConflict) {
-		t.Fatalf("reverse request err = %v", err)
-	}
-	if err := friends.Create(ctx, &domain.Friendship{RequesterID: alice, AddresseeID: uuid.New(), CreatedAt: time.Now()}); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("unknown user err = %v", err)
-	}
-	if err := friends.Create(ctx, &domain.Friendship{RequesterID: carol, AddresseeID: alice, CreatedAt: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
+func TestFriendshipRepository(t *testing.T) {
+	socialtest.Run(t, func(t *testing.T) socialtest.Fixture {
+		db, newPerson := socialDB(t)
+		return socialtest.Fixture{Repo: NewFriendshipRepository(db), NewPerson: newPerson}
+	})
+}
 
-	if err := friends.Accept(ctx, bob, alice, time.Now()); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("addressee accepting own request: err = %v", err)
-	}
-	if err := friends.Accept(ctx, alice, bob, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if f, err := friends.Get(ctx, bob, alice); err != nil || !f.Accepted || f.RequesterID != alice {
-		t.Fatalf("get = %+v, %v", f, err)
-	}
+// What the contract leaves to each store: kipitrek's ids are uuids, and a
+// friendship needs both users.
+func TestFriendshipRepositoryIDs(t *testing.T) {
+	db, newPerson := socialDB(t)
+	ctx := context.Background()
+	friends := NewFriendshipRepository(db)
+	ana := newPerson("Ana", social.VisibilityPublic)
 
-	cs, err := friends.ListConnections(ctx, alice)
-	if err != nil {
-		t.Fatal(err)
+	if err := friends.Create(ctx, social.Friendship{RequesterID: ana, AddresseeID: uuid.NewString(), CreatedAt: time.Now()}); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("request to an unknown user = %v, want ErrNotFound", err)
 	}
-	got := map[uuid.UUID]domain.Relation{}
-	for _, c := range cs {
-		got[c.User.ID] = c.Relation
+	if _, _, err := friends.GetPerson(ctx, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("GetPerson(malformed) = %v, want ErrNotFound", err)
 	}
-	if len(cs) != 2 || got[bob] != domain.RelationFriends || got[carol] != domain.RelationIncoming {
-		t.Fatalf("connections = %+v", cs)
+	if _, err := friends.Get(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("Get(malformed) = %v, want ErrNotFound", err)
 	}
-	for _, c := range cs {
-		if c.User.PasswordHash != "" {
-			t.Error("connections load password hashes")
-		}
-	}
-
-	if err := friends.Delete(ctx, bob, alice); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := friends.Get(ctx, alice, bob); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("after delete err = %v", err)
+	if err := friends.Delete(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("Delete(malformed) = %v, want ErrNotFound", err)
 	}
 }
