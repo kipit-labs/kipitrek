@@ -17,7 +17,7 @@ import {
 import { Button } from '@kipit-labs/kipitidy/button'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { providerSignIn, type User } from '@/features/auth/api'
-import { useDeleteAccount } from '@/features/auth/useAuth'
+import { useConfig, useDeleteAccount } from '@/features/auth/useAuth'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 
@@ -25,6 +25,8 @@ import { errorMessage } from '@/lib/errors'
  * Deletes the account after two confirmations: a warning listing what goes,
  * then retyping the email and the password. An account at the provider has
  * no password here: a sign-in there in the last minutes confirms instead.
+ * Connected to kipitid, such an account only leaves kipitrek: it stays at
+ * kipitid, with its friends.
  */
 export function DeleteAccountDialog({ user }: { user: User }) {
   const { t } = useTranslation()
@@ -37,6 +39,8 @@ export function DeleteAccountDialog({ user }: { user: User }) {
   const emailMatches = email.trim().toLowerCase() === user.email.toLowerCase()
   const atProvider = !!user.atProvider
   const reauth = error?.code === 'reauth_required'
+  const kipitid = useConfig().data?.kipitid === true
+  const leave = atProvider && kipitid
 
   function onOpenChange(next: boolean) {
     if (remove.isPending) return
@@ -52,13 +56,13 @@ export function DeleteAccountDialog({ user }: { user: User }) {
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!emailMatches || (!password && !atProvider)) return
-    remove.mutate(password, { onSuccess: () => toast.success(t('deleteAccount.deleted')) })
+    remove.mutate(password, { onSuccess: () => toast.success(t(leave ? 'deleteAccount.left' : 'deleteAccount.deleted')) })
   }
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive">{t('deleteAccount.trigger')}</Button>
+        <Button variant="destructive">{t(leave ? 'deleteAccount.leaveTrigger' : 'deleteAccount.trigger')}</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         {step === 'warn' ? (
@@ -67,16 +71,17 @@ export function DeleteAccountDialog({ user }: { user: User }) {
               <AlertDialogMedia className="bg-destructive/10 text-destructive">
                 <TriangleAlert />
               </AlertDialogMedia>
-              <AlertDialogTitle>{t('deleteAccount.title')}</AlertDialogTitle>
+              <AlertDialogTitle>{t(leave ? 'deleteAccount.leaveTitle' : 'deleteAccount.title')}</AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div className="space-y-2">
-                  <p>{t('deleteAccount.intro')}</p>
+                  <p>{t(leave ? 'deleteAccount.leaveIntro' : 'deleteAccount.intro')}</p>
                   <ul className="list-disc space-y-0.5 pl-5 text-left">
                     <li>{t('deleteAccount.hikes')}</li>
                     <li>{t('deleteAccount.tags')}</li>
-                    <li>{t('deleteAccount.friends')}</li>
+                    {!leave && <li>{t('deleteAccount.friends')}</li>}
                     <li>{t('deleteAccount.interactions')}</li>
                   </ul>
+                  {leave && <p>{t('deleteAccount.leaveKept')}</p>}
                   <p>{t('deleteAccount.downloadFirst')}</p>
                 </div>
               </AlertDialogDescription>
@@ -94,7 +99,13 @@ export function DeleteAccountDialog({ user }: { user: User }) {
               <AlertDialogTitle>{t('deleteAccount.confirmTitle')}</AlertDialogTitle>
               <AlertDialogDescription>
                 <Trans
-                  i18nKey={atProvider ? 'deleteAccount.confirmDescriptionAtProvider' : 'deleteAccount.confirmDescription'}
+                  i18nKey={
+                    leave
+                      ? 'deleteAccount.leaveConfirmDescription'
+                      : atProvider
+                        ? 'deleteAccount.confirmDescriptionAtProvider'
+                        : 'deleteAccount.confirmDescription'
+                  }
                   values={{ email: user.email }}
                   components={{ email: <span className="text-foreground font-medium break-all" /> }}
                 />
@@ -139,7 +150,9 @@ export function DeleteAccountDialog({ user }: { user: User }) {
                   className="bg-destructive hover:bg-destructive/80 text-white"
                   disabled={!emailMatches || (!password && !atProvider) || remove.isPending}
                 >
-                  {remove.isPending ? t('common.deleting') : t('deleteAccount.confirm')}
+                  {remove.isPending
+                    ? t('common.deleting')
+                    : t(leave ? 'deleteAccount.leaveConfirm' : 'deleteAccount.confirm')}
                 </Button>
               )}
             </AlertDialogFooter>

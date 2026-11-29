@@ -117,7 +117,14 @@
     "failed": "Could not delete your account",
     "confirm": "Delete my account forever",
     "confirmDescriptionAtProvider": "Type <email>{{email}}</email> to delete your account for good.",
-    "signInAgain": "Sign in again"
+    "signInAgain": "Sign in again",
+    "leaveTrigger": "Leave kipitrek",
+    "left": "You left kipitrek",
+    "leaveTitle": "Leave kipitrek?",
+    "leaveIntro": "This permanently deletes from kipitrek, with no way back:",
+    "leaveKept": "Your kipitid account and your friends stay. To delete your account from every app, delete it at kipitid.",
+    "leaveConfirmDescription": "Type <email>{{email}}</email> to leave kipitrek for good.",
+    "leaveConfirm": "Leave kipitrek for good"
   },
   "sessions": {
     "title": "Active sessions",
@@ -798,5 +805,8 @@
       "profile_friends": "Your friends can see your profile and hikes.",
       "profile_public": "Anyone with the link can see your hikes, even without an account."
     }
+  },
+  "people": {
+    "notJoined": "Not on kipitrek yet"
   }
 }

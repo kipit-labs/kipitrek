@@ -15,6 +15,8 @@ export type AdminUser = {
   invitedAt: string | null
   /** The sign-in provider signs them in: its groups decide whether they are admin. */
   atProvider?: boolean
+  /** False for a person of kipitid's world not on kipitrek (yet). */
+  joined: boolean
   hikes: number
   /** When their latest live session started. */
   lastSeenAt: string | null
