@@ -81,6 +81,7 @@ func newTestApp(t *testing.T, set ...func(*config.Config)) *testApp {
 	if err != nil {
 		t.Fatal(err)
 	}
+	closeDB(t, db)
 	if err := postgres.Migrate(db); err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +110,16 @@ func newTestApp(t *testing.T, set ...func(*config.Config)) *testApp {
 	srv := httptest.NewServer(a.router)
 	t.Cleanup(srv.Close)
 	return &testApp{url: srv.URL, mail: mail, db: db, puller: a.puller, app: a}
+}
+
+// closeDB closes db's pool once the test and its other cleanups (registered later, so run first) are done: a pool
+// per test app would otherwise run the database out of connections over repeated runs (-count).
+func closeDB(t *testing.T, db *gorm.DB) {
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
 }
 
 // appURL is the app's own URL, where a sign-in provider sends the browser back: it reaches the test server too.
