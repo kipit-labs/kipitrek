@@ -39,7 +39,7 @@ const reauthWindow = 10 * time.Minute
 func (s *Service) OIDCIssuer() string { return s.oidc.Issuer }
 
 // ConnectKipitid makes the accounts kipitid signs in those of its world: linking one pushes its friendships to
-// kipitid with linked, whose error undoes the link, and deleting one only leaves kipitrek.
+// kipitid with linked, which no session of it waits less for, and deleting one only leaves kipitrek.
 func (s *Service) ConnectKipitid(linked func(ctx context.Context, userID uuid.UUID) error) {
 	s.linked = linked
 }
@@ -154,8 +154,11 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	if err != nil {
 		return "", nil, err
 	}
-	if u.Subject != "" { // linked since the sign-in was held: signing in again at the provider finds it
-		return "", nil, domain.ErrLinkExpired
+	if u.Subject != "" {
+		if u.Issuer == s.oidc.Issuer && u.Subject == id.Subject { // linked by a try kipitid failed: signing in finishes it
+			return s.startOIDCSession(ctx, u, id)
+		}
+		return "", nil, domain.ErrLinkExpired // linked since the sign-in was held: signing in again at the provider finds it
 	}
 	// No verified email needed: the password proves the account, and kipitid signs it in from now on. A verification
 	// sent now could never be followed with local login off.
@@ -165,25 +168,17 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 		}
 		return "", nil, err
 	}
-	hash := u.PasswordHash
-	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject)
+	// Connected, the link owes kipitid the account's friendships (Linked): kept until it took them, as undoing the
+	// link would make a retry push friendships kipitid removed since.
+	owes := s.linked != nil
+	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject, owes)
 	if errors.Is(err, domain.ErrConflict) || errors.Is(err, domain.ErrNotFound) {
 		return "", nil, domain.ErrLinkExpired
 	}
 	if err != nil {
 		return "", nil, err
 	}
-	if s.linked != nil {
-		if err := s.linked(ctx, u.ID); err != nil {
-			// kipitid doesn't hold the account's friendships yet, and no later sync would push them: try again.
-			if uerr := s.users.UnlinkSubject(context.WithoutCancel(ctx), u.ID, hash); uerr != nil {
-				return "", nil, errors.Join(err, uerr)
-			}
-			slog.Warn("link undone: kipitid didn't take the account's friendships", "user", u.ID, "err", err)
-			return "", nil, err
-		}
-	}
-	u.Issuer, u.Subject, u.PasswordHash = s.oidc.Issuer, id.Subject, ""
+	u.Issuer, u.Subject, u.PasswordHash, u.ImportOwed = s.oidc.Issuer, id.Subject, "", owes
 	// Whoever else had the password is out: the provider signs the account in from now on.
 	if err := s.sessions.DeleteByUserID(ctx, u.ID); err != nil {
 		return "", nil, err
@@ -198,6 +193,16 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Identity) (string, *domain.Session, error) {
 	if u.BannedAt != nil {
 		return "", nil, &domain.BannedError{Reason: u.BanReason}
+	}
+	if u.ImportOwed && s.linked != nil {
+		if err := s.linked(ctx, u.ID); err != nil {
+			slog.Warn("kipitid didn't take a linked account's friendships: no session until it does", "user", u.ID, "err", err)
+			return "", nil, err
+		}
+		if err := s.users.Settled(ctx, u.ID); err != nil {
+			return "", nil, err
+		}
+		u.ImportOwed = false
 	}
 	if u.IsAdmin != id.Admin {
 		if err := s.users.SetAdmin(ctx, u.ID, id.Admin); err != nil {

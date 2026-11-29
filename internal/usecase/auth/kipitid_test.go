@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/social"
@@ -71,19 +72,33 @@ func TestLinkOIDCPushesFriendships(t *testing.T) {
 		pushed = append(pushed, id)
 		return fail
 	})
+	e.registerVerified(t, "first@example.com", "password123") // the admin
 	u := e.registerVerified(t, "ana@example.com", "password123")
-	if _, _, err := e.svc.LinkOIDC(ctx, ana, "password123"); !errors.Is(err, fail) {
+	sessions := func() int {
+		ss, _ := e.sessions.ListByUserID(ctx, u.ID, time.Now())
+		return len(ss)
+	}
+	admin := ana
+	admin.Admin = true
+	if _, _, err := e.svc.LinkOIDC(ctx, admin, "password123"); !errors.Is(err, fail) {
 		t.Fatalf("link = %v", err)
 	}
-	if u.Subject != "" || u.PasswordHash != "h:password123" || len(e.sessions.byHash) != 1 {
-		t.Errorf("linked anyway: %+v, %d sessions", u, len(e.sessions.byHash))
+	// Kept linked, the password no use, but no session nor admin until kipitid took the friendships.
+	if u.Subject != ana.Subject || u.PasswordHash != "" || !u.ImportOwed || u.IsAdmin || sessions() != 0 {
+		t.Errorf("after the failed push: %+v, %d sessions", u, sessions())
+	}
+	if _, _, err := e.svc.SignInOIDC(ctx, admin); !errors.Is(err, fail) || u.IsAdmin || sessions() != 0 {
+		t.Errorf("signing in while kipitid is down: %v, %+v, %d sessions", err, u, sessions())
 	}
 	fail = nil
-	if _, _, err := e.svc.LinkOIDC(ctx, ana, "password123"); err != nil {
-		t.Fatal(err)
+	if _, _, err := e.svc.LinkOIDC(ctx, admin, "anything"); err != nil {
+		t.Fatalf("retrying the held sign-in: %v", err)
 	}
-	if u.Subject != ana.Subject || len(pushed) != 2 || pushed[1] != u.ID {
+	if u.ImportOwed || !u.IsAdmin || len(pushed) != 3 || pushed[2] != u.ID || sessions() != 1 {
 		t.Errorf("account %+v, pushed %v", u, pushed)
+	}
+	if _, _, err := e.svc.SignInOIDC(ctx, admin); err != nil || len(pushed) != 3 {
+		t.Errorf("signing in once settled: %v, pushed %v", err, pushed)
 	}
 }
 

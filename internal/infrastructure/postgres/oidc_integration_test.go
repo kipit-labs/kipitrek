@@ -94,7 +94,7 @@ func TestUserLinkSubject(t *testing.T) {
 		return u
 	}
 	ana, bo, taken := newUser(""), newUser(""), newUser(uuid.NewString())
-	if err := users.LinkSubject(ctx, ana.ID, idp, sub); err != nil {
+	if err := users.LinkSubject(ctx, ana.ID, idp, sub, false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := users.GetBySubject(ctx, idp, sub); got == nil || got.ID != ana.ID || got.PasswordHash != "" {
@@ -109,7 +109,7 @@ func TestUserLinkSubject(t *testing.T) {
 		"a subject with account": {bo.ID, taken.Subject, domain.ErrConflict},
 		"an account gone":        {uuid.New(), uuid.NewString(), domain.ErrNotFound},
 	} {
-		if err := users.LinkSubject(ctx, tc.id, idp, tc.subject); !errors.Is(err, tc.want) {
+		if err := users.LinkSubject(ctx, tc.id, idp, tc.subject, false); !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
 	}
