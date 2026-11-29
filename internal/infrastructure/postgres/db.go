@@ -62,9 +62,9 @@ func Migrate(db *gorm.DB) error {
 }
 
 // PromoteOldest makes the oldest account admin when no one is, so the instance has someone to manage it; this also
-// covers databases from before admins existed.
+// covers databases from before admins existed. The people kipitid's sync made users for aren't accounts.
 func PromoteOldest(db *gorm.DB) error {
 	return db.Exec(`UPDATE users SET is_admin = true
-		WHERE id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1)
-		AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin)`).Error
+		WHERE id = (SELECT id FROM users WHERE email IS NOT NULL ORDER BY created_at, id LIMIT 1)
+		AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin AND email IS NOT NULL)`).Error
 }

@@ -135,7 +135,7 @@ func (r *UserRepository) UpdateLanguage(ctx context.Context, id uuid.UUID, l dom
 
 func (r *UserRepository) Count(ctx context.Context) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&UserModel{}).Count(&n).Error
+	err := r.db.WithContext(ctx).Model(&UserModel{}).Where("email IS NOT NULL").Count(&n).Error
 	return n, err
 }
 

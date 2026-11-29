@@ -377,3 +377,41 @@ func TestUserLeave(t *testing.T) {
 		t.Errorf("nobody leaves: %v", err)
 	}
 }
+
+// The people kipitid's sync made users for aren't accounts: they don't count, nor are promoted. In a transaction
+// rolled back, so the shared database's admins and accounts stay.
+func TestPeopleAreNotAccounts(t *testing.T) {
+	ctx := context.Background()
+	p, issuer := people(t)
+	tx := p.db.Begin()
+	t.Cleanup(func() { tx.Rollback() })
+	users := NewUserRepository(tx)
+	before, err := users.Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := uuid.NewString()
+	if err := NewPeople(tx, issuer).UpsertUser(ctx, client.User{Subject: sub, Name: "Ana"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := users.Count(ctx); err != nil || n != before {
+		t.Errorf("Count = %d, %v, want %d", n, err, before)
+	}
+	if err := tx.Exec("UPDATE users SET created_at = '2000-01-01' WHERE subject = ?", sub).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Exec("UPDATE users SET is_admin = false WHERE is_admin").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := PromoteOldest(tx); err != nil {
+		t.Fatal(err)
+	}
+	if ana, _ := users.GetBySubject(ctx, issuer, sub); ana == nil || ana.IsAdmin {
+		t.Errorf("promoted %+v", ana)
+	}
+	var admins int64
+	tx.Model(&UserModel{}).Where("is_admin AND email IS NOT NULL").Count(&admins)
+	if before > 0 && admins != 1 {
+		t.Errorf("%d accounts promoted", admins)
+	}
+}
