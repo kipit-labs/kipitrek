@@ -23,7 +23,7 @@ func NewInteractionRepository(db *gorm.DB) *InteractionRepository {
 	return &InteractionRepository{db: db}
 }
 
-func (r *InteractionRepository) Counts(ctx context.Context, viewerID string, itemIDs []string) (map[string]social.Counts, error) {
+func (r *InteractionRepository) InteractionCounts(ctx context.Context, viewerID string, itemIDs []string) (map[string]social.Counts, error) {
 	out := map[string]social.Counts{}
 	var ids []uuid.UUID
 	for _, s := range itemIDs {

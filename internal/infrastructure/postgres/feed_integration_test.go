@@ -43,10 +43,10 @@ func TestListFeed(t *testing.T) {
 	}
 	me, sharing, private, stranger := newUser(social.VisibilityPrivate), newUser(social.VisibilityFriends), newUser(social.VisibilityPrivate), newUser(social.VisibilityPublic)
 	for _, f := range []uuid.UUID{sharing, private} {
-		if err := friends.Create(ctx, social.Friendship{RequesterID: f.String(), AddresseeID: me.String(), CreatedAt: time.Now()}); err != nil {
+		if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: f.String(), AddresseeID: me.String(), CreatedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
-		if err := friends.Accept(ctx, f.String(), me.String(), time.Now()); err != nil {
+		if err := friends.AcceptFriendship(ctx, f.String(), me.String(), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,9 +85,8 @@ func TestListFeed(t *testing.T) {
 }
 
 // The feed filters visibility in SQL: every case of the shared rule runs
-// against it. It shows friends' hikes only, so a hike the rule lets a
-// stranger or the owner see still stays out of it. kipitrek hikes have no
-// visibility of their own, so only the cases that follow the owner's apply.
+// against it. kipitrek hikes have no visibility of their own, so only the
+// cases that follow the owner's apply.
 func TestFeedVisibility(t *testing.T) {
 	db, newPerson := socialDB(t)
 	ctx := context.Background()
@@ -102,16 +101,16 @@ func TestFeedVisibility(t *testing.T) {
 		case social.RelationSelf:
 			viewer = owner
 		case social.RelationFriends, social.RelationOutgoing:
-			if err := friends.Create(ctx, social.Friendship{RequesterID: viewer, AddresseeID: owner, CreatedAt: time.Now()}); err != nil {
+			if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: viewer, AddresseeID: owner, CreatedAt: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
 		case social.RelationIncoming:
-			if err := friends.Create(ctx, social.Friendship{RequesterID: owner, AddresseeID: viewer, CreatedAt: time.Now()}); err != nil {
+			if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: owner, AddresseeID: viewer, CreatedAt: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if c.Relation == social.RelationFriends {
-			if err := friends.Accept(ctx, viewer, owner, time.Now()); err != nil {
+			if err := friends.AcceptFriendship(ctx, viewer, owner, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -121,7 +120,7 @@ func TestFeedVisibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := len(feed) == 1 && feed[0].ID.String() == h
-		if want := c.Visible && c.Relation == social.RelationFriends; got != want {
+		if want := c.InFeed(); got != want {
 			t.Errorf("owner %s, viewer %s: in feed %v, want %v", c.Owner, c.Relation, got, want)
 		}
 	}

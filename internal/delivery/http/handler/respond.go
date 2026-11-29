@@ -20,8 +20,6 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
-// writeError answers err as kipitrek's error JSON. r is only logged, and may
-// be nil (the shared social routes don't pass it).
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *domain.ValidationError
 	var se *social.Error
@@ -54,11 +52,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrInvalidGPX):
 		writeJSON(w, http.StatusBadRequest, dto.Error{Error: err.Error(), Code: "invalid_gpx"})
 	default:
-		args := []any{"err", err}
-		if r != nil {
-			args = append(args, "method", r.Method, "path", r.URL.Path)
-		}
-		slog.Error("request failed", args...)
+		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeJSON(w, http.StatusInternalServerError, dto.Error{Error: "internal server error", Code: "internal"})
 	}
 }

@@ -59,16 +59,16 @@ func TestFriendshipRepositoryIDs(t *testing.T) {
 	friends := NewFriendshipRepository(db)
 	ana := newPerson("Ana", social.VisibilityPublic)
 
-	if err := friends.Create(ctx, social.Friendship{RequesterID: ana, AddresseeID: uuid.NewString(), CreatedAt: time.Now()}); !errors.Is(err, social.ErrNotFound) {
+	if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: ana, AddresseeID: uuid.NewString(), CreatedAt: time.Now()}); !errors.Is(err, social.ErrNotFound) {
 		t.Errorf("request to an unknown user = %v, want ErrNotFound", err)
 	}
 	if _, _, err := friends.GetPerson(ctx, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
 		t.Errorf("GetPerson(malformed) = %v, want ErrNotFound", err)
 	}
-	if _, err := friends.Get(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
+	if _, err := friends.GetFriendship(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
 		t.Errorf("Get(malformed) = %v, want ErrNotFound", err)
 	}
-	if err := friends.Delete(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
+	if err := friends.DeleteFriendship(ctx, ana, "not-a-uuid"); !errors.Is(err, social.ErrNotFound) {
 		t.Errorf("Delete(malformed) = %v, want ErrNotFound", err)
 	}
 }

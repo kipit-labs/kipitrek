@@ -9,7 +9,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
+	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -133,6 +135,20 @@ func TestEveryRouteDeclaresItsAccess(t *testing.T) {
 	for r := range routeAccess {
 		if !seen[r] {
 			t.Errorf("routeAccess lists %s, which the router no longer serves", r)
+		}
+	}
+}
+
+// Every route the shared social module serves is mounted, behind kipitrek's
+// session middleware.
+func TestSharedSocialRoutesAreMounted(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range apiRoutes(t, NewRouter(Deps{Authenticator: roleAuth{}})) {
+		seen[r] = true
+	}
+	for _, r := range append(socialhttp.Routes, socialhttp.ItemRoutes(handler.HikeItemPattern)...) {
+		if !seen[r] {
+			t.Errorf("%s is not mounted", r)
 		}
 	}
 }
