@@ -126,3 +126,39 @@ func TestDeleteAccountLeaves(t *testing.T) {
 		t.Error("an account made here stayed")
 	}
 }
+
+// A ban at kipitid, or a sign-out everywhere after the sign-in, refuses its session, a held link's too: nothing is
+// linked then.
+func TestKipitidRefusesSessions(t *testing.T) {
+	ctx := context.Background()
+	e := newKipitidEnv(t, func(context.Context, uuid.UUID) error { return nil })
+	p := e.person(ana)
+	p.KipitidBanned = true
+	var banned *domain.BannedError
+	if _, _, err := e.svc.SignInOIDC(ctx, ana); !errors.As(err, &banned) || p.Joined() {
+		t.Errorf("banned at kipitid: %v, %+v", err, p)
+	}
+	p.KipitidBanned = false
+	revoked := time.Now()
+	p.SessionsRevokedAt = &revoked
+	old := ana
+	old.AuthTime = revoked.Add(-time.Minute)
+	if _, _, err := e.svc.SignInOIDC(ctx, old); !errors.Is(err, domain.ErrLinkExpired) {
+		t.Errorf("signed in before the sign-out everywhere: %v", err)
+	}
+	fresh := ana
+	fresh.AuthTime = revoked.Add(time.Second)
+	if _, _, err := e.svc.SignInOIDC(ctx, fresh); err != nil {
+		t.Errorf("signed in again since: %v", err)
+	}
+
+	bo := Identity{Subject: "sub-bo", Email: "bo@example.com", AuthTime: revoked.Add(-time.Minute)}
+	e.person(bo).SessionsRevokedAt = &revoked
+	u := e.registerVerified(t, "bo@example.com", "password123")
+	if _, _, err := e.svc.LinkOIDC(ctx, bo, "password123"); !errors.Is(err, domain.ErrLinkExpired) {
+		t.Errorf("held link after the sign-out everywhere: %v", err)
+	}
+	if u.Subject != "" || u.PasswordHash == "" {
+		t.Errorf("linked anyway: %+v", u)
+	}
+}

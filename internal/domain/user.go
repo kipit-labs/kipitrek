@@ -52,6 +52,10 @@ type User struct {
 	// Issuer and Subject are who the user is at the OpenID Connect provider (kipitid) they sign in with, a subject
 	// unique at its issuer; both "" for an account that signs in here. Such an account signs in only there.
 	Issuer, Subject string
+	// KipitidBanned is set while kipitid bans the person, and SessionsRevokedAt is their last sign-out everywhere
+	// there: no sign-in from before it starts a session.
+	KipitidBanned     bool
+	SessionsRevokedAt *time.Time
 	// ImportOwed is set while kipitid has yet to take the friendships of an account the link step linked: no session
 	// starts until it has (Linked).
 	ImportOwed bool
