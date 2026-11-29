@@ -87,7 +87,8 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
     next pull. The ban and the time of the sign-out are kept: no session starts while banned, nor from a sign-in at
     kipitid before the sign-out, one waiting in the link step included (`410` `code: link_expired`, nothing linked). Deleting an account here only leaves kipitrek ("Leave kipitrek"): hikes, tags, kudos, comments and
-    sessions go, the person stays, with their friends, as not on kipitrek. Deleting the account is done at kipitid,
+    sessions go, the person stays, with their friends at kipitid, as not on kipitrek (friendships from before with
+    accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
   - kipitrek sends no friend notifications (it never did): kipitid notifies.
 
