@@ -20,7 +20,7 @@ import { PageHeader } from '@/features/layout/PageHeader'
 
 import type { UserProfile } from './api'
 import { FriendButton } from './FriendButton'
-import { useUserHikes, useUserProfile, useUserTracks } from './useSocial'
+import { useUserCard, useUserHikes, useUserProfile, useUserTracks } from './useSocial'
 
 export function UserProfilePage() {
   const { t } = useTranslation()
@@ -69,6 +69,7 @@ export function UserProfilePage() {
 function ProfileCard({ profile, signedIn }: { profile: UserProfile; signedIn: boolean }) {
   const { t } = useTranslation()
   const { user, relation, visibility } = profile
+  const card = useUserCard(user.id)
 
   function copyLink() {
     navigator.clipboard.writeText(`${location.origin}/u/${user.id}`).then(
@@ -83,7 +84,9 @@ function ProfileCard({ profile, signedIn }: { profile: UserProfile; signedIn: bo
         <UserAvatar user={user} className="size-16 sm:size-20" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-2xl font-semibold">{displayName(user)}</p>
-          <p className="text-muted-foreground text-sm">{t('profile.hikingSince', { date: formatDate(user.createdAt) })}</p>
+          {card.data && (
+            <p className="text-muted-foreground text-sm">{t('profile.hikingSince', { date: formatDate(card.data.createdAt) })}</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 max-sm:basis-full max-sm:[&>*]:flex-1">
           {visibility === 'public' && (
