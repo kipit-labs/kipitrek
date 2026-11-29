@@ -47,7 +47,8 @@ func TestLinkOIDC(t *testing.T) {
 			setup: func(_ *testEnv, u *domain.User) { u.Issuer, u.Subject = issuer, "sub-eve" }},
 		{name: "a pending invite", password: "password123", want: domain.ErrInvalidCredentials,
 			setup: func(_ *testEnv, u *domain.User) { u.PasswordHash, u.InvitedAt = "h:unknown", &ago }},
-		{name: "an unverified email", password: "password123", want: domain.ErrEmailNotVerified,
+		// The password proves the account, and kipitid is who signs in from now on: no verification needed or sent.
+		{name: "an unverified email", password: "password123",
 			setup: func(_ *testEnv, u *domain.User) { u.EmailVerifiedAt = nil }},
 		{name: "a banned account", password: "password123", want: &domain.BannedError{},
 			setup: func(_ *testEnv, u *domain.User) { u.BannedAt = &ago }},
@@ -147,5 +148,25 @@ func TestLinkOIDCRace(t *testing.T) {
 				t.Errorf("account %+v, %d sessions", u, len(e.sessions.byHash))
 			}
 		})
+	}
+}
+
+// With local login off and email set up, an account that never verified its email still links: linking sends no
+// verification, which it could never follow (verifying refuses with passwords off).
+func TestLinkOIDCUnverifiedLocalLoginOff(t *testing.T) {
+	ctx := context.Background()
+	e := newOIDCEnv(t, false)
+	u, err := e.svc.Register(ctx, "ana@example.com", "password123", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := newOIDCEnv(t, true)
+	off.svc.users, off.svc.sessions, off.svc.verifications, off.svc.mailer = e.users, e.sessions, e.verifications, e.mailer
+	sent := len(e.mailer.sent)
+	if _, _, err := off.svc.LinkOIDC(ctx, ana, "password123"); err != nil {
+		t.Fatalf("link = %v", err)
+	}
+	if u.Subject != ana.Subject || len(e.mailer.sent) != sent {
+		t.Errorf("account %+v, %d emails sent", u, len(e.mailer.sent)-sent)
 	}
 }

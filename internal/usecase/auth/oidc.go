@@ -92,7 +92,7 @@ func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User
 }
 
 // LinkOIDC links the account made here with id's email to the provider's id, once its password proves it is the
-// person's, and signs them in. The account then signs in at the provider only. Wrong passwords count against the
+// person's (a verified email or not), and signs them in. The account then signs in at the provider only. Wrong passwords count against the
 // sign-in limits, as Login's do.
 func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (string, *domain.Session, error) {
 	if id.Subject == "" {
@@ -108,7 +108,9 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	if u.Subject != "" { // linked since the sign-in was held: signing in again at the provider finds it
 		return "", nil, domain.ErrLinkExpired
 	}
-	if err := s.checkLocalSignIn(ctx, u, password); err != nil {
+	// No verified email needed: the password proves the account, and kipitid signs it in from now on. A verification
+	// sent now could never be followed with local login off.
+	if err := s.checkPassword(u, password); err != nil {
 		return "", nil, err
 	}
 	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject)

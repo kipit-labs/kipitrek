@@ -34,17 +34,25 @@ func (s *Service) Login(ctx context.Context, email, password string) (string, *d
 // checkLocalSignIn is what a password sign-in checks: the password, then a ban, then the email verified when it must
 // be (a link is sent). A wrong password says nothing of the rest.
 func (s *Service) checkLocalSignIn(ctx context.Context, u *domain.User, password string) error {
-	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
-		return domain.ErrInvalidCredentials
-	}
-	if u.BannedAt != nil {
-		return &domain.BannedError{Reason: u.BanReason}
+	if err := s.checkPassword(u, password); err != nil {
+		return err
 	}
 	if u.EmailVerifiedAt == nil && s.RequiresVerifiedEmail() {
 		if err := s.ensureVerificationSent(ctx, u); err != nil {
 			slog.Error("send verification email", "user", u.ID, "err", err)
 		}
 		return domain.ErrEmailNotVerified
+	}
+	return nil
+}
+
+// checkPassword is the password, then a ban: a wrong password says nothing of the ban.
+func (s *Service) checkPassword(u *domain.User, password string) error {
+	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
+		return domain.ErrInvalidCredentials
+	}
+	if u.BannedAt != nil {
+		return &domain.BannedError{Reason: u.BanReason}
 	}
 	return nil
 }
