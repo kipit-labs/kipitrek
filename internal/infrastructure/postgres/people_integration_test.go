@@ -351,6 +351,13 @@ func TestUserLeave(t *testing.T) {
 		t.Fatal(err)
 	}
 	befriend(t, friends, bo.ID, ana.ID, true)
+	// From before, with an account made here: kipitid doesn't hold it, so it goes with her account.
+	local := &domain.User{ID: uuid.New(), Name: "Cy", Email: uuid.NewString() + "@test.local", CreatedAt: time.Now()}
+	if err := users.Create(ctx, local); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.db.Delete(&UserModel{}, "id = ?", local.ID) })
+	befriend(t, friends, local.ID, ana.ID, true)
 	newHike(t, p.db, ana.ID.String())
 	if err := NewSessionRepository(p.db).Create(ctx, &domain.Session{TokenHash: uuid.NewString(), UserID: ana.ID,
 		CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
@@ -372,6 +379,9 @@ func TestUserLeave(t *testing.T) {
 	}
 	if got := relations(t, friends, bo.ID); got["Ana"] != social.RelationFriends {
 		t.Errorf("Bo's connections = %v", got)
+	}
+	if got := relations(t, friends, local.ID); len(got) != 0 {
+		t.Errorf("Cy's connections = %v", got)
 	}
 	if err := users.Leave(ctx, uuid.New(), time.Now()); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("nobody leaves: %v", err)

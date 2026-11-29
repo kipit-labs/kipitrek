@@ -197,8 +197,11 @@ func (r *UserRepository) Leave(ctx context.Context, id uuid.UUID, at time.Time) 
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&u, "id = ?", id).Error; err != nil {
 			return mapErr(err)
 		}
+		// The friendships kipitid holds: with accounts made here, not linked, they go with the account.
 		var fs []FriendshipModel
-		if err := tx.Find(&fs, "requester_id = ? OR addressee_id = ?", id, id).Error; err != nil {
+		if err := tx.Raw(`SELECT f.* FROM friendships f JOIN users o ON o.id = `+fmt.Sprintf(other, "f", "@id")+`
+			WHERE (f.requester_id = @id OR f.addressee_id = @id) AND o.subject IS NOT NULL`,
+			map[string]any{"id": id}).Scan(&fs).Error; err != nil {
 			return err
 		}
 		// Deleting the row takes everything tied to it, tables added later included; the person comes back as new.
