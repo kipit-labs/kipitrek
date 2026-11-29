@@ -8,10 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@kipi
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { PersonRow } from '@kipit-labs/kipitidy/person-row'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
-import { ApiError, ConnectionsList, FriendButton, PersonLink, useProfile } from '@kipit-labs/social'
+import { ConnectionsList, FriendButton, PersonLink, useProfile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { useMe } from '@/features/auth/useAuth'
 import { PageHeader } from '@/features/layout/PageHeader'
+import { ApiError } from '@/lib/api'
 
 export function FriendsPage() {
   const { t } = useTranslation()

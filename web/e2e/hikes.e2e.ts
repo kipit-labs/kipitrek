@@ -65,3 +65,24 @@ test('the hike page shows its stats', async ({ page, account: _ }) => {
   await expect(page.getByText('Distance').first()).toBeVisible()
   await expect(page.getByText('2.0 km').first()).toBeVisible()
 })
+
+test('a long comment thread scrolls in its panel, the comment box stays in view', async ({ page, account: _ }) => {
+  const hike = await importGPX(page, 'track.gpx')
+  for (let i = 1; i <= 15; i++) {
+    const posted = await page.request.post(`/api/hikes/${hike.id}/comments`, { data: { body: `Comment ${i}\nwith a second line` } })
+    expect(posted.ok()).toBeTruthy()
+  }
+  await page.goto(`/hikes/${hike.id}`)
+  await page.getByRole('button', { name: 'Comments · 15' }).click()
+  const panel = page.getByRole('region', { name: 'Comments' })
+  const box = panel.getByLabel('Add a comment')
+  await box.fill('The newest one')
+  await box.press('Enter')
+
+  const thread = panel.getByRole('list', { name: 'Comments' })
+  await expect(thread.getByText('The newest one')).toBeInViewport()
+  await expect(box).toBeInViewport()
+  await expect(box).toHaveValue('')
+  // The thread scrolled inside the panel instead of growing past the screen.
+  await expect(thread.getByText('Comment 1', { exact: true })).not.toBeInViewport()
+})

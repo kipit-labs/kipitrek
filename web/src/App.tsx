@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
 
 import { Toaster } from '@kipit-labs/kipitidy/sonner'
-import { ApiError as SocialApiError, SocialProvider } from '@kipit-labs/social'
+import { SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
+import { displayName } from '@/features/account/displayName'
 import { SettingsPage } from '@/features/account/SettingsPage'
 import { useAccountLanguage } from '@/features/account/useLanguage'
 import { AdminPage } from '@/features/admin/AdminPage'
@@ -26,13 +27,12 @@ import { RecordPage } from '@/features/record/RecordPage'
 import { UserProfilePage } from '@/features/social/UserProfilePage'
 import { FeedPage } from '@/features/social/FeedPage'
 import { StatsPage } from '@/features/stats/StatsPage'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (count, err) =>
-        !((err instanceof ApiError || err instanceof SocialApiError) && err.status < 500) && count < 2,
+      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
       refetchOnWindowFocus: false,
     },
   },
@@ -103,6 +103,9 @@ function Social({ children }: { children: ReactNode }) {
       navigate={navigate}
       // Kudos and comment counts show in the feed and on hikes, friendships decide which hikes show: all under ['hikes'].
       onChange={() => qc.invalidateQueries({ queryKey: ['hikes'] })}
+      // The package's URLs carry /api, which api() adds.
+      fetcher={(url, init) => api(url.replace(/^\/api/, ''), init)}
+      displayName={displayName}
     >
       {children}
     </SocialProvider>
