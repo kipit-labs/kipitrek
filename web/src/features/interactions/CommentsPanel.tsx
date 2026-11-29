@@ -23,9 +23,14 @@ export function CommentsPanel({ hike }: { hike: Hike }) {
       {open && (
         <section
           aria-label={t('comments.title')}
-          className="max-h-[min(34rem,calc(100svh-7rem))] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl shadow-xl"
+          className="bg-background w-[min(24rem,calc(100vw-2rem))] rounded-xl border p-3 shadow-xl"
         >
-          <Comments path={`/api/hikes/${hike.id}`} ownerId={hike.userId} />
+          <Comments
+            path={`/api/hikes/${hike.id}`}
+            ownerId={hike.userId}
+            plain
+            className="max-h-[min(34rem,calc(100svh-7rem))]"
+          />
         </section>
       )}
       <Button className="rounded-full shadow-lg" aria-expanded={open} onClick={() => setOpen(!open)}>

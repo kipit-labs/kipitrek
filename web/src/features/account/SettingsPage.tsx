@@ -265,6 +265,7 @@ function VisibilityCard({ user }: { user: User }) {
       <CardContent>
         <VisibilityPicker
           of="profile"
+          describe="all"
           legend={t('settings.visibilityLabel')}
           value={user.visibility}
           onChange={select}

@@ -7,12 +7,13 @@ import { toast } from 'sonner'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
-import { ApiError, ProfileHeader, useProfile, type Profile } from '@kipit-labs/social'
+import { ProfileHeader, useProfile, type Profile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { doneHikes, type Hike } from '@/features/hikes/api'
 import { estimateNote, estimatedDurationS } from '@/features/hikes/estimate'
 import { HikesMapView } from '@/features/hikes/HikesMapView'
 import { TaggedBy } from '@/features/hikes/TaggedBy'
+import { ApiError } from '@/lib/api'
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
 
@@ -75,7 +76,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
     <Card>
       <CardContent>
         <ProfileHeader
-          profile={{ ...profile, user: { ...user, name: displayName(user) } }}
+          profile={profile}
           meta={card.data && t('profile.hikingSince', { date: formatDate(card.data.createdAt) })}
           actions={
             <>
