@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	kipitid "github.com/kipit-labs/kipitid/client"
 	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
@@ -61,9 +62,10 @@ func (b *inbox) token(t *testing.T, to string) string {
 }
 
 type testApp struct {
-	url  string
-	mail *inbox
-	db   *gorm.DB
+	url    string
+	mail   *inbox
+	db     *gorm.DB
+	puller *kipitid.Puller
 }
 
 // newTestApp serves the real application; set changes its config.
@@ -99,13 +101,13 @@ func newTestApp(t *testing.T, set ...func(*config.Config)) *testApp {
 	for _, f := range set {
 		f(cfg)
 	}
-	a, err := wire(cfg, db, mail)
+	a, err := wire(ctx, cfg, db, mail)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(a.router)
 	t.Cleanup(srv.Close)
-	return &testApp{url: srv.URL, mail: mail, db: db}
+	return &testApp{url: srv.URL, mail: mail, db: db, puller: a.puller}
 }
 
 // appURL is the app's own URL, where a sign-in provider sends the browser back: it reaches the test server too.

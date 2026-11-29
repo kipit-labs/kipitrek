@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
@@ -30,6 +31,8 @@ func errorBody(r *http.Request, err error) (int, dto.Error) {
 	var ve *domain.ValidationError
 	var se *social.Error
 	var be *domain.BannedError
+	var ce *client.Error
+	var ae *client.APIError
 	switch {
 	case errors.As(err, &ve):
 		return http.StatusBadRequest, dto.Error{Error: ve.Message, Field: ve.Field, Code: ve.Code, Params: ve.Params}
@@ -71,6 +74,12 @@ func errorBody(r *http.Request, err error) (int, dto.Error) {
 		return http.StatusConflict, dto.Error{Error: "conflict", Code: "conflict"}
 	case errors.Is(err, domain.ErrInvalidGPX):
 		return http.StatusBadRequest, dto.Error{Error: err.Error(), Code: "invalid_gpx"}
+	case errors.As(err, &ce): // kipitid can't be reached
+		slog.Warn("kipitid unavailable", "method", r.Method, "path", r.URL.Path, "err", err)
+		return http.StatusServiceUnavailable, dto.Error{Error: ce.Msg, Code: ce.Code}
+	case errors.As(err, &ae): // kipitid refused what kipitrek's checks let through
+		slog.Warn("kipitid refused", "method", r.Method, "path", r.URL.Path, "status", ae.Status, "code", ae.Code, "err", err)
+		return http.StatusBadGateway, dto.Error{Error: "kipitid refused the change", Code: "kipitid_refused"}
 	default:
 		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		return http.StatusInternalServerError, dto.Error{Error: "internal server error", Code: "internal"}

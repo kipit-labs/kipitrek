@@ -29,7 +29,8 @@ func (l Language) Valid() bool {
 }
 
 type User struct {
-	ID           uuid.UUID
+	ID uuid.UUID
+	// Email is "" for a person of kipitid's world who hasn't signed in here yet (Joined).
 	Email        string
 	Name         string
 	PasswordHash string
@@ -54,6 +55,10 @@ type User struct {
 	CreatedAt       time.Time
 }
 
+// Joined reports whether the user is on kipitrek: false for a person of kipitid's world who never signed in here,
+// or who left (connected to kipitid, the people of its world all have a user here).
+func (u *User) Joined() bool { return u.Email != "" }
+
 type UserRepository interface {
 	Create(ctx context.Context, u *User) error
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
@@ -61,8 +66,18 @@ type UserRepository interface {
 	GetBySubject(ctx context.Context, issuer, subject string) (*User, error)
 	// LinkSubject makes an account that signs in here sign in at the provider from now on, and drops its password: it is
 	// no use any more. It returns ErrConflict
-	// when the account has a subject already, or the subject has an account.
+	// when the account has a subject already, or the subject has an account. A person of kipitid's world with the
+	// subject who isn't on kipitrek (not Joined) is merged into the account instead: their friendships and tags move
+	// to it, theirs winning where accepted, and their user goes.
 	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error
+	// UnlinkSubject undoes LinkSubject when the link step fails after it: the account signs in here again, with hash.
+	UnlinkSubject(ctx context.Context, id uuid.UUID, hash string) error
+	// Join gives a person of kipitid's world their email at their first sign-in here, at: they are on kipitrek from
+	// then on. ErrEmailTaken when another account has it, ErrConflict when they joined already.
+	Join(ctx context.Context, id uuid.UUID, email string, at time.Time) error
+	// Leave deletes the user's data, as Delete does, but keeps them a person of kipitid's world (not Joined, from at),
+	// with their friendships: those are kipitid's.
+	Leave(ctx context.Context, id uuid.UUID, at time.Time) error
 	SetAdmin(ctx context.Context, id uuid.UUID, admin bool) error
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error
 	// AcceptInvite clears InvitedAt once the invite link was followed.

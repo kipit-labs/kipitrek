@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kipit-labs/kipitid/client"
+
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
@@ -31,6 +33,9 @@ func TestWriteErrorMapsDomainErrors(t *testing.T) {
 		{domain.ErrEmailTaken, http.StatusConflict, "email_taken"},
 		{domain.ErrConflict, http.StatusConflict, "conflict"},
 		{domain.ErrInvalidGPX, http.StatusBadRequest, "invalid_gpx"},
+		{fmt.Errorf("%w: dial tcp: refused", client.ErrUnavailable), http.StatusServiceUnavailable, "oidc_unavailable"},
+		{&client.APIError{Status: http.StatusForbidden, Code: "user_banned"}, http.StatusBadGateway, "kipitid_refused"},
+		{fmt.Errorf("%w: %w", domain.ErrNotFound, &client.APIError{Status: http.StatusNotFound}), http.StatusNotFound, "not_found"},
 		{errors.New("pq: connection refused"), http.StatusInternalServerError, "internal"},
 	}
 	for _, c := range cases {

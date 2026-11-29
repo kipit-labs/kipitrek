@@ -1,0 +1,202 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/kipit-labs/kipitrek/internal/domain"
+)
+
+// People is the copy of kipitid's people (client.People): a user for every person of its world, by issuer and
+// subject, with no email until they sign in here. Its friendships go through FriendshipRepository.
+type People struct {
+	db     *gorm.DB
+	issuer string
+}
+
+func NewPeople(db *gorm.DB, issuer string) *People { return &People{db: db, issuer: issuer} }
+
+// UpsertUser makes or updates the user of u.Subject; what kipitrek doesn't know (a language, a visibility) is left
+// at its default.
+func (p *People) UpsertUser(ctx context.Context, u client.User) error {
+	lang := domain.Language(u.Language)
+	if !lang.Valid() {
+		lang = ""
+	}
+	vis := u.Visibility
+	if !vis.Valid() {
+		vis = social.VisibilityPrivate
+	}
+	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
+		Subject: &u.Subject, CreatedAt: time.Now()}
+	return p.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "visibility", "language"}),
+	}).Create(&m).Error
+}
+
+// DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
+func (p *People) DeleteUser(ctx context.Context, subject string) error {
+	return p.db.WithContext(ctx).Delete(&UserModel{}, "issuer = ? AND subject = ?", p.issuer, subject).Error
+}
+
+func (p *People) RevokeSessions(ctx context.Context, subject string, before time.Time) error {
+	return p.db.WithContext(ctx).Exec(`DELETE FROM sessions WHERE created_at < ?
+		AND user_id IN (SELECT id FROM users WHERE issuer = ? AND subject = ?)`, before, p.issuer, subject).Error
+}
+
+func (p *People) UserID(ctx context.Context, subject string) (string, error) {
+	var m UserModel
+	if err := p.db.WithContext(ctx).Select("id").First(&m, "issuer = ? AND subject = ?", p.issuer, subject).Error; err != nil {
+		return "", mapErr(err)
+	}
+	return m.ID.String(), nil
+}
+
+func (p *People) Subject(ctx context.Context, userID string) (string, error) {
+	ids, err := parseIDs(userID)
+	if err != nil {
+		return "", err
+	}
+	var m UserModel
+	if err := p.db.WithContext(ctx).Select("subject").First(&m, "id = ? AND issuer = ?", ids[0], p.issuer).Error; err != nil {
+		return "", mapErr(err)
+	}
+	return deref(m.Subject), nil
+}
+
+func (p *People) Subjects(ctx context.Context) ([]string, error) {
+	var out []string
+	err := p.db.WithContext(ctx).Model(&UserModel{}).Where("issuer = ?", p.issuer).Pluck("subject", &out).Error
+	return out, err
+}
+
+func (p *People) Cursor(ctx context.Context) (client.Cursor, error) {
+	var m KipitidCursorModel
+	err := p.db.WithContext(ctx).First(&m, "issuer = ?", p.issuer).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return client.Cursor{}, nil
+	}
+	return client.Cursor{Epoch: m.Epoch, Seq: m.Seq}, err
+}
+
+func (p *People) SetCursor(ctx context.Context, c client.Cursor) error {
+	return p.db.WithContext(ctx).Save(&KipitidCursorModel{Issuer: p.issuer, Epoch: c.Epoch, Seq: c.Seq}).Error
+}
+
+func (r *UserRepository) Join(ctx context.Context, id uuid.UUID, email string, at time.Time) error {
+	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ? AND email IS NULL", id).
+		Updates(map[string]any{"email": email, "created_at": at})
+	if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
+		return domain.ErrEmailTaken
+	}
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		if _, err := r.GetByID(ctx, id); err != nil {
+			return err
+		}
+		return domain.ErrConflict
+	}
+	return nil
+}
+
+// LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
+func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var person UserModel
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+			First(&person, "issuer = ? AND subject = ? AND email IS NULL", issuer, subject).Error
+		switch {
+		case err == nil:
+			if err := takeOver(tx, person.ID, id); err != nil {
+				return err
+			}
+		case !errors.Is(err, gorm.ErrRecordNotFound):
+			return err
+		}
+		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).
+			Updates(map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""})
+		if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
+			return domain.ErrConflict
+		}
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			if err := tx.Select("id").First(&UserModel{}, "id = ?", id).Error; err != nil {
+				return mapErr(err)
+			}
+			return domain.ErrConflict
+		}
+		return nil
+	})
+}
+
+// other is the other side of friendship f from user u's.
+const other = "(CASE WHEN %[1]s.requester_id = %[2]s THEN %[1]s.addressee_id ELSE %[1]s.requester_id END)"
+
+// takeOver moves the friendships and tags of the person from to the account to, and deletes from. Where both have a
+// friendship with someone, the account's stays unless the person's is accepted: kipitid merges the account's in
+// next (Linked), accepted winning, so the copy then matches it.
+func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
+	args := map[string]any{"from": from, "to": to}
+	for _, q := range []string{
+		`DELETE FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to) AND EXISTS (
+			SELECT 1 FROM friendships f WHERE (f.requester_id = @from OR f.addressee_id = @from) AND f.accepted_at IS NOT NULL
+			AND ` + fmt.Sprintf(other, "f", "@from") + ` = ` + fmt.Sprintf(other, "a", "@to") + `)`,
+		`UPDATE friendships f SET
+			requester_id = CASE WHEN f.requester_id = @from THEN @to ELSE f.requester_id END,
+			addressee_id = CASE WHEN f.addressee_id = @from THEN @to ELSE f.addressee_id END
+			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
+			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
+				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
+		`UPDATE hike_participants p SET user_id = @to WHERE p.user_id = @from
+			AND NOT EXISTS (SELECT 1 FROM hike_participants q WHERE q.hike_id = p.hike_id AND q.user_id = @to)`,
+		`DELETE FROM users WHERE id = @from`,
+	} {
+		if err := tx.Exec(q, args).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *UserRepository) UnlinkSubject(ctx context.Context, id uuid.UUID, hash string) error {
+	return r.update(ctx, id, map[string]any{"issuer": nil, "subject": nil, "password_hash": hash})
+}
+
+func (r *UserRepository) Leave(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var u UserModel
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&u, "id = ?", id).Error; err != nil {
+			return mapErr(err)
+		}
+		var fs []FriendshipModel
+		if err := tx.Find(&fs, "requester_id = ? OR addressee_id = ?", id, id).Error; err != nil {
+			return err
+		}
+		// Deleting the row takes everything tied to it, tables added later included; the person comes back as new.
+		if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
+			return err
+		}
+		person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, Issuer: u.Issuer,
+			Subject: u.Subject, CreatedAt: at}
+		if err := tx.Create(&person).Error; err != nil {
+			return err
+		}
+		if len(fs) == 0 {
+			return nil
+		}
+		return tx.Omit(clause.Associations).Create(&fs).Error
+	})
+}

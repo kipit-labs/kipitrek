@@ -26,7 +26,7 @@ type Users interface {
 // part of a profile.
 type SocialHandler struct {
 	mux   *http.ServeMux
-	svc   *social.Service
+	svc   socialhttp.Service
 	users Users
 }
 
@@ -34,8 +34,9 @@ type SocialHandler struct {
 const HikeItemPattern = "/api/hikes/{id}"
 
 // NewSocialHandler mounts the shared routes; hike resolves /api/hikes/{id}
-// for kudos and comments.
-func NewSocialHandler(svc *social.Service, in *social.Interactions, hike socialhttp.ItemFunc, users Users) *SocialHandler {
+// for kudos and comments. svc is the social.Service, or kipitid's client.Friends
+// when connected.
+func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike socialhttp.ItemFunc, users Users) *SocialHandler {
 	o := socialhttp.Options{
 		CurrentUser: func(r *http.Request) (string, bool) {
 			u := middleware.UserFrom(r.Context())

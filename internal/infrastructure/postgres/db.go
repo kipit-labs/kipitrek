@@ -46,7 +46,7 @@ func Migrate(db *gorm.DB) error {
 	if err := db.Exec("CREATE EXTENSION IF NOT EXISTS postgis").Error; err != nil {
 		return fmt.Errorf("enable postgis: %w", err)
 	}
-	if err := db.AutoMigrate(&UserModel{}, &SessionModel{}, &EmailVerificationModel{}, &PasswordResetModel{}, &HikeModel{}, &FriendshipModel{}, &HikeParticipantModel{}, &HikeLabelModel{}, &HikeBestEffortModel{}, &HikeTileModel{}, &PeakModel{}, &HikeKudosModel{}, &HikeCommentModel{}); err != nil {
+	if err := db.AutoMigrate(&UserModel{}, &SessionModel{}, &EmailVerificationModel{}, &PasswordResetModel{}, &HikeModel{}, &FriendshipModel{}, &HikeParticipantModel{}, &HikeLabelModel{}, &HikeBestEffortModel{}, &HikeTileModel{}, &PeakModel{}, &HikeKudosModel{}, &HikeCommentModel{}, &KipitidCursorModel{}); err != nil {
 		return err
 	}
 	// One friendship per pair, whichever side sent the request.

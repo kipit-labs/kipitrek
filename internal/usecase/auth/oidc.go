@@ -38,6 +38,15 @@ const reauthWindow = 10 * time.Minute
 // OIDCIssuer is the provider people sign in at, "" when there is none.
 func (s *Service) OIDCIssuer() string { return s.oidc.Issuer }
 
+// ConnectKipitid makes the accounts kipitid signs in those of its world: linking one pushes its friendships to
+// kipitid with linked, whose error undoes the link, and deleting one only leaves kipitrek.
+func (s *Service) ConnectKipitid(linked func(ctx context.Context, userID uuid.UUID) error) {
+	s.linked = linked
+}
+
+// Kipitid reports whether the provider is kipitid, whose world's people and friendships the app keeps.
+func (s *Service) Kipitid() bool { return s.linked != nil }
+
 // LocalLogin reports whether passwords sign in.
 func (s *Service) LocalLogin() bool { return !s.oidc.LocalOff }
 
@@ -59,32 +68,64 @@ func (s *Service) SignInOIDC(ctx context.Context, id Identity) (string, *domain.
 	if errors.Is(err, domain.ErrNotFound) {
 		u, err = s.createOIDCUser(ctx, id)
 	}
+	if err == nil && !u.Joined() {
+		err = s.joinOIDCUser(ctx, u, id)
+	}
 	if err != nil {
 		return "", nil, err
 	}
 	return s.startOIDCSession(ctx, u, id)
 }
 
-func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User, error) {
+// freeEmail is id's email, unless an account here has it: one made here needs the link step first.
+func (s *Service) freeEmail(ctx context.Context, id Identity) (string, error) {
 	email := normalizeEmail(id.Email)
 	if validateEmail(email) != nil {
-		return nil, domain.ErrOIDCAccount
+		return "", domain.ErrOIDCAccount
 	}
 	// kipitid doesn't verify emails: these sign-ins can probe which emails have an account here, or take one first.
 	ip := domain.ClientFrom(ctx).IP
 	if existing, err := s.users.GetByEmail(ctx, email); err == nil {
 		if existing.Subject == "" {
 			slog.Info("sign-in provider sign-in needs a link", "user", existing.ID, "subject", id.Subject, "ip", ip)
-			return nil, domain.ErrLinkRequired
+			return "", domain.ErrLinkRequired
 		}
 		slog.Info("sign-in provider sign-in refused: email taken", "user", existing.ID, "subject", id.Subject, "ip", ip)
-		return nil, domain.ErrOIDCEmailTaken
+		return "", domain.ErrOIDCEmailTaken
 	} else if !errors.Is(err, domain.ErrNotFound) {
+		return "", err
+	}
+	return email, nil
+}
+
+// joinOIDCUser is the first sign-in here of a person of kipitid's world, whom the sync made a user for already.
+func (s *Service) joinOIDCUser(ctx context.Context, u *domain.User, id Identity) error {
+	email, err := s.freeEmail(ctx, id)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	switch err := s.users.Join(ctx, u.ID, email, now); {
+	case errors.Is(err, domain.ErrEmailTaken):
+		return domain.ErrOIDCEmailTaken
+	case errors.Is(err, domain.ErrConflict): // joined at once in another sign-in
+	case err != nil:
+		return err
+	}
+	u.Email, u.CreatedAt = email, now
+	slog.Info("joined from kipitid", "user", u.ID, "subject", id.Subject, "ip", domain.ClientFrom(ctx).IP)
+	return nil
+}
+
+func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User, error) {
+	email, err := s.freeEmail(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	ip := domain.ClientFrom(ctx).IP
 	u := &domain.User{ID: uuid.New(), Email: email, Name: truncateRunes(strings.TrimSpace(id.Name), account.MaxNameLength),
 		Visibility: social.VisibilityPrivate, Issuer: s.oidc.Issuer, Subject: id.Subject, IsAdmin: id.Admin, CreatedAt: s.now()}
-	err := s.users.Create(ctx, u)
+	err = s.users.Create(ctx, u)
 	if errors.Is(err, domain.ErrEmailTaken) {
 		// Signed in twice at once (the other made the user), or the email got an account since.
 		if u, err := s.users.GetBySubject(ctx, s.oidc.Issuer, id.Subject); err == nil {
@@ -124,12 +165,23 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 		}
 		return "", nil, err
 	}
+	hash := u.PasswordHash
 	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject)
 	if errors.Is(err, domain.ErrConflict) || errors.Is(err, domain.ErrNotFound) {
 		return "", nil, domain.ErrLinkExpired
 	}
 	if err != nil {
 		return "", nil, err
+	}
+	if s.linked != nil {
+		if err := s.linked(ctx, u.ID); err != nil {
+			// kipitid doesn't hold the account's friendships yet, and no later sync would push them: try again.
+			if uerr := s.users.UnlinkSubject(context.WithoutCancel(ctx), u.ID, hash); uerr != nil {
+				return "", nil, errors.Join(err, uerr)
+			}
+			slog.Warn("link undone: kipitid didn't take the account's friendships", "user", u.ID, "err", err)
+			return "", nil, err
+		}
 	}
 	u.Issuer, u.Subject, u.PasswordHash = s.oidc.Issuer, id.Subject, ""
 	// Whoever else had the password is out: the provider signs the account in from now on.

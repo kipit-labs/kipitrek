@@ -36,6 +36,9 @@ func NewOIDCHandler(svc OIDCService, authH *AuthHandler, cfg client.Config) *OID
 	return h
 }
 
+// Client is the client module's, which also syncs with kipitid.
+func (h *OIDCHandler) Client() *client.Client { return h.c }
+
 // Start sends the browser to the provider (?next=, ?prompt=login).
 func (h *OIDCHandler) Start(w http.ResponseWriter, r *http.Request) { h.c.Start(w, r) }
 

@@ -87,8 +87,10 @@ func NewUser(u *domain.User) User {
 
 // PublicUser is what other users get to see of someone: never their email.
 type PublicUser struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Joined is false for a person of kipitid's world not on kipitrek (yet).
+	Joined    bool      `json:"joined"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -96,6 +98,7 @@ func NewPublicUser(u *domain.User) PublicUser {
 	return PublicUser{
 		ID:        u.ID.String(),
 		Name:      u.Name,
+		Joined:    u.Joined(),
 		CreatedAt: u.CreatedAt,
 	}
 }

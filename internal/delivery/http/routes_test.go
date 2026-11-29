@@ -42,6 +42,7 @@ var routeAccess = map[string]access{
 	"GET /api/auth/oidc/link":        public, // the browser's link cookie is the credential
 	"POST /api/auth/oidc/link":       public, // ...with the account's password
 	"DELETE /api/auth/oidc/link":     public,
+	"POST /api/kipitid/poke":         public, // kipitid saying "pull": it carries nothing, and pulls once a second at most
 
 	"GET /api/hikes/{id}":              public,
 	"GET /api/hikes/{id}/profile":      public,
@@ -117,7 +118,7 @@ func (roleAuth) Authenticate(_ context.Context, token string) (*domain.User, err
 // fullRouter serves every route, the provider's included; the handlers have no services behind them.
 func fullRouter() http.Handler {
 	authH := handler.NewAuthHandler(nil, false)
-	return NewRouter(Deps{Authenticator: roleAuth{}, Auth: authH,
+	return NewRouter(Deps{Authenticator: roleAuth{}, Auth: authH, Poke: func(http.ResponseWriter, *http.Request) {},
 		OIDC: handler.NewOIDCHandler(nil, authH, client.Config{Issuer: "http://127.0.0.1:1", ClientID: "kipitrek", ClientSecret: "s"})})
 }
 

@@ -241,7 +241,8 @@ func (s *Service) sendVerification(ctx context.Context, u *domain.User) (err err
 
 // DeleteAccount permanently removes a signed-in user and everything tied to
 // them, after checking their password, or for an account the provider signs
-// in, right after signing in there again (token is the session's).
+// in, right after signing in there again (token is the session's). Connected to
+// kipitid, an account it signs in leaves kipitrek only (Leave).
 func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, password string) error {
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
@@ -258,6 +259,10 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, pa
 		if err := s.ensureOtherAdmin(ctx); err != nil {
 			return err
 		}
+	}
+	if s.linked != nil && u.Subject != "" {
+		// The account is kipitid's, and so are its friendships: deleting it is done there, for every app.
+		return s.users.Leave(ctx, u.ID, s.now())
 	}
 	return s.users.Delete(ctx, u.ID)
 }
