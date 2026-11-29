@@ -77,7 +77,7 @@ func TestLinkOIDC(t *testing.T) {
 				}
 				return
 			}
-			if u.Subject != ana.Subject || u.Issuer != issuer || !u.IsAdmin {
+			if u.Subject != ana.Subject || u.Issuer != issuer || !u.IsAdmin || u.PasswordHash != "" {
 				t.Errorf("account = %+v", u)
 			}
 			if sess.IDToken != ana.IDToken || !sess.Admin || sess.AuthAt == nil || !sess.AuthAt.Equal(ago) {

@@ -118,7 +118,7 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	if err != nil {
 		return "", nil, err
 	}
-	u.Issuer, u.Subject = s.oidc.Issuer, id.Subject
+	u.Issuer, u.Subject, u.PasswordHash = s.oidc.Issuer, id.Subject, ""
 	// Whoever else had the password is out: the provider signs the account in from now on.
 	if err := s.sessions.DeleteByUserID(ctx, u.ID); err != nil {
 		return "", nil, err

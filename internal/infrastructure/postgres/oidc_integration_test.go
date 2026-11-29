@@ -75,7 +75,8 @@ func TestUserSubject(t *testing.T) {
 	}
 }
 
-// LinkSubject links an account made here once: not one linked already, nor to a subject that has an account.
+// LinkSubject links an account made here once, dropping its password: not one linked already, nor to a subject that
+// has an account.
 func TestUserLinkSubject(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
@@ -96,7 +97,7 @@ func TestUserLinkSubject(t *testing.T) {
 	if err := users.LinkSubject(ctx, ana.ID, idp, sub); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := users.GetBySubject(ctx, idp, sub); got == nil || got.ID != ana.ID || got.PasswordHash != "x" {
+	if got, _ := users.GetBySubject(ctx, idp, sub); got == nil || got.ID != ana.ID || got.PasswordHash != "" {
 		t.Fatalf("linked = %+v", got)
 	}
 	for name, tc := range map[string]struct {
@@ -112,7 +113,7 @@ func TestUserLinkSubject(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
 	}
-	if got, _ := users.GetByID(ctx, bo.ID); got.Subject != "" {
+	if got, _ := users.GetByID(ctx, bo.ID); got.Subject != "" || got.PasswordHash != "x" {
 		t.Errorf("bo linked: %+v", got)
 	}
 }

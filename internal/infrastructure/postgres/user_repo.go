@@ -70,7 +70,7 @@ func (r *UserRepository) GetBySubject(ctx context.Context, issuer, subject strin
 // LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
 func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error {
 	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).
-		Updates(map[string]any{"issuer": issuer, "subject": subject})
+		Updates(map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""})
 	if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
 		return domain.ErrConflict
 	}

@@ -57,7 +57,7 @@ func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject
 	if _, err := f.GetBySubject(context.Background(), issuer, subject); err == nil || u.Subject != "" {
 		return domain.ErrConflict
 	}
-	u.Issuer, u.Subject = issuer, subject
+	u.Issuer, u.Subject, u.PasswordHash = issuer, subject, ""
 	return nil
 }
 
