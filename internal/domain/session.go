@@ -21,6 +21,12 @@ type Session struct {
 	ExpiresAt  time.Time
 	LastUsedAt time.Time
 	CreatedAt  time.Time
+	// IDToken is the provider's, for a session signed in there: signing out sends it back. "" for any other.
+	IDToken string
+	// AuthAt is when the provider last checked who signed in, for a session signed in there; nil for any other.
+	AuthAt *time.Time
+	// Admin is what the provider said at this sign-in: an account it signs in is admin only in sessions that say so.
+	Admin bool
 }
 
 type SessionRepository interface {

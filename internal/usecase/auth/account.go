@@ -20,6 +20,9 @@ func (s *Service) RegistrationEnabled() bool {
 // RegistrationOpen reports whether the sign-up form accepts new accounts:
 // when registration is enabled, or to create the first account.
 func (s *Service) RegistrationOpen(ctx context.Context) (bool, error) {
+	if s.oidc.LocalOff {
+		return false, nil
+	}
 	if s.registration {
 		return true, nil
 	}
@@ -32,6 +35,9 @@ func (s *Service) RegistrationOpen(ctx context.Context) (bool, error) {
 // followed; without one, it can sign in right away. The first account becomes
 // the admin.
 func (s *Service) Register(ctx context.Context, email, password string, lang domain.Language) (*domain.User, error) {
+	if err := s.localLoginOff(); err != nil {
+		return nil, err
+	}
 	email = normalizeEmail(email)
 	if err := validateEmail(email); err != nil {
 		return nil, err
@@ -79,6 +85,9 @@ func (s *Service) Register(ctx context.Context, email, password string, lang dom
 // when send is set and a mail server is configured; a failed delivery is
 // logged and reported by emailed, and the link still works.
 func (s *Service) Invite(ctx context.Context, email, name string, lang domain.Language, send bool) (u *domain.User, link string, emailed bool, err error) {
+	if err := s.localLoginOff(); err != nil { // people join at the provider
+		return nil, "", false, err
+	}
 	email = normalizeEmail(email)
 	if err := validateEmail(email); err != nil {
 		return nil, "", false, err
@@ -116,9 +125,15 @@ func (s *Service) Invite(ctx context.Context, email, name string, lang domain.La
 // password get back in without email. It is emailed when send is set and a
 // mail server is configured.
 func (s *Service) PasswordLink(ctx context.Context, userID uuid.UUID, send bool) (link string, emailed bool, err error) {
+	if err := s.localLoginOff(); err != nil {
+		return "", false, err
+	}
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
 		return "", false, err
+	}
+	if u.Subject != "" {
+		return "", false, domain.ErrAtProvider
 	}
 	if u.BannedAt != nil {
 		return "", false, &domain.ValidationError{Field: "user", Message: "lift their ban first", Code: "banned_user"}
@@ -157,6 +172,9 @@ func (s *Service) sendPasswordLink(ctx context.Context, u *domain.User, send boo
 // VerifyEmail consumes a verification token, marks the email verified and
 // signs the user in.
 func (s *Service) VerifyEmail(ctx context.Context, token string) (string, *domain.Session, error) {
+	if err := s.localLoginOff(); err != nil {
+		return "", nil, err
+	}
 	if token == "" {
 		return "", nil, domain.ErrInvalidToken
 	}
@@ -222,13 +240,18 @@ func (s *Service) sendVerification(ctx context.Context, u *domain.User) (err err
 }
 
 // DeleteAccount permanently removes a signed-in user and everything tied to
-// them, after checking their password.
-func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, password string) error {
+// them, after checking their password, or for an account the provider signs
+// in, right after signing in there again (token is the session's).
+func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, password string) error {
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
+	if u.Subject != "" {
+		if err := s.checkFresh(ctx, u.ID, token); err != nil {
+			return err
+		}
+	} else if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
 		return &domain.ValidationError{Field: "password", Message: "password is incorrect", Code: "wrong_password"}
 	}
 	if u.IsAdmin {

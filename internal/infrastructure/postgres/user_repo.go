@@ -32,6 +32,8 @@ func (r *UserRepository) Create(ctx context.Context, u *domain.User) error {
 		BannedAt:        u.BannedAt,
 		BanReason:       u.BanReason,
 		InvitedAt:       u.InvitedAt,
+		Issuer:          orNull(u.Issuer),
+		Subject:         orNull(u.Subject),
 		CreatedAt:       u.CreatedAt,
 	}
 	err := r.db.WithContext(ctx).Create(&m).Error
@@ -55,6 +57,33 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.
 		return nil, mapErr(err)
 	}
 	return m.toDomain(), nil
+}
+
+func (r *UserRepository) GetBySubject(ctx context.Context, issuer, subject string) (*domain.User, error) {
+	var m UserModel
+	if err := r.db.WithContext(ctx).First(&m, "issuer = ? AND subject = ?", issuer, subject).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return m.toDomain(), nil
+}
+
+// LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
+func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error {
+	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).
+		Updates(map[string]any{"issuer": issuer, "subject": subject})
+	if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
+		return domain.ErrConflict
+	}
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		if _, err := r.GetByID(ctx, id); err != nil {
+			return err
+		}
+		return domain.ErrConflict
+	}
+	return nil
 }
 
 func (r *UserRepository) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error {

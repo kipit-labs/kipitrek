@@ -44,13 +44,15 @@ type Service struct {
 	ttl           time.Duration
 	appURL        string
 	registration  bool
+	oidc          OIDC
 	now           func() time.Time
 	dummyHash     string
 }
 
 // NewService builds the auth service. appURL is the public base URL of the
 // app, used in the links it emails. Unless registration is enabled, only the
-// first account can sign up; admins invite the others. mailer is nil when no
+// first account can sign up; admins invite the others. oidc is the provider
+// people sign in at, if any. mailer is nil when no
 // mail server is configured: emails are then never required to be verified,
 // and links are only handed out by admins.
 func NewService(
@@ -63,6 +65,7 @@ func NewService(
 	ttl time.Duration,
 	appURL string,
 	registration bool,
+	oidc OIDC,
 ) (*Service, error) {
 	// Used to keep login timing constant when the email is unknown.
 	dummy, err := hasher.Hash("dummy-password-for-timing")
@@ -79,6 +82,7 @@ func NewService(
 		ttl:           ttl,
 		appURL:        strings.TrimRight(appURL, "/"),
 		registration:  registration,
+		oidc:          oidc,
 		now:           time.Now,
 		dummyHash:     dummy,
 	}, nil

@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
@@ -134,9 +135,17 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 		cfg.SessionTTL,
 		cfg.AppURL,
 		cfg.RegistrationEnabled,
+		auth.OIDC{Issuer: cfg.OIDCIssuer, LocalOff: cfg.LocalLoginOff},
 	)
 	if err != nil {
 		return nil, err
+	}
+	authH := handler.NewAuthHandler(authSvc, cfg.CookieSecure)
+	var oidcH *handler.OIDCHandler
+	if cfg.OIDCIssuer != "" {
+		oidcH = handler.NewOIDCHandler(authSvc, authH, kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID,
+			ClientSecret: cfg.OIDCClientSecret, AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure})
+		slog.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
 	}
 	adminSvc := admin.NewService(users, sessions, authSvc)
 	accountSvc := account.NewService(users)
@@ -151,7 +160,8 @@ func wire(cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
 	}
 
 	a.router = httpdelivery.NewRouter(httpdelivery.Deps{
-		Auth:           handler.NewAuthHandler(authSvc, cfg.CookieSecure),
+		Auth:           authH,
+		OIDC:           oidcH,
 		Account:        handler.NewAccountHandler(accountSvc),
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
 		Social:         handler.NewSocialHandler(socialSvc, interactions, hikeSvc.Item, accountSvc),

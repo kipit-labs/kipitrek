@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -15,12 +16,13 @@ import (
 type AuthService interface {
 	Register(ctx context.Context, email, password string, lang domain.Language) (*domain.User, error)
 	Login(ctx context.Context, email, password string) (string, *domain.Session, error)
-	Logout(ctx context.Context, token string) error
+	// Logout returns the provider's ID token the session was signed in with, "" for any other.
+	Logout(ctx context.Context, token string) (string, error)
 	VerifyEmail(ctx context.Context, token string) (string, *domain.Session, error)
 	RequestPasswordReset(ctx context.Context, email string) error
 	ResetPassword(ctx context.Context, token, password string) (string, *domain.Session, error)
 	ChangePassword(ctx context.Context, userID uuid.UUID, current, password string) (string, *domain.Session, error)
-	DeleteAccount(ctx context.Context, userID uuid.UUID, password string) error
+	DeleteAccount(ctx context.Context, userID uuid.UUID, token, password string) error
 	Sessions(ctx context.Context, userID uuid.UUID, token string) ([]domain.Session, uuid.UUID, error)
 	RevokeSession(ctx context.Context, userID, id uuid.UUID, token string) error
 	RevokeOtherSessions(ctx context.Context, userID uuid.UUID, token string) error
@@ -29,6 +31,8 @@ type AuthService interface {
 type AuthHandler struct {
 	svc          AuthService
 	cookieSecure bool
+	// signOutURL is the provider's sign-out for an ID token, set by NewOIDCHandler; nil without a provider.
+	signOutURL func(ctx context.Context, idToken string) (string, error)
 }
 
 func NewAuthHandler(svc AuthService, cookieSecure bool) *AuthHandler {
@@ -119,7 +123,7 @@ func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := middleware.UserFrom(r.Context()).ID
-	if err := h.svc.DeleteAccount(r.Context(), id, in.Password); err != nil {
+	if err := h.svc.DeleteAccount(r.Context(), id, sessionToken(r), in.Password); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -141,14 +145,27 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// Logout ends the session; one signed in at the provider answers {redirect}, where the page sends the browser to
+// sign out there too.
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	idToken := ""
 	if c, err := r.Cookie(middleware.SessionCookie); err == nil {
-		if err := h.svc.Logout(r.Context(), c.Value); err != nil {
+		if idToken, err = h.svc.Logout(r.Context(), c.Value); err != nil {
 			writeError(w, r, err)
 			return
 		}
 	}
 	h.setCookie(w, "", time.Unix(0, 0))
+	if idToken != "" && h.signOutURL != nil {
+		u, err := h.signOutURL(r.Context(), idToken)
+		if err != nil { // the app's sign-out is then all there is
+			slog.Warn("sign out at the provider", "err", err)
+		}
+		if u != "" {
+			writeJSON(w, http.StatusOK, dto.Redirect{Redirect: u})
+			return
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

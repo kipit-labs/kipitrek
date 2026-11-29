@@ -125,3 +125,42 @@ func TestHumanize(t *testing.T) {
 		}
 	}
 }
+
+// ByAccount counts against the same account as ByEmail, from a key the server knows (a held sign-in's email), so
+// guesses at one account through either route share its limit. No key, nothing counted.
+func TestLimiterByAccount(t *testing.T) {
+	l := NewLimiter(2, time.Minute, "sign-in attempts for this account")
+	byEmail := l.ByEmail(http.HandlerFunc(echoBody))
+	email := ""
+	byAccount := l.ByAccount(func(*http.Request) string { return email })(http.HandlerFunc(echoBody))
+	for i := range 3 {
+		if w := post(byAccount, "1.2.3.4", ""); w.Code != http.StatusOK {
+			t.Fatalf("no account, request %d: %d", i, w.Code)
+		}
+	}
+	email = " Ana@X.y"
+	if w := post(byEmail, "1.2.3.4", `{"email":"ana@x.y"}`); w.Code != http.StatusOK {
+		t.Fatalf("by email: %d", w.Code)
+	}
+	if w := post(byAccount, "5.6.7.8", ""); w.Code != http.StatusOK {
+		t.Fatalf("by account: %d", w.Code)
+	}
+	if w := post(byAccount, "9.9.9.9", ""); w.Code != http.StatusTooManyRequests {
+		t.Errorf("over the account's limit: %d", w.Code)
+	}
+}
+
+// A browser sent to a limited page (the provider's callback) lands on redirect, not on a JSON error.
+func TestLimiterRedirectByIP(t *testing.T) {
+	h := NewLimiter(1, time.Minute, "sign-in attempts").RedirectByIP("/login?error=rate_limited")(http.HandlerFunc(echoBody))
+	if w := post(h, "1.2.3.4", ""); w.Code != http.StatusOK {
+		t.Fatalf("first: %d", w.Code)
+	}
+	w := post(h, "1.2.3.4", "")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/login?error=rate_limited&minutes=1" {
+		t.Errorf("over the limit: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	if w := post(h, "5.6.7.8", ""); w.Code != http.StatusOK {
+		t.Errorf("other IP: %d", w.Code)
+	}
+}

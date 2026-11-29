@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -65,7 +66,8 @@ type testApp struct {
 	db   *gorm.DB
 }
 
-func newTestApp(t *testing.T) *testApp {
+// newTestApp serves the real application; set changes its config.
+func newTestApp(t *testing.T, set ...func(*config.Config)) *testApp {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -88,12 +90,16 @@ func newTestApp(t *testing.T) *testApp {
 	t.Cleanup(func() { db.Delete(&postgres.UserModel{}, "id = ?", seed.ID) })
 
 	mail := &inbox{last: map[string]string{}}
-	a, err := wire(&config.Config{
+	cfg := &config.Config{
 		SessionTTL:          time.Hour,
 		MaxUploadMB:         1,
 		RegistrationEnabled: true,
-		AppURL:              "http://kipitrek.test",
-	}, db, mail)
+		AppURL:              appURL,
+	}
+	for _, f := range set {
+		f(cfg)
+	}
+	a, err := wire(cfg, db, mail)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,18 +108,29 @@ func newTestApp(t *testing.T) *testApp {
 	return &testApp{url: srv.URL, mail: mail, db: db}
 }
 
+// appURL is the app's own URL, where a sign-in provider sends the browser back: it reaches the test server too.
+const appURL = "http://kipitrek.test"
+
 // client is one browser: it keeps its own session cookie.
 type client struct {
 	t     *testing.T
 	app   *testApp
 	http  *http.Client
+	base  string
 	email string
 	id    string
 }
 
 func (a *testApp) visitor(t *testing.T) *client {
 	jar, _ := cookiejar.New(nil)
-	return &client{t: t, app: a, http: &http.Client{Jar: jar}}
+	addr := strings.TrimPrefix(a.url, "http://")
+	return &client{t: t, app: a, base: a.url, http: &http.Client{Jar: jar, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, network, to string) (net.Conn, error) {
+			if to == "kipitrek.test:80" {
+				to = addr
+			}
+			return (&net.Dialer{}).DialContext(ctx, network, to)
+		}}}}
 }
 
 // do sends a request and decodes a JSON answer into out (when not nil).
@@ -129,7 +146,7 @@ func (c *client) do(method, path string, body any, out any, wantStatus int) []by
 		raw, _ := json.Marshal(b)
 		r, ct = bytes.NewReader(raw), "application/json"
 	}
-	req, err := http.NewRequestWithContext(context.Background(), method, c.app.url+path, r)
+	req, err := http.NewRequestWithContext(context.Background(), method, c.base+path, r)
 	if err != nil {
 		c.t.Fatal(err)
 	}

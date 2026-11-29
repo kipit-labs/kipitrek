@@ -57,6 +57,10 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - Cloudflare Tunnel into Kubernetes: `REAL_IP_HEADER=CF-Connecting-IP`, `TRUSTED_PROXIES=10.42.0.0/16` (the pod network).
   - nginx or Caddy on the same host: `REAL_IP_HEADER=X-Forwarded-For`, `TRUSTED_PROXIES=127.0.0.1,::1`.
   - Without either, the socket address is used, which is right when nothing sits in front of the app.
+- **Signing in with kipitid** (or another OpenID Connect provider) needs `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, with the provider's redirect URI set to `$APP_URL/api/auth/oidc/callback`. The sign-in page then shows "Sign in with <issuer host>" next to the password form. The provider's `admin` and `<client id>:admin` groups make someone an admin for that sign-in. Signing out signs out at the provider too. `LOCAL_LOGIN=false` turns passwords off: no sign-up, password sign-in, resets or invites, and the provider is the only way in.
+  - **Accounts from before.** A first provider sign-in with the email of an account made here never links on the email alone, since the provider may not have verified it. The sign-in waits for 5 minutes, in that browser only, on "Link your existing account". The account's password links the two once, and from then on the account signs in at the provider only. Wrong passwords count against the same per-account and per-IP limits as password sign-ins. "Don't link, cancel" leaves both as they were. Each link is logged (`account linked to the sign-in provider`). An invited account that never set a password can't link: revoke the invite first.
+  - An account the provider signs in has its password at the provider (settings link there), and deleting it here needs a sign-in at the provider in the last 10 minutes, asking for a fresh one otherwise.
+  - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
 
 ## Development
 
@@ -118,7 +122,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, and `banned_at`/`ban_reason`; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes`, `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend).
+- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes`, `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend).
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant; anything else answers 404.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.
@@ -134,17 +138,22 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled}`; open when enabled or before the first account exists |
+| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, localLogin}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set |
 | POST | `/api/auth/register` | `{email, password}`, emails a verification link; no session until verified; `403` `code: registration_closed` when invite-only. The first account is admin |
 | POST | `/api/auth/login` | `{email, password}`, sets the `session` cookie; `403` `code: email_not_verified` while the email is unverified, emailing a new link if the last one expired; `403` `code: banned` with `reason` for a banned account |
 | POST | `/api/auth/verify` | `{token}` from the emailed `/verify?token=` link, verifies and sets the `session` cookie |
-| POST | `/api/auth/logout` | |
-| GET | `/api/auth/me` | current user (`name`, `visibility`, `createdAt`) |
+| POST | `/api/auth/logout` | `204`, or `200` `{redirect}` to sign out at the provider too after a provider sign-in |
+| GET | `/api/auth/oidc/start` | `?next=` (a path here), `?prompt=login` for a fresh sign-in; redirects to the provider |
+| GET | `/api/auth/oidc/callback` | the provider's redirect; sets the `session` cookie and goes to `next`, to `/link-account` when an account here has the email, or to `/login?error=<code>`. Limited per IP |
+| GET | `/api/auth/oidc/link` | `{email}` of the sign-in waiting in this browser to be linked; `410` `code: link_expired` when none |
+| POST | `/api/auth/oidc/link` | `{password}` of the account with that email: links it to the provider and sets the `session` cookie; `401` `code: invalid_credentials` keeps it waiting. Limited per IP and per account, with password sign-ins |
+| DELETE | `/api/auth/oidc/link` | don't link: forgets the waiting sign-in |
+| GET | `/api/auth/me` | current user (`name`, `visibility`, `createdAt`, `atProvider` when the provider signs it in) |
 | PATCH | `/api/me` | `{name}` to set the display name (empty clears it), `{visibility}` to set who sees your hikes |
 | GET | `/api/me/sessions` | your live sessions (`id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current`), most recently used first |
 | DELETE | `/api/me/sessions/{id}` | sign out one of your other devices; the current session is refused |
 | DELETE | `/api/me/sessions` | sign out every device but this one |
-| DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out |
+| DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out. A provider account sends `""` and needs a provider sign-in in the last 10 minutes, else `403` `code: reauth_required` |
 | GET | `/api/hikes` | your hikes and those you are tagged on, with stats, bounds, `owner` and `participants` |
 | POST | `/api/hikes` | multipart `files` (one or more GPX), per-file results; `?planned=true` stores them as planned routes, without times or sensor data |
 | GET | `/api/hikes/tracks` | GeoJSON of all tracks |
@@ -205,5 +214,8 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `SMTP_PORT` | `587` | `465` uses implicit TLS, other ports STARTTLS when offered |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | no auth when empty; never sent unencrypted except to localhost |
 | `SMTP_FROM` | required with `SMTP_HOST` | e.g. `kipitrek <noreply@example.com>` |
+| `OIDC_ISSUER` | empty | OpenID Connect provider people sign in at, e.g. `https://id.example.com`; empty for passwords only (see Self-hosting) |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | required with `OIDC_ISSUER` | this app's client at the provider |
+| `LOCAL_LOGIN` | `true` | `false` turns passwords off; needs `OIDC_ISSUER` |
 
 Accounts created before email verification existed start unverified: with SMTP set, their first sign-in attempt emails them a link.

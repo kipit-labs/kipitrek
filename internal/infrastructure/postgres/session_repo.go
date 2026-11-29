@@ -33,6 +33,9 @@ func (r *SessionRepository) Create(ctx context.Context, s *domain.Session) error
 		ExpiresAt:  s.ExpiresAt,
 		LastUsedAt: &s.LastUsedAt,
 		CreatedAt:  s.CreatedAt,
+		IDToken:    s.IDToken,
+		AuthAt:     s.AuthAt,
+		Admin:      s.Admin,
 	}
 	return r.db.WithContext(ctx).Omit(clause.Associations).Create(&m).Error
 }

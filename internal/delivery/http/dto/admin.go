@@ -18,6 +18,10 @@ type Config struct {
 	// EmailEnabled is false without a mail server: emails need no
 	// verification and admins hand out password links.
 	EmailEnabled bool `json:"emailEnabled"`
+	// OIDC is the issuer URL of the provider to sign in at, "" when there is none; LocalLogin is whether passwords
+	// sign in too.
+	OIDC       string `json:"oidc,omitempty"`
+	LocalLogin bool   `json:"localLogin"`
 }
 
 // AdminUser is a user as listed in the admin panel.

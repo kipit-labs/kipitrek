@@ -44,15 +44,32 @@ type DeleteAccount struct {
 	Password string `json:"password"`
 }
 
+// LinkAccount is the password of the account made here a provider's sign-in links to.
+type LinkAccount struct {
+	Password string `json:"password"`
+}
+
+// PendingLink is the provider's sign-in waiting in this browser to be linked to the account with Email.
+type PendingLink struct {
+	Email string `json:"email"`
+}
+
+// Redirect is where the page sends the browser next (the provider's sign-out).
+type Redirect struct {
+	Redirect string `json:"redirect"`
+}
+
 type User struct {
 	ID         string `json:"id"`
 	Email      string `json:"email"`
 	Name       string `json:"name"`
 	Visibility string `json:"visibility"`
 	// Language is empty until the user picks one.
-	Language  string    `json:"language"`
-	IsAdmin   bool      `json:"isAdmin"`
-	CreatedAt time.Time `json:"createdAt"`
+	Language string `json:"language"`
+	IsAdmin  bool   `json:"isAdmin"`
+	// AtProvider: the account signs in at the provider, which keeps its password.
+	AtProvider bool      `json:"atProvider,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
 }
 
 func NewUser(u *domain.User) User {
@@ -63,6 +80,7 @@ func NewUser(u *domain.User) User {
 		Visibility: string(u.Visibility),
 		Language:   string(u.Language),
 		IsAdmin:    u.IsAdmin,
+		AtProvider: u.Subject != "",
 		CreatedAt:  u.CreatedAt,
 	}
 }

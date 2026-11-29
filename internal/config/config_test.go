@@ -68,3 +68,29 @@ func TestLoadWeatherURL(t *testing.T) {
 		t.Fatalf("empty WEATHER_URL should turn weather off: %q, %v", c.WeatherURL, err)
 	}
 }
+
+// The provider's three settings go together, and only a provider lets passwords go.
+func TestLoadOIDC(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	if c, err := Load(); err != nil || c.OIDCIssuer != "" || c.LocalLoginOff {
+		t.Errorf("defaults: %+v %v", c, err)
+	}
+	t.Setenv("LOCAL_LOGIN", "false")
+	if _, err := Load(); err == nil {
+		t.Error("local login off with no provider")
+	}
+	t.Setenv("OIDC_ISSUER", "https://id.example.com/")
+	if _, err := Load(); err == nil {
+		t.Error("an issuer with no client")
+	}
+	t.Setenv("OIDC_CLIENT_ID", "kipitrek")
+	t.Setenv("OIDC_CLIENT_SECRET", "secret")
+	if c, err := Load(); err != nil || c.OIDCIssuer != "https://id.example.com" || c.OIDCClientID != "kipitrek" ||
+		c.OIDCClientSecret != "secret" || !c.LocalLoginOff {
+		t.Errorf("connected: %+v %v", c, err)
+	}
+	t.Setenv("LOCAL_LOGIN", "nope")
+	if _, err := Load(); err == nil {
+		t.Error("LOCAL_LOGIN that isn't a boolean")
+	}
+}

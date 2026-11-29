@@ -17,14 +17,14 @@ func TestDeleteAccount(t *testing.T) {
 	u := e.registerVerified(t, "a@b.co", "password123")
 
 	var ve *domain.ValidationError
-	if err := e.svc.DeleteAccount(ctx, u.ID, "wrong-password"); !errors.As(err, &ve) || ve.Field != "password" {
+	if err := e.svc.DeleteAccount(ctx, u.ID, "", "wrong-password"); !errors.As(err, &ve) || ve.Field != "password" {
 		t.Fatalf("wrong password err = %v", err)
 	}
 	if _, err := e.svc.users.GetByID(ctx, u.ID); err != nil {
 		t.Fatalf("user deleted despite wrong password: %v", err)
 	}
 
-	if err := e.svc.DeleteAccount(ctx, u.ID, "password123"); err != nil {
+	if err := e.svc.DeleteAccount(ctx, u.ID, "", "password123"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.svc.users.GetByID(ctx, u.ID); !errors.Is(err, domain.ErrNotFound) {
@@ -145,11 +145,11 @@ func TestLastAdminCannotDeleteAccount(t *testing.T) {
 	other := e.registerVerified(t, "c@d.co", "password123")
 
 	var ve *domain.ValidationError
-	if err := e.svc.DeleteAccount(ctx, admin.ID, "password123"); !errors.As(err, &ve) || ve.Field != "account" {
+	if err := e.svc.DeleteAccount(ctx, admin.ID, "", "password123"); !errors.As(err, &ve) || ve.Field != "account" {
 		t.Fatalf("err = %v", err)
 	}
 	other.IsAdmin = true
-	if err := e.svc.DeleteAccount(ctx, admin.ID, "password123"); err != nil {
+	if err := e.svc.DeleteAccount(ctx, admin.ID, "", "password123"); err != nil {
 		t.Fatal(err)
 	}
 }

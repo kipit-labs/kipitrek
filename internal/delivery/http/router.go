@@ -20,9 +20,11 @@ type Deps struct {
 	Account *handler.AccountHandler
 	Hikes   *handler.HikeHandler
 	// Social serves the routes shared with the other kipit-labs apps.
-	Social        *handler.SocialHandler
-	Summits       *handler.SummitHandler
-	Admin         *handler.AdminHandler
+	Social  *handler.SocialHandler
+	Summits *handler.SummitHandler
+	Admin   *handler.AdminHandler
+	// OIDC signs people in at the provider (kipitid); nil without one.
+	OIDC          *handler.OIDCHandler
 	Authenticator middleware.Authenticator
 	// Static is the built frontend (index.html at its root). Optional.
 	Static fs.FS
@@ -63,6 +65,15 @@ func NewRouter(d Deps) http.Handler {
 		r.With(verify.ByIP).Post("/auth/verify", d.Auth.VerifyEmail)
 		r.With(forgot.ByIP).Post("/auth/password/forgot", d.Auth.ForgotPassword)
 		r.With(reset.ByIP).Post("/auth/password/reset", d.Auth.ResetPassword)
+		if d.OIDC != nil {
+			r.Get("/auth/oidc/start", d.OIDC.Start)
+			// Each code redeemed counts at the provider against the app's own address: forged callbacks stop here.
+			r.With(loginByIP.RedirectByIP("/login?error=rate_limited")).Get("/auth/oidc/callback", d.OIDC.Callback)
+			r.Get("/auth/oidc/link", d.OIDC.PendingLink)
+			// A password guess like a sign-in's, against the same per-IP and per-account counters.
+			r.With(loginByIP.ByIP, loginByEmail.ByAccount(d.OIDC.LinkKey)).Post("/auth/oidc/link", d.OIDC.Link)
+			r.Delete("/auth/oidc/link", d.OIDC.CancelLink)
+		}
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAuth(d.Authenticator))

@@ -16,7 +16,7 @@ type fakeUsers struct{ byID map[uuid.UUID]*domain.User }
 
 func (f *fakeUsers) Create(_ context.Context, u *domain.User) error {
 	for _, e := range f.byID {
-		if e.Email == u.Email {
+		if e.Email == u.Email || u.Subject != "" && e.Issuer == u.Issuer && e.Subject == u.Subject {
 			return domain.ErrEmailTaken
 		}
 	}
@@ -38,6 +38,36 @@ func (f *fakeUsers) GetByEmail(_ context.Context, email string) (*domain.User, e
 		}
 	}
 	return nil, domain.ErrNotFound
+}
+
+func (f *fakeUsers) GetBySubject(_ context.Context, issuer, subject string) (*domain.User, error) {
+	for _, u := range f.byID {
+		if subject != "" && u.Issuer == issuer && u.Subject == subject {
+			return u, nil
+		}
+	}
+	return nil, domain.ErrNotFound
+}
+
+func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject string) error {
+	u, ok := f.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	if _, err := f.GetBySubject(context.Background(), issuer, subject); err == nil || u.Subject != "" {
+		return domain.ErrConflict
+	}
+	u.Issuer, u.Subject = issuer, subject
+	return nil
+}
+
+func (f *fakeUsers) SetAdmin(_ context.Context, id uuid.UUID, admin bool) error {
+	u, ok := f.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	u.IsAdmin = admin
+	return nil
 }
 
 func (f *fakeUsers) UpdatePassword(_ context.Context, id uuid.UUID, hash string) error {
@@ -304,7 +334,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		resets:        &fakeResets{byUser: map[uuid.UUID]*domain.PasswordReset{}},
 		mailer:        &fakeMailer{},
 	}
-	svc, err := NewService(e.users, e.sessions, e.verifications, e.resets, plainHasher{}, e.mailer, time.Hour, "https://app.test/", true)
+	svc, err := NewService(e.users, e.sessions, e.verifications, e.resets, plainHasher{}, e.mailer, time.Hour, "https://app.test/", true, OIDC{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +365,7 @@ func (e *testEnv) registerVerified(t *testing.T, email, password string) *domain
 func newTestEnvWithoutEmail(t *testing.T) *testEnv {
 	t.Helper()
 	e := newTestEnv(t)
-	svc, err := NewService(e.users, e.sessions, e.verifications, e.resets, plainHasher{}, nil, time.Hour, "https://app.test/", true)
+	svc, err := NewService(e.users, e.sessions, e.verifications, e.resets, plainHasher{}, nil, time.Hour, "https://app.test/", true, OIDC{})
 	if err != nil {
 		t.Fatal(err)
 	}

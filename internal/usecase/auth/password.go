@@ -16,11 +16,14 @@ import (
 // Without a mail server it fails with ErrEmailDisabled: an admin hands out
 // the link instead.
 func (s *Service) RequestPasswordReset(ctx context.Context, email string) error {
+	if err := s.localLoginOff(); err != nil {
+		return err
+	}
 	if !s.EmailEnabled() {
 		return domain.ErrEmailDisabled
 	}
 	u, err := s.users.GetByEmail(ctx, normalizeEmail(email))
-	if errors.Is(err, domain.ErrNotFound) {
+	if errors.Is(err, domain.ErrNotFound) || err == nil && u.Subject != "" { // the provider's accounts have no password here
 		return nil
 	}
 	if err != nil {
@@ -70,6 +73,9 @@ func (s *Service) sendPasswordReset(ctx context.Context, u *domain.User) (err er
 // ResetPassword consumes a reset token, sets the new password, signs out
 // every session and signs the user in.
 func (s *Service) ResetPassword(ctx context.Context, token, password string) (string, *domain.Session, error) {
+	if err := s.localLoginOff(); err != nil {
+		return "", nil, err
+	}
 	if token == "" {
 		return "", nil, domain.ErrInvalidToken
 	}
@@ -89,7 +95,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (st
 		return "", nil, domain.ErrInvalidToken
 	}
 	u, err := s.users.GetByID(ctx, p.UserID)
-	if errors.Is(err, domain.ErrNotFound) {
+	if errors.Is(err, domain.ErrNotFound) || err == nil && u.Subject != "" {
 		return "", nil, domain.ErrInvalidToken
 	}
 	if err != nil {
@@ -122,6 +128,9 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
 		return "", nil, err
+	}
+	if u.Subject != "" {
+		return "", nil, domain.ErrAtProvider
 	}
 	if err := s.hasher.Compare(u.PasswordHash, current); err != nil {
 		return "", nil, &domain.ValidationError{Field: "currentPassword", Message: "current password is incorrect", Code: "wrong_password"}
