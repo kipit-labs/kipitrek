@@ -103,6 +103,8 @@ func TestAPIOIDCLink(t *testing.T) {
 	}
 	b.do(http.MethodGet, "/api/hikes", nil, nil, http.StatusOK)
 	b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusGone)
+	// Her password session from before ended: whoever else had the password is out.
+	ana.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
 
 	// Her password no longer signs in, nor resets: the account is kipitid's now.
 	if code := a.visitor(t).errorCode(http.MethodPost, "/api/auth/login", map[string]string{"email": ana.email, "password": password}, http.StatusUnauthorized); code != "invalid_credentials" {
@@ -227,4 +229,14 @@ func TestAPIOIDCDeleteAccount(t *testing.T) {
 	if again.ID == me.ID {
 		t.Errorf("same account after deleting it: %+v", again)
 	}
+}
+
+// Turning local login off ends what passwords signed in: a session from before signs no one in, on a restart with
+// LOCAL_LOGIN=false.
+func TestAPIOIDCLocalOffEndsPasswordSessions(t *testing.T) {
+	idp := clienttest.New(t, "kipitrek", oidcSecret)
+	ana := newTestApp(t).signUp(t)
+	ana.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	ana.base = newTestApp(t, withOIDC(idp, true)).url // the same database, restarted with passwords off
+	ana.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
 }
