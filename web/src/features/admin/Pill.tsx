@@ -31,6 +31,8 @@ export function UserPills({ user }: { user: AdminUser }) {
       {user.isAdmin && <Pill tone="primary">{t('nav.admin')}</Pill>}
       {user.bannedAt ? (
         <Pill tone="danger">{t('admin.bannedPill')}</Pill>
+      ) : !user.joined ? (
+        <Pill tone="muted">{t('people.notJoined')}</Pill>
       ) : user.invitedAt ? (
         <Pill tone="muted">{t('admin.invitePending')}</Pill>
       ) : (

@@ -77,7 +77,10 @@ function ProfileCard({ profile }: { profile: Profile }) {
       <CardContent>
         <ProfileHeader
           profile={profile}
-          meta={card.data && t('profile.hikingSince', { date: formatDate(card.data.createdAt) })}
+          meta={
+            card.data &&
+            (card.data.joined ? t('profile.hikingSince', { date: formatDate(card.data.createdAt) }) : t('people.notJoined'))
+          }
           actions={
             <>
               {visibility === 'public' && (

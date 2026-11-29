@@ -118,7 +118,14 @@
     "failed": "Impossible de supprimer votre compte",
     "confirm": "Supprimer mon compte pour toujours",
     "confirmDescriptionAtProvider": "Saisissez <email>{{email}}</email> pour supprimer votre compte définitivement.",
-    "signInAgain": "Se reconnecter"
+    "signInAgain": "Se reconnecter",
+    "leaveTrigger": "Quitter kipitrek",
+    "left": "Vous avez quitté kipitrek",
+    "leaveTitle": "Quitter kipitrek ?",
+    "leaveIntro": "Ceci supprime définitivement de kipitrek, sans retour possible :",
+    "leaveKept": "Votre compte kipitid et vos amis restent. Pour supprimer votre compte de toutes les applis, supprimez-le sur kipitid.",
+    "leaveConfirmDescription": "Saisissez <email>{{email}}</email> pour quitter kipitrek définitivement.",
+    "leaveConfirm": "Quitter kipitrek définitivement"
   },
   "sessions": {
     "title": "Sessions actives",
@@ -815,5 +822,8 @@
       "profile_friends": "Vos amis voient votre profil et vos randonnées.",
       "profile_public": "Quiconque a le lien voit vos randonnées, même sans compte."
     }
+  },
+  "people": {
+    "notJoined": "Pas encore sur kipitrek"
   }
 }

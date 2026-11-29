@@ -34,6 +34,8 @@ export type AppConfig = {
   oidc?: string
   /** Whether passwords sign in; false when the provider is the only way in. */
   localLogin: boolean
+  /** The provider is kipitid: it keeps people, friends and profiles, and deleting an account here leaves kipitrek. */
+  kipitid?: boolean
 }
 
 /** Where to start signing in at the provider; next is the page to land on, prompt=login asks it to check again. */
