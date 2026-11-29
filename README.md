@@ -79,6 +79,10 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
     linked keeps its own profile, and has no friend buttons (`404`), except to end a friendship from before, which
     kipitid doesn't hold (either side can).
   - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges.
+    Their profiles from before (name, language, visibility) are pushed at start, and linking an account pushes its
+    profile too, before its friendships and before any session: until kipitid has it, its sync keeps the account's
+    name and language and the stricter of the two visibilities, so it never shows anyone to more people than they
+    chose. What kipitid couldn't take is pushed at the account's next sign-in, or the next start.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
     person (their friendships and tags move to the account, theirs winning where accepted, and an admin's ban on
     them holds). If kipitid can't take

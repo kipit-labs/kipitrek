@@ -260,7 +260,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, pa
 			return err
 		}
 	}
-	if s.linked != nil && u.Subject != "" {
+	if s.kipitid != nil && u.Subject != "" {
 		// The account is kipitid's, and so are its friendships: deleting it is done there, for every app.
 		return s.users.Leave(ctx, u.ID, s.now())
 	}

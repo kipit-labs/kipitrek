@@ -171,6 +171,48 @@ func TestAPIKipitidFirstSyncImports(t *testing.T) {
 	}
 }
 
+// The accounts linked before kipitrek pulled from kipitid keep their profile: the first sync doesn't replace it, nor
+// widen who sees them, and the start pushes it to kipitid, which has it from then on.
+func TestAPIKipitidFirstSyncKeepsProfiles(t *testing.T) {
+	a, k := connected(t)
+	ctx := context.Background()
+	anaAt := person(k, "Ana at kipitid")
+	ana := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: "Ana", Language: domain.LanguageFrench,
+		Visibility: social.VisibilityPrivate, Issuer: k.URL, Subject: anaAt.Subject, CreatedAt: time.Now()}
+	// A name kipitid finds too long (over 80): its visibility still goes.
+	boAt := person(k, "Bo at kipitid")
+	bo := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: strings.Repeat("b", 90),
+		Visibility: social.VisibilityPrivate, Issuer: k.URL, Subject: boAt.Subject, CreatedAt: time.Now()}
+	users := postgres.NewUserRepository(a.db)
+	for _, u := range []*domain.User{ana, bo} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.app.people.OweProfiles(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t) // before the push: kipitid unreachable at start
+	if got, _ := users.GetByID(ctx, ana.ID); got.Name != "Ana" || got.Visibility != social.VisibilityPrivate || got.Language != domain.LanguageFrench {
+		t.Errorf("after the first sync: %+v", got)
+	}
+	if err := a.app.auth.SettleOwed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := k.User(anaAt.Subject); u.Name != "Ana" || u.Visibility != social.VisibilityPrivate || u.Language != "fr" {
+		t.Errorf("kipitid has %+v", u)
+	}
+	if u, _ := k.User(boAt.Subject); u.Name != "Bo at kipitid" || u.Visibility != social.VisibilityPrivate {
+		t.Errorf("kipitid has %+v", u)
+	}
+	anaAt.Name, anaAt.Visibility = "Ana K", social.VisibilityPublic
+	k.SetUser(anaAt)
+	a.sync(t)
+	if got, _ := users.GetByID(ctx, ana.ID); got.Name != "Ana K" || got.Visibility != social.VisibilityPublic || got.ProfileOwed {
+		t.Errorf("kipitid's change once pushed: %+v", got)
+	}
+}
+
 // Friend buttons go to kipitid, and the app pulls before it answers: both sides see the change at once. Someone
 // not on kipitrek yet can be asked too, by the id their profile link has.
 func TestAPIKipitidFriends(t *testing.T) {

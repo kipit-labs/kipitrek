@@ -87,7 +87,12 @@ func TestAPIKipitidLink(t *testing.T) {
 		t.Errorf("kipitid has %q, want %q", got, want)
 	}
 	again.visit(kipitid.StartPath)
-	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	var profile struct{ Visibility string }
+	again.do(http.MethodGet, "/api/auth/me", nil, &profile, http.StatusOK)
+	// Her profile from before went to kipitid before its own could replace it: still private.
+	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityPrivate || profile.Visibility != "private" {
+		t.Errorf("kipitid has %+v, kipitrek %+v", u, profile)
+	}
 }
 
 // unfriend is from unfriending to at kipitid, in another app.
@@ -210,8 +215,3 @@ func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-func sorted(s []string) []string {
-	slices.Sort(s)
-	return s
-}

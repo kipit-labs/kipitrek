@@ -11,6 +11,7 @@ import (
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 	"github.com/kipit-labs/kipitrek/internal/usecase/account"
 )
@@ -45,8 +46,34 @@ func neverKipitid(ctx context.Context, people *postgres.People, issuer string) e
 	return fmt.Errorf("%s was kipitid and isn't any more", issuer)
 }
 
-// profiles sends the profile settings to kipitid, through the puller, which pulls them back.
+// profiles sends the profile settings, and what a linked account owes, to kipitid, through the puller, which pulls
+// them back.
 type profiles struct{ p *kipitid.Puller }
+
+// PushProfile sends u's profile from before. When kipitid refuses it (a name too long for it), the visibility still
+// goes, so kipitid shows u to no more people than u chose.
+func (k profiles) PushProfile(ctx context.Context, u *domain.User) error {
+	req := kipitid.ProfileRequest{Visibility: &u.Visibility}
+	if u.Name != "" {
+		req.Name = &u.Name
+	}
+	if u.Language != "" {
+		l := string(u.Language)
+		req.Language = &l
+	}
+	_, err := k.p.UpdateProfile(ctx, u.ID.String(), req)
+	var refused *kipitid.APIError
+	if errors.As(err, &refused) && (req.Name != nil || req.Language != nil) {
+		slog.Warn("kipitid refused an account's profile from before: sending its visibility only", "user", u.ID, "err", err)
+		_, err = k.p.UpdateProfile(ctx, u.ID.String(), kipitid.ProfileRequest{Visibility: &u.Visibility})
+	}
+	return err
+}
+
+func (k profiles) Linked(ctx context.Context, id uuid.UUID) error {
+	_, err := k.p.Linked(ctx, id.String())
+	return err
+}
 
 func (k profiles) UpdateProfile(ctx context.Context, id uuid.UUID, p account.Profile) error {
 	req := kipitid.ProfileRequest{Name: p.Name, Visibility: p.Visibility}

@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,8 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -48,8 +45,8 @@ type Service struct {
 	appURL        string
 	registration  bool
 	oidc          OIDC
-	// linked is set when the provider is kipitid (ConnectKipitid).
-	linked    func(ctx context.Context, userID uuid.UUID) error
+	// kipitid is set when the provider is kipitid (ConnectKipitid).
+	kipitid   Kipitid
 	now       func() time.Time
 	dummyHash string
 }
