@@ -5,7 +5,7 @@ export
 DATABASE_URL ?= postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable
 GOLANGCI_LINT_VERSION := v2.15.0
 # Ratchet: raise it when coverage goes up, never lower it.
-COVERAGE_FLOOR := 79
+COVERAGE_FLOOR := 81
 # The browsers image must match the installed @playwright/test.
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 
