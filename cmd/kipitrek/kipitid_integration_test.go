@@ -313,6 +313,27 @@ func TestAPIKipitidBanHeldLink(t *testing.T) {
 	}
 }
 
+// A ban an admin here put on a person of kipitid's world holds once they link an account from before.
+func TestAPIKipitidBannedPersonLinks(t *testing.T) {
+	a, k := connected(t)
+	dee := a.signUp(t)
+	deeAt := person(k, "Dee")
+	a.sync(t)
+	at := time.Now()
+	if err := postgres.NewUserRepository(a.db).SetBan(context.Background(), uuid.MustParse(a.userID(t, k, deeAt)), &at, "spam"); err != nil {
+		t.Fatal(err)
+	}
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != "banned" {
+		t.Errorf("banned here: %q", code)
+	}
+	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+}
+
 // A user deleted at kipitid goes with their data, even when the app only learns it from a snapshot (kipitid was
 // restored); their friends stay, without them.
 func TestAPIKipitidDeletedInSnapshot(t *testing.T) {

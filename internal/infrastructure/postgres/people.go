@@ -172,9 +172,11 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
 			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
-		// kipitid's ban and sign-out everywhere of the person are the account's from now on.
+		// The person's bans, kipitid's and an admin's here, and their sign-out everywhere are the account's from now on.
 		`UPDATE users t SET kipitid_banned = f.kipitid_banned,
-			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at)
+			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
+			banned_at = COALESCE(t.banned_at, f.banned_at),
+			ban_reason = CASE WHEN t.banned_at IS NULL THEN f.ban_reason ELSE t.ban_reason END
 			FROM users f WHERE t.id = @to AND f.id = @from`,
 		`UPDATE hike_participants p SET user_id = @to WHERE p.user_id = @from
 			AND NOT EXISTS (SELECT 1 FROM hike_participants q WHERE q.hike_id = p.hike_id AND q.user_id = @to)`,
