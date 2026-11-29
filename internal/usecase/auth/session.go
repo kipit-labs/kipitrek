@@ -12,57 +12,78 @@ import (
 
 // Login verifies credentials and returns a new opaque session token.
 func (s *Service) Login(ctx context.Context, email, password string) (string, *domain.Session, error) {
+	if err := s.localLoginOff(); err != nil {
+		return "", nil, err
+	}
 	u, err := s.users.GetByEmail(ctx, normalizeEmail(email))
-	if errors.Is(err, domain.ErrNotFound) {
+	if errors.Is(err, domain.ErrNotFound) || err == nil && u.Subject != "" {
+		// An account the provider signs in signs in only there, whatever password it got: checked against the
+		// dummy hash, it takes as long as any other.
 		_ = s.hasher.Compare(s.dummyHash, password)
 		return "", nil, domain.ErrInvalidCredentials
 	}
 	if err != nil {
 		return "", nil, err
 	}
+	if err := s.checkLocalSignIn(ctx, u, password); err != nil {
+		return "", nil, err
+	}
+	return s.startSession(ctx, u.ID)
+}
+
+// checkLocalSignIn is what a password sign-in checks: the password, then a ban, then the email verified when it must
+// be (a link is sent). A wrong password says nothing of the rest.
+func (s *Service) checkLocalSignIn(ctx context.Context, u *domain.User, password string) error {
 	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
-		return "", nil, domain.ErrInvalidCredentials
+		return domain.ErrInvalidCredentials
 	}
 	if u.BannedAt != nil {
-		return "", nil, &domain.BannedError{Reason: u.BanReason}
+		return &domain.BannedError{Reason: u.BanReason}
 	}
 	if u.EmailVerifiedAt == nil && s.RequiresVerifiedEmail() {
 		if err := s.ensureVerificationSent(ctx, u); err != nil {
 			slog.Error("send verification email", "user", u.ID, "err", err)
 		}
-		return "", nil, domain.ErrEmailNotVerified
+		return domain.ErrEmailNotVerified
 	}
-	return s.startSession(ctx, u.ID)
+	return nil
 }
 
 func (s *Service) startSession(ctx context.Context, userID uuid.UUID) (string, *domain.Session, error) {
+	return s.newSession(ctx, domain.Session{UserID: userID})
+}
+
+// newSession stores sess (its user, and what the provider said for one signed in there) under a new token.
+func (s *Service) newSession(ctx context.Context, sess domain.Session) (string, *domain.Session, error) {
 	token, err := newToken()
 	if err != nil {
 		return "", nil, err
 	}
 	now := s.now()
 	client := domain.ClientFrom(ctx)
-	sess := &domain.Session{
-		ID:         uuid.New(),
-		TokenHash:  hashToken(token),
-		UserID:     userID,
-		UserAgent:  truncate(client.UserAgent, maxUserAgentLength),
-		IP:         client.IP,
-		ExpiresAt:  now.Add(s.ttl),
-		LastUsedAt: now,
-		CreatedAt:  now,
-	}
-	if err := s.sessions.Create(ctx, sess); err != nil {
+	sess.ID, sess.TokenHash = uuid.New(), hashToken(token)
+	sess.UserAgent, sess.IP = truncate(client.UserAgent, maxUserAgentLength), client.IP
+	sess.ExpiresAt, sess.LastUsedAt, sess.CreatedAt = now.Add(s.ttl), now, now
+	if err := s.sessions.Create(ctx, &sess); err != nil {
 		return "", nil, err
 	}
-	return token, sess, nil
+	return token, &sess, nil
 }
 
-func (s *Service) Logout(ctx context.Context, token string) error {
+// Logout ends the session, and returns the provider's ID token it was signed in with ("" for any other), to sign
+// out there too.
+func (s *Service) Logout(ctx context.Context, token string) (string, error) {
 	if token == "" {
-		return nil
+		return "", nil
 	}
-	return s.sessions.Delete(ctx, hashToken(token))
+	sess, err := s.sessions.GetByTokenHash(ctx, hashToken(token))
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return sess.IDToken, s.sessions.Delete(ctx, sess.TokenHash)
 }
 
 // Authenticate resolves a session token to its user.
@@ -98,6 +119,12 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.User,
 	// Banning revokes sessions; this covers a ban racing a sign-in.
 	if u.BannedAt != nil {
 		return nil, domain.ErrUnauthorized
+	}
+	if u.Subject != "" && u.IsAdmin && !sess.Admin {
+		// The provider's admin holds for the sign-in it said so at, not every session of the account.
+		member := *u
+		member.IsAdmin = false
+		return &member, nil
 	}
 	return u, nil
 }

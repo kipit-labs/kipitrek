@@ -22,7 +22,11 @@ type UserModel struct {
 	BannedAt        *time.Time
 	BanReason       string `gorm:"not null;default:''"`
 	InvitedAt       *time.Time
-	CreatedAt       time.Time `gorm:"not null"`
+	// Issuer and Subject are who the user is at the OpenID Connect provider, unique together; NULL for an account
+	// made here (any number of them).
+	Issuer    *string   `gorm:"uniqueIndex:idx_users_issuer_subject"`
+	Subject   *string   `gorm:"uniqueIndex:idx_users_issuer_subject"`
+	CreatedAt time.Time `gorm:"not null"`
 }
 
 func (UserModel) TableName() string { return "users" }
@@ -40,8 +44,25 @@ func (m UserModel) toDomain() *domain.User {
 		BannedAt:        m.BannedAt,
 		BanReason:       m.BanReason,
 		InvitedAt:       m.InvitedAt,
+		Issuer:          deref(m.Issuer),
+		Subject:         deref(m.Subject),
 		CreatedAt:       m.CreatedAt,
 	}
+}
+
+// orNull stores "" as NULL, so accounts made here don't collide in the unique index.
+func orNull(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // FriendshipModel is a friend request; AcceptedAt is set once accepted. A
@@ -77,6 +98,10 @@ type SessionModel struct {
 	// LastUsedAt is nil on sessions from before it was tracked.
 	LastUsedAt *time.Time
 	CreatedAt  time.Time `gorm:"not null"`
+	// IDToken, AuthAt and Admin are what the provider said at a sign-in there; empty for any other.
+	IDToken string `gorm:"not null;default:''"`
+	AuthAt  *time.Time
+	Admin   bool `gorm:"not null;default:false"`
 }
 
 func (SessionModel) TableName() string { return "sessions" }
@@ -95,6 +120,9 @@ func (m SessionModel) toDomain() *domain.Session {
 		ExpiresAt:  m.ExpiresAt,
 		LastUsedAt: lastUsed,
 		CreatedAt:  m.CreatedAt,
+		IDToken:    m.IDToken,
+		AuthAt:     m.AuthAt,
+		Admin:      m.Admin,
 	}
 }
 

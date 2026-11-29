@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
@@ -36,6 +37,11 @@ var routeAccess = map[string]access{
 	"POST /api/auth/verify":          public,
 	"POST /api/auth/password/forgot": public,
 	"POST /api/auth/password/reset":  public,
+	"GET /api/auth/oidc/start":       public,
+	"GET /api/auth/oidc/callback":    public, // the browser's sign-in cookie and the provider's code are the credential
+	"GET /api/auth/oidc/link":        public, // the browser's link cookie is the credential
+	"POST /api/auth/oidc/link":       public, // ...with the account's password
+	"DELETE /api/auth/oidc/link":     public,
 
 	"GET /api/hikes/{id}":              public,
 	"GET /api/hikes/{id}/profile":      public,
@@ -108,6 +114,13 @@ func (roleAuth) Authenticate(_ context.Context, token string) (*domain.User, err
 	return nil, domain.ErrUnauthorized
 }
 
+// fullRouter serves every route, the provider's included; the handlers have no services behind them.
+func fullRouter() http.Handler {
+	authH := handler.NewAuthHandler(nil, false)
+	return NewRouter(Deps{Authenticator: roleAuth{}, Auth: authH,
+		OIDC: handler.NewOIDCHandler(nil, authH, client.Config{Issuer: "http://127.0.0.1:1", ClientID: "kipitrek", ClientSecret: "s"})})
+}
+
 func apiRoutes(t *testing.T, h http.Handler) []string {
 	t.Helper()
 	var routes []string
@@ -124,7 +137,7 @@ func apiRoutes(t *testing.T, h http.Handler) []string {
 }
 
 func TestEveryRouteDeclaresItsAccess(t *testing.T) {
-	routes := apiRoutes(t, NewRouter(Deps{Authenticator: roleAuth{}}))
+	routes := apiRoutes(t, fullRouter())
 	seen := map[string]bool{}
 	for _, r := range routes {
 		seen[r] = true
@@ -143,7 +156,7 @@ func TestEveryRouteDeclaresItsAccess(t *testing.T) {
 // session middleware.
 func TestSharedSocialRoutesAreMounted(t *testing.T) {
 	seen := map[string]bool{}
-	for _, r := range apiRoutes(t, NewRouter(Deps{Authenticator: roleAuth{}})) {
+	for _, r := range apiRoutes(t, fullRouter()) {
 		seen[r] = true
 	}
 	for _, r := range append(socialhttp.Routes, socialhttp.ItemRoutes(handler.HikeItemPattern)...) {
@@ -156,7 +169,7 @@ func TestSharedSocialRoutesAreMounted(t *testing.T) {
 // The handlers are nil: a request that got past the middleware would panic
 // into a 500, so only the middleware can answer these.
 func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
-	h := NewRouter(Deps{Authenticator: roleAuth{}})
+	h := fullRouter()
 	for _, r := range apiRoutes(t, h) {
 		method, pattern, _ := strings.Cut(r, " ")
 		path := strings.NewReplacer("{id}", uuid.NewString(), "{commentId}", uuid.NewString(),
@@ -190,7 +203,7 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 }
 
 func TestCrossSiteWritesAreRejected(t *testing.T) {
-	h := NewRouter(Deps{Authenticator: roleAuth{}})
+	h := fullRouter()
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		req := httptest.NewRequest(method, "/api/auth/login", nil)
 		req.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -199,5 +212,46 @@ func TestCrossSiteWritesAreRejected(t *testing.T) {
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("cross-site %s: %d, want 403", method, rec.Code)
 		}
+	}
+}
+
+// Without a provider its routes don't exist.
+func TestOIDCRoutesNeedAProvider(t *testing.T) {
+	for _, r := range apiRoutes(t, NewRouter(Deps{Authenticator: roleAuth{}})) {
+		if strings.Contains(r, "/auth/oidc/") {
+			t.Errorf("%s is served without a provider", r)
+		}
+	}
+}
+
+// The provider's callback counts against the browser's IP like a sign-in, and over the limit lands on the sign-in
+// page: forged callbacks can't make the app redeem bogus codes until the provider stops answering it.
+func TestOIDCCallbackLimited(t *testing.T) {
+	h := fullRouter()
+	last := 0
+	var loc string
+	for range 11 {
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/callback?state=forged&code=bogus", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		last, loc = rec.Code, rec.Header().Get("Location")
+	}
+	if last != http.StatusFound || !strings.HasPrefix(loc, "/login?error=rate_limited") {
+		t.Errorf("11th callback: %d %s", last, loc)
+	}
+}
+
+// Guesses at a held sign-in's password count against the IP like sign-ins.
+func TestOIDCLinkLimited(t *testing.T) {
+	h := fullRouter()
+	last := 0
+	for range 11 {
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/oidc/link", strings.NewReader(`{"password":"x"}`))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		last = rec.Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("11th link: %d", last)
 	}
 }

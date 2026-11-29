@@ -28,12 +28,12 @@ func (s authService) Login(_ context.Context, email, _ string) (string, *domain.
 	return "tok-" + email, &domain.Session{ExpiresAt: sessionExpiry}, nil
 }
 
-func (s authService) Logout(_ context.Context, token string) error {
+func (s authService) Logout(_ context.Context, token string) (string, error) {
 	*s.loggedOut = token
-	return s.err
+	return "", s.err
 }
 
-func (s authService) DeleteAccount(_ context.Context, userID uuid.UUID, _ string) error {
+func (s authService) DeleteAccount(_ context.Context, userID uuid.UUID, _, _ string) error {
 	if s.err != nil {
 		return s.err
 	}

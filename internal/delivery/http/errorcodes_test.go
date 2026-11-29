@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 )
 
@@ -46,6 +47,10 @@ func TestErrorCodesAreTranslated(t *testing.T) {
 	// The shared social module's codes, sent by its routes.
 	for _, c := range social.Codes {
 		codes[c] = "github.com/kipit-labs/kipitid/social"
+	}
+	// The client module's, which a failed sign-in at the provider lands on the sign-in page with.
+	for _, c := range client.Codes {
+		codes[c] = "github.com/kipit-labs/kipitid/client"
 	}
 	if len(codes) < 10 {
 		t.Fatalf("found only %d error codes; is the pattern still right?", len(codes))

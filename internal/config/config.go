@@ -34,6 +34,10 @@ type Config struct {
 	// Its recent days come from forecast models until reanalysis replaces
 	// them about five days later.
 	WeatherURL string
+	// OIDC* is the OpenID Connect provider (kipitid) people sign in at; with no issuer, they sign in with passwords.
+	OIDCIssuer, OIDCClientID, OIDCClientSecret string
+	// LocalLoginOff (LOCAL_LOGIN=false) stops passwords signing in: the provider is the only way in.
+	LocalLoginOff bool
 }
 
 type SMTP struct {
@@ -109,6 +113,21 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("REGISTRATION_ENABLED: %w", err)
 		}
 		c.RegistrationEnabled = b
+	}
+	c.OIDCIssuer = strings.TrimRight(strings.TrimSpace(os.Getenv("OIDC_ISSUER")), "/")
+	c.OIDCClientID, c.OIDCClientSecret = os.Getenv("OIDC_CLIENT_ID"), os.Getenv("OIDC_CLIENT_SECRET")
+	if (c.OIDCIssuer == "") != (c.OIDCClientID == "") || (c.OIDCIssuer == "") != (c.OIDCClientSecret == "") {
+		return nil, fmt.Errorf("OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET go together")
+	}
+	if v := os.Getenv("LOCAL_LOGIN"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("LOCAL_LOGIN: %w", err)
+		}
+		c.LocalLoginOff = !b
+	}
+	if c.LocalLoginOff && c.OIDCIssuer == "" {
+		return nil, fmt.Errorf("LOCAL_LOGIN=false needs OIDC_ISSUER: no one could sign in")
 	}
 	if v := os.Getenv("MAX_UPLOAD_MB"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)

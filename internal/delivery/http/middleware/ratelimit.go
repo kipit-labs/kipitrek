@@ -69,11 +69,43 @@ func (l *Limiter) ByEmail(next http.Handler) http.Handler {
 			Email string `json:"email"`
 		}
 		_ = json.Unmarshal(body, &in)
-		if email := strings.ToLower(strings.TrimSpace(in.Email)); email != "" && l.limited(w, r, "email:"+email) {
+		if l.limitedEmail(w, r, in.Email) {
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// ByAccount limits per account like ByEmail, the email coming from the server (a sign-in held for linking) rather
+// than the body: the same counter as ByEmail's for that email. An empty email is not counted.
+func (l *Limiter) ByAccount(email func(*http.Request) string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if l.limitedEmail(w, r, email(r)) {
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RedirectByIP limits per client IP like ByIP, for a page a browser is sent to: over the limit, it goes to
+// redirect (with &minutes=) instead of getting a JSON error.
+func (l *Limiter) RedirectByIP(redirect string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if l.rl.OnLimit(w, r, "ip:"+clientIP(r)) {
+				http.Redirect(w, r, redirect+"&minutes="+strconv.Itoa((int(l.window.Seconds())+59)/60), http.StatusFound)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func (l *Limiter) limitedEmail(w http.ResponseWriter, r *http.Request, email string) bool {
+	email = strings.ToLower(strings.TrimSpace(email))
+	return email != "" && l.limited(w, r, "email:"+email)
 }
 
 // limited counts the request against key and answers 429 once over the limit.

@@ -33,6 +33,8 @@ type RegistrationSettings interface {
 	RegistrationEnabled() bool
 	EmailEnabled() bool
 	RegistrationOpen(ctx context.Context) (bool, error)
+	OIDCIssuer() string
+	LocalLogin() bool
 }
 
 type AdminHandler struct {
@@ -55,6 +57,8 @@ func (h *AdminHandler) Config(w http.ResponseWriter, r *http.Request) {
 		RegistrationEnabled: h.registration.RegistrationEnabled(),
 		RegistrationOpen:    open,
 		EmailEnabled:        h.registration.EmailEnabled(),
+		OIDC:                h.registration.OIDCIssuer(),
+		LocalLogin:          h.registration.LocalLogin(),
 	})
 }
 

@@ -34,7 +34,7 @@ func TestRegisterLoginAuthenticateLogout(t *testing.T) {
 		t.Fatalf("authenticate: %v, %v", got, err)
 	}
 
-	if err := svc.Logout(ctx, token); err != nil {
+	if _, err := svc.Logout(ctx, token); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.Authenticate(ctx, token); !errors.Is(err, domain.ErrUnauthorized) {

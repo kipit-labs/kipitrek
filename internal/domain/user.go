@@ -48,13 +48,21 @@ type User struct {
 	// InvitedAt is set while an account an admin created waits for its owner
 	// to follow the invite link.
 	InvitedAt *time.Time
-	CreatedAt time.Time
+	// Issuer and Subject are who the user is at the OpenID Connect provider (kipitid) they sign in with, a subject
+	// unique at its issuer; both "" for an account that signs in here. Such an account signs in only there.
+	Issuer, Subject string
+	CreatedAt       time.Time
 }
 
 type UserRepository interface {
 	Create(ctx context.Context, u *User) error
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
 	GetByEmail(ctx context.Context, email string) (*User, error)
+	GetBySubject(ctx context.Context, issuer, subject string) (*User, error)
+	// LinkSubject makes an account that signs in here sign in at the provider from now on. It returns ErrConflict
+	// when the account has a subject already, or the subject has an account.
+	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error
+	SetAdmin(ctx context.Context, id uuid.UUID, admin bool) error
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error
 	// AcceptInvite clears InvitedAt once the invite link was followed.
 	AcceptInvite(ctx context.Context, id uuid.UUID) error
