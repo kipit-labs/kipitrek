@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -22,6 +23,7 @@ import (
 	"github.com/kipit-labs/kipitid/client/clienttest"
 	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 )
@@ -484,5 +486,32 @@ func TestAPIKipitidLeave(t *testing.T) {
 	bo.do(http.MethodGet, "/api/users/"+ana.id, nil, &card, http.StatusOK)
 	if !card.Joined {
 		t.Error("Ana is back on kipitrek")
+	}
+}
+
+// An app that synced with kipitid refuses to start when its provider no longer says it is kipitid: running
+// disconnected would serve the stale copy as the app's own friends.
+func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := postgres.Open(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idp := clienttest.New(t, "kipitrek", oidcSecret)
+	cfg := &config.Config{SessionTTL: time.Hour, AppURL: appURL}
+	withOIDC(idp, false)(cfg)
+	if _, err := wire(ctx, cfg, db, &inbox{last: map[string]string{}}); err != nil {
+		t.Fatalf("never connected: %v", err)
+	}
+	if err := postgres.NewPeople(db, idp.URL).SetCursor(ctx, kipitid.Cursor{Epoch: "epoch-1", Seq: 3}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Exec("DELETE FROM kipitid_cursors WHERE issuer = ?", idp.URL) })
+	if _, err := wire(ctx, cfg, db, &inbox{last: map[string]string{}}); err == nil || !strings.Contains(err.Error(), "kipitid") {
+		t.Errorf("synced before, now disconnected: %v", err)
 	}
 }

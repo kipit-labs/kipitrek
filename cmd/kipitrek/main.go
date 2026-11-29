@@ -174,8 +174,12 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Ma
 		if err != nil {
 			return nil, err
 		}
-		if connected {
-			people := postgres.NewPeople(db, cfg.OIDCIssuer)
+		people := postgres.NewPeople(db, cfg.OIDCIssuer)
+		if !connected {
+			if err := neverKipitid(ctx, people, cfg.OIDCIssuer); err != nil {
+				return nil, err
+			}
+		} else {
 			a.puller = oidcH.Client().Puller(people, friendships)
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
 			authSvc.ConnectKipitid(func(ctx context.Context, id uuid.UUID) error {
