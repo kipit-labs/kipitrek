@@ -262,6 +262,31 @@ func TestAPIKipitidSessions(t *testing.T) {
 	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
 }
 
+// A friendship from before with an account made here, which kipitid doesn't hold, can still be ended, from either
+// side; a new one can't be asked.
+func TestAPIKipitidRemoveLocalFriend(t *testing.T) {
+	a, k := connected(t)
+	bo := a.join(t, k, person(k, "Bo"))
+	dee, eve := a.signUp(t), a.signUp(t)
+	friends := postgres.NewFriendshipRepository(a.db)
+	for _, f := range []social.Friendship{
+		{RequesterID: dee.id, AddresseeID: bo.id, Accepted: true},
+		{RequesterID: bo.id, AddresseeID: eve.id},
+	} {
+		f.CreatedAt = time.Now()
+		if err := friends.CreateFriendship(context.Background(), f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bo.do(http.MethodDelete, "/api/social/friends/"+dee.id, nil, nil, http.StatusNoContent)
+	eve.do(http.MethodDelete, "/api/social/friends/"+bo.id, nil, nil, http.StatusNoContent)
+	if got := bo.connections(); len(got.Friends)+len(got.Incoming)+len(got.Outgoing) != 0 {
+		t.Errorf("Bo's connections: %+v", got)
+	}
+	dee.do(http.MethodPut, "/api/social/friends/"+bo.id, nil, nil, http.StatusNotFound)
+	bo.do(http.MethodPut, "/api/social/friends/"+dee.id, nil, nil, http.StatusNotFound)
+}
+
 // A ban at kipitid while a sign-in waits in the link step refuses it: the account stays as it was.
 func TestAPIKipitidBanHeldLink(t *testing.T) {
 	a, k := connected(t)

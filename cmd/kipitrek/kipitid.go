@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	kipitid "github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 	"github.com/kipit-labs/kipitrek/internal/usecase/account"
 )
 
@@ -39,4 +42,23 @@ func (k profiles) UpdateProfile(ctx context.Context, id uuid.UUID, p account.Pro
 	}
 	_, err := k.p.UpdateProfile(ctx, id.String(), req)
 	return err
+}
+
+// kipitidFriends is kipitid's friend actions, except ending a friendship from before with an account made here and not
+// linked: kipitid doesn't hold it, so it is the app's own to remove.
+type kipitidFriends struct {
+	*kipitid.Friends
+	local  *social.Service
+	people *postgres.People
+}
+
+func (f kipitidFriends) RemoveFriend(ctx context.Context, viewerID, otherID string) error {
+	for _, id := range []string{viewerID, otherID} {
+		if _, err := f.people.Subject(ctx, id); errors.Is(err, social.ErrNotFound) {
+			return f.local.RemoveFriend(ctx, viewerID, otherID)
+		} else if err != nil {
+			return err
+		}
+	}
+	return f.Friends.RemoveFriend(ctx, viewerID, otherID)
 }
