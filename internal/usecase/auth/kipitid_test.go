@@ -162,3 +162,21 @@ func TestKipitidRefusesSessions(t *testing.T) {
 		t.Errorf("linked anyway: %+v", u)
 	}
 }
+
+// An admin kipitid's groups name can leave kipitrek while others remain: the groups decide its admins, not the
+// accounts made here.
+func TestDeleteAccountKipitidAdminLeaves(t *testing.T) {
+	ctx := context.Background()
+	e := newKipitidEnv(t, func(context.Context, uuid.UUID) error { return nil })
+	e.registerVerified(t, "bo@example.com", "password123")
+	admin := ana
+	admin.Admin = true
+	token, _, err := e.svc.SignInOIDC(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, _ := e.users.GetByEmail(ctx, "ana@example.com")
+	if err := e.svc.DeleteAccount(ctx, me.ID, token, ""); err != nil {
+		t.Errorf("leaving as kipitid's admin: %v", err)
+	}
+}
