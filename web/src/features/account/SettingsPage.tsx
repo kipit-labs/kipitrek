@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { VisibilityPicker } from '@kipit-labs/social'
-import type { User, Visibility } from '@/features/auth/api'
+import { providerHost, type User, type Visibility } from '@/features/auth/api'
 import { useChangePassword, useConfig, useMe, useRequestPasswordReset } from '@/features/auth/useAuth'
 import { PageHeader } from '@/features/layout/PageHeader'
 import { SessionsCard } from '@/features/sessions/SessionsCard'
@@ -57,7 +57,7 @@ export function SettingsPage() {
               )}
               {current.value === 'security' && (
                 <>
-                  <PasswordCard user={me.data} />
+                  {me.data.atProvider ? <PasswordAtProviderCard /> : <PasswordCard user={me.data} />}
                   <SessionsCard />
                 </>
               )}
@@ -154,6 +154,30 @@ function DetailsCard({ user }: { user: User }) {
           </Button>
         </CardFooter>
       </form>
+    </Card>
+  )
+}
+
+/** An account that signs in at the provider has its password, and its sign-in methods, there. */
+function PasswordAtProviderCard() {
+  const { t } = useTranslation()
+  const issuer = useConfig().data?.oidc
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('settings.password')}</CardTitle>
+        <CardDescription>{t('settings.passwordAtProvider')}</CardDescription>
+      </CardHeader>
+      {issuer && (
+        <CardFooter className="justify-end">
+          <Button asChild variant="outline">
+            <a href={issuer}>
+              <ExternalLink />
+              {t('settings.manageAtProvider', { provider: providerHost(issuer) })}
+            </a>
+          </Button>
+        </CardFooter>
+      )}
     </Card>
   )
 }

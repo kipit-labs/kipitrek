@@ -97,7 +97,9 @@
       "preferences": "Preferences",
       "account": "Account"
     },
-    "languageDescription": "Also used for the emails we send you."
+    "languageDescription": "Also used for the emails we send you.",
+    "passwordAtProvider": "You sign in with your sign-in provider, which keeps your password and passkeys.",
+    "manageAtProvider": "Manage at {{provider}}"
   },
   "deleteAccount": {
     "trigger": "Delete my account",
@@ -113,7 +115,9 @@
     "confirmDescription": "Type <email>{{email}}</email> and your password to delete your account for good.",
     "yourEmail": "Your email",
     "failed": "Could not delete your account",
-    "confirm": "Delete my account forever"
+    "confirm": "Delete my account forever",
+    "confirmDescriptionAtProvider": "Type <email>{{email}}</email> to delete your account for good.",
+    "signInAgain": "Sign in again"
   },
   "sessions": {
     "title": "Active sessions",
@@ -185,7 +189,17 @@
     "no_files": "No files were sent.",
     "file_too_large": "The file is larger than {{max}} MB.",
     "admins_only": "Only admins can do that.",
-    "rate_limited": "Too many attempts. Try again in {{minutes}} min."
+    "rate_limited": "Too many attempts. Try again in {{minutes}} min.",
+    "local_login_off": "Password sign-in is off here: use the sign-in button.",
+    "link_required": "Link the account with this email first.",
+    "link_expired": "This sign-in expired or was used. Start again.",
+    "oidc_email_taken": "An account with this email already exists here.",
+    "oidc_account_invalid": "The sign-in provider sent no valid email address.",
+    "reauth_required": "For your safety, sign in again before deleting your account.",
+    "at_provider": "This account signs in with your sign-in provider: its password is there.",
+    "oidc_unavailable": "The sign-in provider can't be reached. Try again later.",
+    "oidc_expired": "This sign-in expired or was started in another browser. Start again.",
+    "oidc_refused": "The sign-in provider refused the sign-in."
   },
   "auth": {
     "login": {
@@ -231,7 +245,19 @@
     "setPassword": "Set password",
     "trySigningIn": "Try signing in.",
     "verifyFailed": "Could not confirm your email",
-    "verifying": "Confirming your email…"
+    "verifying": "Confirming your email…",
+    "oidc": {
+      "signIn": "Sign in with {{provider}}",
+      "or": "or"
+    },
+    "link": {
+      "title": "Link your existing account",
+      "description": "An account with <email>{{email}}</email> already exists here. Type its password once to link it: from then on you sign in with {{provider}}.",
+      "submit": "Link account",
+      "cancel": "Don't link, cancel",
+      "wrongPassword": "That isn't this account's password.",
+      "expiredTitle": "Sign in again"
+    }
   },
   "admin": {
     "registration": "Account creation",
