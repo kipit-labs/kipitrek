@@ -1,0 +1,217 @@
+//go:build integration
+
+package main
+
+// The link step connected to kipitid, and what keeps it safe: bans, sign-outs everywhere, kipitid unreachable.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	kipitid "github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/client/clienttest"
+	"github.com/kipit-labs/kipitid/social"
+
+	"github.com/kipit-labs/kipitrek/internal/config"
+	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
+)
+
+// Dee had an account here and a friend, Bo; at kipitid she has another, Cy, from another app, so the app had her as
+// not on kipitrek yet. Her first sign-in at kipitid asks for her old password, and linking pushes Bo to kipitid
+// and keeps Cy: one account with both. While kipitid can't take Bo, the link fails and she tries again.
+func TestAPIKipitidLink(t *testing.T) {
+	var down atomic.Bool
+	providerHTTP = &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+		if down.Load() && strings.HasSuffix(r.URL.Path, "/import/friendships") {
+			return nil, errors.New("kipitid is down")
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	t.Cleanup(func() { providerHTTP = nil })
+	a, k := connected(t)
+	bo := a.join(t, k, person(k, "Bo"))
+	dee := a.signUp(t)
+	dee.do(http.MethodPut, "/api/social/friends/"+bo.id, nil, nil, http.StatusNotFound) // not at kipitid: no friend buttons
+	if err := postgres.NewFriendshipRepository(a.db).CreateFriendship(context.Background(),
+		social.Friendship{RequesterID: dee.id, AddresseeID: bo.id, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	deeAt := person(k, "Dee")
+	cy := person(k, "Cy")
+	if err := k.Befriend(cy.Subject, deeAt.Subject, true); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t)
+
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	down.Store(true)
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusServiceUnavailable); code != kipitid.ErrUnavailable.Code {
+		t.Errorf("kipitid down: %q", code)
+	}
+	// Linked: the password is no use any more, and no session starts until kipitid holds her friendships.
+	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	again := a.browser(t)
+	if at := again.visit(kipitid.StartPath); at.String() != appURL+"/login?error="+kipitid.ErrUnavailable.Code {
+		t.Errorf("signing in again while kipitid is down landed on %s", at)
+	}
+	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	// Meanwhile Cy unfriends her in another app: the retry mustn't bring it back.
+	unfriend(t, k, cy.Subject, deeAt.Subject)
+	a.sync(t)
+	down.Store(false)
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
+	var me meJSON
+	b.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
+	if me.ID != dee.id || !me.AtProvider {
+		t.Fatalf("linked as %+v", me)
+	}
+	got := b.connections()
+	if len(got.Friends) != 0 || !slices.Equal(ids(got.Outgoing), []string{bo.id}) {
+		t.Errorf("Dee's connections: %+v", got)
+	}
+	if got, want := atKipitid(k), []string{deeAt.Subject + ">" + a.subject(t, bo.id)}; !slices.Equal(got, want) {
+		t.Errorf("kipitid has %q, want %q", got, want)
+	}
+	again.visit(kipitid.StartPath)
+	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+}
+
+// unfriend is from unfriending to at kipitid, in another app.
+func unfriend(t *testing.T, k *clienttest.Kipitid, from, to string) {
+	t.Helper()
+	body, _ := json.Marshal(kipitid.FriendshipRequest{From: from, To: to})
+	req, _ := http.NewRequest(http.MethodDelete, k.URL+"/api/v1/friendships", bytes.NewReader(body))
+	req.SetBasicAuth(k.ClientID, k.ClientSecret)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode >= 300 {
+		t.Fatalf("unfriending at kipitid: %d", res.StatusCode)
+	}
+}
+
+// A ban at kipitid while a sign-in waits in the link step refuses it: the account stays as it was.
+func TestAPIKipitidBanHeldLink(t *testing.T) {
+	a, k := connected(t)
+	dee := a.signUp(t)
+	deeAt := person(k, "Dee")
+	a.sync(t)
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	deeAt.Banned = true
+	k.SetUser(deeAt)
+	a.sync(t)
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusGone); code != "link_expired" {
+		t.Errorf("banned while held: %q", code)
+	}
+	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK) // not linked: her password still signs her in
+	if s := a.subject(t, dee.id); s != "" {
+		t.Errorf("linked to %q", s)
+	}
+}
+
+// A ban an admin here put on a person of kipitid's world holds once they link an account from before.
+func TestAPIKipitidBannedPersonLinks(t *testing.T) {
+	a, k := connected(t)
+	dee := a.signUp(t)
+	deeAt := person(k, "Dee")
+	a.sync(t)
+	at := time.Now()
+	if err := postgres.NewUserRepository(a.db).SetBan(context.Background(), uuid.MustParse(a.userID(t, k, deeAt)), &at, "spam"); err != nil {
+		t.Fatal(err)
+	}
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != "banned" {
+		t.Errorf("banned here: %q", code)
+	}
+	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+}
+
+// A friendship from before with an account made here, which kipitid doesn't hold, can still be ended, from either
+// side; a new one can't be asked.
+func TestAPIKipitidRemoveLocalFriend(t *testing.T) {
+	a, k := connected(t)
+	bo := a.join(t, k, person(k, "Bo"))
+	dee, eve := a.signUp(t), a.signUp(t)
+	friends := postgres.NewFriendshipRepository(a.db)
+	for _, f := range []social.Friendship{{RequesterID: dee.id, AddresseeID: bo.id}, {RequesterID: bo.id, AddresseeID: eve.id}} {
+		f.CreatedAt = time.Now()
+		if err := friends.CreateFriendship(context.Background(), f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := friends.AcceptFriendship(context.Background(), dee.id, bo.id, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := bo.connections(); !slices.Equal(ids(got.Friends), []string{dee.id}) || !slices.Equal(ids(got.Outgoing), []string{eve.id}) {
+		t.Fatalf("Bo's connections before: %+v", got)
+	}
+	bo.do(http.MethodDelete, "/api/social/friends/"+dee.id, nil, nil, http.StatusNoContent)
+	eve.do(http.MethodDelete, "/api/social/friends/"+bo.id, nil, nil, http.StatusNoContent)
+	if got := bo.connections(); len(got.Friends)+len(got.Incoming)+len(got.Outgoing) != 0 {
+		t.Errorf("Bo's connections: %+v", got)
+	}
+	dee.do(http.MethodPut, "/api/social/friends/"+bo.id, nil, nil, http.StatusNotFound)
+	bo.do(http.MethodPut, "/api/social/friends/"+dee.id, nil, nil, http.StatusNotFound)
+}
+
+// An app that synced with kipitid refuses to start when its provider no longer says it is kipitid: running
+// disconnected would serve the stale copy as the app's own friends.
+func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := postgres.Open(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idp := clienttest.New(t, "kipitrek", oidcSecret)
+	cfg := &config.Config{SessionTTL: time.Hour, AppURL: appURL}
+	withOIDC(idp, false)(cfg)
+	if _, err := wire(ctx, cfg, db, &inbox{last: map[string]string{}}); err != nil {
+		t.Fatalf("never connected: %v", err)
+	}
+	if err := postgres.NewPeople(db, idp.URL).SetCursor(ctx, kipitid.Cursor{Epoch: "epoch-1", Seq: 3}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Exec("DELETE FROM kipitid_cursors WHERE issuer = ?", idp.URL) })
+	if _, err := wire(ctx, cfg, db, &inbox{last: map[string]string{}}); err == nil || !strings.Contains(err.Error(), "kipitid") {
+		t.Errorf("synced before, now disconnected: %v", err)
+	}
+}
+
+// roundTripper is an http.RoundTripper of a func.
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func sorted(s []string) []string {
+	slices.Sort(s)
+	return s
+}
