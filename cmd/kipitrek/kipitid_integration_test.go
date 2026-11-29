@@ -271,14 +271,17 @@ func TestAPIKipitidRemoveLocalFriend(t *testing.T) {
 	bo := a.join(t, k, person(k, "Bo"))
 	dee, eve := a.signUp(t), a.signUp(t)
 	friends := postgres.NewFriendshipRepository(a.db)
-	for _, f := range []social.Friendship{
-		{RequesterID: dee.id, AddresseeID: bo.id, Accepted: true},
-		{RequesterID: bo.id, AddresseeID: eve.id},
-	} {
+	for _, f := range []social.Friendship{{RequesterID: dee.id, AddresseeID: bo.id}, {RequesterID: bo.id, AddresseeID: eve.id}} {
 		f.CreatedAt = time.Now()
 		if err := friends.CreateFriendship(context.Background(), f); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := friends.AcceptFriendship(context.Background(), dee.id, bo.id, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := bo.connections(); !slices.Equal(ids(got.Friends), []string{dee.id}) || !slices.Equal(ids(got.Outgoing), []string{eve.id}) {
+		t.Fatalf("Bo's connections before: %+v", got)
 	}
 	bo.do(http.MethodDelete, "/api/social/friends/"+dee.id, nil, nil, http.StatusNoContent)
 	eve.do(http.MethodDelete, "/api/social/friends/"+bo.id, nil, nil, http.StatusNoContent)
