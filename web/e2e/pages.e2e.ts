@@ -49,8 +49,8 @@ const test = base.extend<{ friend: { page: Page; id: string }; admin: void }>({
       expect((await friend.request.post(`/api/auth/${step}`, { data: { email, password: PASSWORD } })).ok()).toBeTruthy()
     }
     const { id } = await (await friend.request.get('/api/auth/me')).json()
-    expect((await friend.request.put(`/api/friends/${account.id}`)).ok()).toBeTruthy()
-    expect((await page.request.put(`/api/friends/${id}`)).ok()).toBeTruthy()
+    expect((await friend.request.put(`/api/social/friends/${account.id}`)).ok()).toBeTruthy()
+    expect((await page.request.put(`/api/social/friends/${id}`)).ok()).toBeTruthy()
 
     await use({ page: friend, id })
 
@@ -130,6 +130,7 @@ test('every page about a friend opens, with their hikes in it', async ({ page, a
   await renders(page, page.getByRole('link', { name: 'Trail Friend' }).first())
   await page.goto(`/u/${friend.id}`)
   await renders(page, page.getByRole('link', { name: hike.name }).first())
+  await expect(page.getByText(/^Hiking since /)).toBeVisible()
   await page.goto(`/hikes/${hike.id}`)
   await renders(page, h1(page, hike.name))
 })

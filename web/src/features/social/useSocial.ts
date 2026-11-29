@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addFriend,
   getConnections,
+  getUserCard,
   getUserProfile,
   getUserTracks,
   listUserHikes,
@@ -13,6 +14,7 @@ import {
 const keys = {
   all: ['social'] as const,
   profile: (id: string) => ['social', 'profile', id] as const,
+  card: (id: string) => ['social', 'card', id] as const,
   hikes: (id: string) => ['social', 'hikes', id] as const,
   tracks: (id: string) => ['social', 'tracks', id] as const,
   friends: ['social', 'friends'] as const,
@@ -20,6 +22,10 @@ const keys = {
 
 export function useUserProfile(id: string | undefined) {
   return useQuery({ queryKey: keys.profile(id ?? ''), queryFn: () => getUserProfile(id!), enabled: !!id })
+}
+
+export function useUserCard(id: string) {
+  return useQuery({ queryKey: keys.card(id), queryFn: () => getUserCard(id) })
 }
 
 export function useUserHikes(id: string, enabled: boolean) {

@@ -4,7 +4,7 @@ import type { Person } from '@/features/account/displayName'
 import { api } from '@/lib/api'
 
 /** Mirrors the API limit on comments. */
-export const MAX_COMMENT_LENGTH = 2000
+export const MAX_COMMENT_LENGTH = 1000
 
 export type Comment = { id: string; body: string; createdAt: string; author?: Person }
 

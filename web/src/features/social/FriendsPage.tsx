@@ -8,13 +8,13 @@ import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
-import { displayName } from '@/features/account/displayName'
+import { displayName, type Person } from '@/features/account/displayName'
 import { UserAvatar } from '@/features/account/UserAvatar'
 import { useMe } from '@/features/auth/useAuth'
 import { ApiError } from '@/lib/api'
 import { PageHeader } from '@/features/layout/PageHeader'
 
-import type { PublicUser, Relation } from './api'
+import type { Relation } from './api'
 import { FriendButton } from './FriendButton'
 import { useConnections, useUserProfile } from './useSocial'
 
@@ -140,7 +140,7 @@ function AddByIdCard() {
 
 type PeopleCardProps = {
   title: string
-  people: PublicUser[]
+  people: Person[]
   relation: Relation
   empty?: string
 }
@@ -168,7 +168,7 @@ function PeopleCard({ title, people, relation, empty }: PeopleCardProps) {
   )
 }
 
-function PersonRow({ user, children }: { user: PublicUser; children: ReactNode }) {
+function PersonRow({ user, children }: { user: Person; children: ReactNode }) {
   return (
     <li className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
       <Link to={`/u/${user.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
