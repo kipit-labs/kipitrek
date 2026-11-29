@@ -70,10 +70,14 @@ func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User
 	if validateEmail(email) != nil {
 		return nil, domain.ErrOIDCAccount
 	}
+	// kipitid doesn't verify emails: these sign-ins can probe which emails have an account here, or take one first.
+	ip := domain.ClientFrom(ctx).IP
 	if existing, err := s.users.GetByEmail(ctx, email); err == nil {
 		if existing.Subject == "" {
+			slog.Info("sign-in provider sign-in needs a link", "user", existing.ID, "subject", id.Subject, "ip", ip)
 			return nil, domain.ErrLinkRequired
 		}
+		slog.Info("sign-in provider sign-in refused: email taken", "user", existing.ID, "subject", id.Subject, "ip", ip)
 		return nil, domain.ErrOIDCEmailTaken
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return nil, err
@@ -88,7 +92,11 @@ func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User
 		}
 		return nil, domain.ErrOIDCEmailTaken
 	}
-	return u, err
+	if err != nil {
+		return nil, err
+	}
+	slog.Info("account created by the sign-in provider", "user", u.ID, "subject", id.Subject, "ip", ip)
+	return u, nil
 }
 
 // LinkOIDC links the account made here with id's email to the provider's id, once its password proves it is the
