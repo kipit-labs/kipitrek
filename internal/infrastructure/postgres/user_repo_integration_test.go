@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -44,14 +45,14 @@ func TestUserRepositoryAccount(t *testing.T) {
 		t.Fatalf("unknown user: got %v", err)
 	}
 
-	if err := users.UpdateVisibility(ctx, u.ID, domain.VisibilityFriends); err != nil {
+	if err := users.UpdateVisibility(ctx, u.ID, social.VisibilityFriends); err != nil {
 		t.Fatal(err)
 	}
 	got, err := users.GetByID(ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "Alain" || got.Visibility != domain.VisibilityFriends {
+	if got.Name != "Alain" || got.Visibility != social.VisibilityFriends {
 		t.Fatalf("user = %+v", got)
 	}
 }

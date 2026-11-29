@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -31,7 +32,7 @@ func TestEmailVerificationRepository(t *testing.T) {
 	repo := NewEmailVerificationRepository(db)
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", Visibility: domain.VisibilityPrivate, CreatedAt: now}
+	u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", Visibility: social.VisibilityPrivate, CreatedAt: now}
 	if err := users.Create(ctx, u); err != nil {
 		t.Fatal(err)
 	}

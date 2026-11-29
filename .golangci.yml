@@ -25,13 +25,15 @@ linters:
         domain:
           list-mode: strict
           files: ["**/internal/domain/**"]
-          allow: [$gostd, github.com/google/uuid]
+          # kipitid/social: the shared friend and visibility rules, standard library only.
+          allow: [$gostd, github.com/google/uuid, github.com/kipit-labs/kipitid/social]
         usecase:
           list-mode: strict
           files: ["**/internal/usecase/**"]
           allow:
             - $gostd
             - github.com/google/uuid
+            - github.com/kipit-labs/kipitid/social
             - github.com/kipit-labs/kipitrek/internal/domain
             - github.com/kipit-labs/kipitrek/internal/usecase
         infrastructure:

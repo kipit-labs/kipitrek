@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -32,7 +33,7 @@ func (m UserModel) toDomain() *domain.User {
 		Email:           m.Email,
 		Name:            m.Name,
 		PasswordHash:    m.PasswordHash,
-		Visibility:      domain.Visibility(m.Visibility),
+		Visibility:      social.Visibility(m.Visibility),
 		Language:        domain.Language(m.Language),
 		EmailVerifiedAt: m.EmailVerifiedAt,
 		IsAdmin:         m.IsAdmin,
@@ -56,10 +57,10 @@ type FriendshipModel struct {
 
 func (FriendshipModel) TableName() string { return "friendships" }
 
-func (m FriendshipModel) toDomain() *domain.Friendship {
-	return &domain.Friendship{
-		RequesterID: m.RequesterID,
-		AddresseeID: m.AddresseeID,
+func (m FriendshipModel) toSocial() social.Friendship {
+	return social.Friendship{
+		RequesterID: m.RequesterID.String(),
+		AddresseeID: m.AddresseeID.String(),
 		Accepted:    m.AcceptedAt != nil,
 		CreatedAt:   m.CreatedAt,
 	}
@@ -284,10 +285,7 @@ type HikeCommentModel struct {
 
 func (HikeCommentModel) TableName() string { return "hike_comments" }
 
-func (m HikeCommentModel) toDomain() domain.Comment {
-	c := domain.Comment{ID: m.ID, HikeID: m.HikeID, UserID: m.UserID, Body: m.Body, CreatedAt: m.CreatedAt}
-	if m.User.ID != uuid.Nil {
-		c.Author = m.User.toDomain()
-	}
-	return c
+func (m HikeCommentModel) toSocial() social.Comment {
+	return social.Comment{ID: m.ID.String(), ItemID: m.HikeID.String(),
+		Author: social.Person{ID: m.UserID.String(), Name: m.User.Name}, Body: m.Body, CreatedAt: m.CreatedAt}
 }

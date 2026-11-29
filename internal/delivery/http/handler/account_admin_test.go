@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/usecase/admin"
@@ -31,7 +32,7 @@ func (s accountService) UpdateName(_ context.Context, id uuid.UUID, name string)
 	return s.record("name", &domain.User{ID: id, Name: name})
 }
 
-func (s accountService) UpdateVisibility(_ context.Context, id uuid.UUID, v domain.Visibility) (*domain.User, error) {
+func (s accountService) UpdateVisibility(_ context.Context, id uuid.UUID, v social.Visibility) (*domain.User, error) {
 	return s.record("visibility", &domain.User{ID: id, Visibility: v})
 }
 

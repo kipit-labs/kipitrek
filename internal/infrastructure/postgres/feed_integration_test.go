@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialtest"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -28,7 +30,7 @@ func TestListFeed(t *testing.T) {
 	}
 	users, hikes, friends := NewUserRepository(db), NewHikeRepository(db), NewFriendshipRepository(db)
 
-	newUser := func(v domain.Visibility) uuid.UUID {
+	newUser := func(v social.Visibility) uuid.UUID {
 		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", Visibility: v, CreatedAt: time.Now()}
 		if err := users.Create(ctx, u); err != nil {
 			t.Fatal(err)
@@ -39,12 +41,12 @@ func TestListFeed(t *testing.T) {
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
 		return u.ID
 	}
-	me, sharing, private, stranger := newUser(domain.VisibilityPrivate), newUser(domain.VisibilityFriends), newUser(domain.VisibilityPrivate), newUser(domain.VisibilityPublic)
+	me, sharing, private, stranger := newUser(social.VisibilityPrivate), newUser(social.VisibilityFriends), newUser(social.VisibilityPrivate), newUser(social.VisibilityPublic)
 	for _, f := range []uuid.UUID{sharing, private} {
-		if err := friends.Create(ctx, &domain.Friendship{RequesterID: f, AddresseeID: me, CreatedAt: time.Now()}); err != nil {
+		if err := friends.Create(ctx, social.Friendship{RequesterID: f.String(), AddresseeID: me.String(), CreatedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
-		if err := friends.Accept(ctx, f, me, time.Now()); err != nil {
+		if err := friends.Accept(ctx, f.String(), me.String(), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,5 +81,48 @@ func TestListFeed(t *testing.T) {
 	rest, err := hikes.ListFeed(ctx, me, &domain.FeedCursor{At: *page[1].StartedAt, ID: page[1].ID}, 2)
 	if err != nil || len(rest) != 1 || rest[0].ID != older {
 		t.Errorf("second page = %+v, %v", rest, err)
+	}
+}
+
+// The feed filters visibility in SQL: every case of the shared rule runs
+// against it. It shows friends' hikes only, so a hike the rule lets a
+// stranger or the owner see still stays out of it. kipitrek hikes have no
+// visibility of their own, so only the cases that follow the owner's apply.
+func TestFeedVisibility(t *testing.T) {
+	db, newPerson := socialDB(t)
+	ctx := context.Background()
+	hikes, friends := NewHikeRepository(db), NewFriendshipRepository(db)
+	for _, c := range socialtest.VisibilityCases {
+		if c.Item != "" {
+			continue
+		}
+		owner := newPerson("Owner", c.Owner)
+		viewer := newPerson("Viewer", social.VisibilityPrivate)
+		switch c.Relation {
+		case social.RelationSelf:
+			viewer = owner
+		case social.RelationFriends, social.RelationOutgoing:
+			if err := friends.Create(ctx, social.Friendship{RequesterID: viewer, AddresseeID: owner, CreatedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		case social.RelationIncoming:
+			if err := friends.Create(ctx, social.Friendship{RequesterID: owner, AddresseeID: viewer, CreatedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c.Relation == social.RelationFriends {
+			if err := friends.Accept(ctx, viewer, owner, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h := newHike(t, db, owner)
+		feed, err := hikes.ListFeed(ctx, uuid.MustParse(viewer), nil, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := len(feed) == 1 && feed[0].ID.String() == h
+		if want := c.Visible && c.Relation == social.RelationFriends; got != want {
+			t.Errorf("owner %s, viewer %s: in feed %v, want %v", c.Owner, c.Relation, got, want)
+		}
 	}
 }

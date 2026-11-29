@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -58,7 +59,7 @@ func (s *Service) Register(ctx context.Context, email, password string, lang dom
 	if !lang.Valid() {
 		lang = ""
 	}
-	u := &domain.User{ID: uuid.New(), Email: email, PasswordHash: hash, Visibility: domain.VisibilityPrivate, Language: lang, IsAdmin: n == 0, CreatedAt: s.now()}
+	u := &domain.User{ID: uuid.New(), Email: email, PasswordHash: hash, Visibility: social.VisibilityPrivate, Language: lang, IsAdmin: n == 0, CreatedAt: s.now()}
 	if err := s.users.Create(ctx, u); err != nil {
 		return nil, err
 	}
@@ -101,7 +102,7 @@ func (s *Service) Invite(ctx context.Context, email, name string, lang domain.La
 	if !lang.Valid() {
 		lang = ""
 	}
-	u = &domain.User{ID: uuid.New(), Email: email, Name: name, PasswordHash: hash, Visibility: domain.VisibilityPrivate, Language: lang, InvitedAt: &now, CreatedAt: now}
+	u = &domain.User{ID: uuid.New(), Email: email, Name: name, PasswordHash: hash, Visibility: social.VisibilityPrivate, Language: lang, InvitedAt: &now, CreatedAt: now}
 	if err := s.users.Create(ctx, u); err != nil {
 		return nil, "", false, err
 	}

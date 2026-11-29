@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
@@ -13,7 +14,7 @@ import (
 
 type AccountService interface {
 	UpdateName(ctx context.Context, userID uuid.UUID, name string) (*domain.User, error)
-	UpdateVisibility(ctx context.Context, userID uuid.UUID, v domain.Visibility) (*domain.User, error)
+	UpdateVisibility(ctx context.Context, userID uuid.UUID, v social.Visibility) (*domain.User, error)
 	UpdateLanguage(ctx context.Context, userID uuid.UUID, l domain.Language) (*domain.User, error)
 }
 
@@ -44,7 +45,7 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Visibility != nil {
-		if u, err = h.svc.UpdateVisibility(r.Context(), id, domain.Visibility(*in.Visibility)); err != nil {
+		if u, err = h.svc.UpdateVisibility(r.Context(), id, social.Visibility(*in.Visibility)); err != nil {
 			writeError(w, r, err)
 			return
 		}

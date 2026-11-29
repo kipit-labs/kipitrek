@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -19,6 +20,11 @@ type Service struct {
 
 func NewService(users domain.AccountRepository) *Service {
 	return &Service{users: users}
+}
+
+// Get returns a user; callers decide who may see them.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (*domain.User, error) {
+	return s.users.GetByID(ctx, id)
 }
 
 // UpdateName sets the display name; an empty name clears it.
@@ -34,7 +40,7 @@ func (s *Service) UpdateName(ctx context.Context, userID uuid.UUID, name string)
 }
 
 // UpdateVisibility sets who can see the user's profile and hikes.
-func (s *Service) UpdateVisibility(ctx context.Context, userID uuid.UUID, v domain.Visibility) (*domain.User, error) {
+func (s *Service) UpdateVisibility(ctx context.Context, userID uuid.UUID, v social.Visibility) (*domain.User, error) {
 	if !v.Valid() {
 		return nil, &domain.ValidationError{Field: "visibility", Message: "must be private, friends or public", Code: "invalid_visibility"}
 	}

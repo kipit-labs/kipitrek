@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/domain"
@@ -61,9 +62,9 @@ func (s readService) Feed(_ context.Context, _ uuid.UUID, after *domain.FeedCurs
 	return nil, nil, nil
 }
 
-type counts map[uuid.UUID]domain.HikeInteractions
+type counts map[string]social.Counts
 
-func (c counts) Counts(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]domain.HikeInteractions, error) {
+func (c counts) Counts(context.Context, string, []string) (map[string]social.Counts, error) {
 	return c, nil
 }
 
@@ -73,13 +74,13 @@ func newReadService() readService {
 
 func TestGetAddsInteractions(t *testing.T) {
 	s := newReadService()
-	h := NewHikeHandler(s, counts{s.hike.ID: {Kudos: 3, Comments: 1, Kudoed: true}}, nil, 1)
+	h := NewHikeHandler(s, counts{s.hike.ID.String(): {Kudos: 3, Comments: 1, Kudoed: true}}, nil, 1)
 	rec := call(h.Get, http.MethodGet, "/hikes/{id}", "/hikes/"+s.hike.ID.String(), nil, &domain.User{ID: s.hike.UserID})
 	var out dto.Hike
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if out.Interactions == nil || *out.Interactions != (dto.HikeInteractions{Kudos: 3, Comments: 1, Kudoed: true}) {
+	if out.Interactions == nil || *out.Interactions != (social.Counts{Kudos: 3, Comments: 1, Kudoed: true}) {
 		t.Errorf("interactions %+v", out.Interactions)
 	}
 }
@@ -182,23 +183,4 @@ func TestTagNeedsAValidUser(t *testing.T) {
 	rec := call(NewHikeHandler(newReadService(), nil, nil, 1).Tag, http.MethodPut, "/hikes/{id}/participants/{userId}",
 		"/hikes/"+uuid.NewString()+"/participants/nope", nil, &domain.User{ID: uuid.New()})
 	wantError(t, rec, http.StatusNotFound, "not_found")
-}
-
-type commentService struct{ InteractionService }
-
-func (commentService) Comment(_ context.Context, _, _ uuid.UUID, body string) (*domain.Comment, error) {
-	return &domain.Comment{ID: uuid.New(), Body: body}, nil
-}
-
-func TestPostCommentNamesTheAuthor(t *testing.T) {
-	u := &domain.User{ID: uuid.New(), Name: "Ana"}
-	rec := call(NewInteractionHandler(commentService{}).PostComment, http.MethodPost, "/hikes/{id}/comments",
-		"/hikes/"+uuid.NewString()+"/comments", jsonBody(`{"body":"nice"}`), u)
-	var c dto.Comment
-	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil || rec.Code != http.StatusCreated {
-		t.Fatalf("status %d: %s", rec.Code, rec.Body)
-	}
-	if c.Body != "nice" || c.Author == nil || c.Author.Name != "Ana" {
-		t.Errorf("comment %+v", c)
-	}
 }

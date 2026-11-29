@@ -102,7 +102,8 @@ Clean architecture: dependencies point inward, `domain` has no framework imports
 cmd/kipitrek/               composition root (wiring + HTTP server)
 internal/
   domain/                   entities, repository & service ports, domain errors
-  usecase/                  application logic (auth, hike)
+  usecase/                  application logic (auth, hike); friends, visibility, kudos and comments come
+                            from the shared github.com/kipit-labs/kipitid/social module
   infrastructure/
     postgres/               GORM models, PostGIS geometry type, repositories
     gpx/                    GPX parsing (tkrajina/gpxgo)
@@ -126,6 +127,9 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 - Peaks come from OpenStreetMap (`natural=peak` nodes with a name) and are loaded per region with `kipitrek import-peaks -bbox minLon,minLat,maxLon,maxLat` (same environment as the server; `-overpass` picks another Overpass instance). Summits are matched on demand, so new peaks apply to past hikes too.
 
 ### API
+
+`/api/social/*`, kudos and comments are the routes every kipit-labs app shares (`kipitid/social/socialhttp`), answered
+with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -161,16 +165,17 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 | GET | `/api/hikes/{id}/similar` | your other hikes along the same route (tracks within 200 m of each other, either direction) |
 | PUT / DELETE | `/api/hikes/{id}/kudos` | give or take back kudos on a hike you can see |
 | GET | `/api/hikes/{id}/comments` | comments with their authors, oldest first; readable like the hike |
-| POST | `/api/hikes/{id}/comments` | `{body}` (up to 2000 characters), on a hike you can see |
-| DELETE | `/api/hikes/{id}/comments/{commentId}` | by its author or the hike's owner |
+| POST | `/api/hikes/{id}/comments` | `{body}` (up to 1000 characters; `code: comment_empty` / `comment_too_long`), on a hike you can see |
+| DELETE | `/api/hikes/{id}/comments/{commentId}` | by its author or the hike's owner; `404` when there is none |
 | PUT | `/api/hikes/{id}/participants/{userId}` | tag a friend on your hike |
 | DELETE | `/api/hikes/{id}/participants/{userId}` | untag (owner, or the participant themselves) |
-| GET | `/api/users/{id}` | public profile: `user`, `visibility`, `relation`, `canView`; signed out only when public |
+| GET | `/api/social/people/{id}` | profile: `user` (`id`, `name`), `visibility`, `relation`, `canView`; signed out only when public |
+| GET | `/api/users/{id}` | their user card with `createdAt` (hiking since), found like their profile |
 | GET | `/api/users/{id}/hikes` | their hikes, if visible to you |
 | GET | `/api/users/{id}/hikes/tracks` | GeoJSON of their tracks, if visible to you |
-| GET | `/api/friends` | `{friends, incoming, outgoing}` |
-| PUT | `/api/friends/{id}` | send a friend request, or accept theirs |
-| DELETE | `/api/friends/{id}` | unfriend, cancel or decline |
+| GET | `/api/social/connections` | `{friends, incoming, outgoing}`, newest first |
+| PUT | `/api/social/friends/{id}` | send a friend request, or accept theirs (`{relation}`); `code: self_friend` for yourself |
+| DELETE | `/api/social/friends/{id}` | unfriend, cancel or decline; `404` when there is none |
 | GET | `/api/admin/users` | admins only: `{users, total, page, pageSize}`, 20 users a page (`?page=`, from 1), oldest first, `?q=` searches emails and names; each with `isAdmin`, `emailVerifiedAt`, `bannedAt`, `banReason`, `hikes`, `lastSeenAt` |
 | GET | `/api/admin/users/{id}` | one user, same fields |
 | GET | `/api/admin/users/{id}/sessions` | their live sessions |
