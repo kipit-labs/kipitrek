@@ -59,7 +59,8 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	GetBySubject(ctx context.Context, issuer, subject string) (*User, error)
-	// LinkSubject makes an account that signs in here sign in at the provider from now on. It returns ErrConflict
+	// LinkSubject makes an account that signs in here sign in at the provider from now on, and drops its password: it is
+	// no use any more. It returns ErrConflict
 	// when the account has a subject already, or the subject has an account.
 	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string) error
 	SetAdmin(ctx context.Context, id uuid.UUID, admin bool) error
