@@ -86,6 +86,10 @@ func TestLinkOIDC(t *testing.T) {
 			if me, err := e.svc.Authenticate(ctx, token); err != nil || me.ID != u.ID {
 				t.Errorf("signed in as %+v, %v", me, err)
 			}
+			// Every session from before (its password's) ended: whoever had the password is out.
+			if len(e.sessions.byHash) != 1 {
+				t.Errorf("%d sessions after linking, want only the new one", len(e.sessions.byHash))
+			}
 			// From now on the provider signs it in, and only the provider.
 			if _, _, err := e.svc.SignInOIDC(ctx, ana); err != nil {
 				t.Errorf("next sign-in at the provider = %v", err)

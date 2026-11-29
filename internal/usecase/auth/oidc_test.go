@@ -169,8 +169,12 @@ func TestAuthenticateOIDCAdmin(t *testing.T) {
 			e := newOIDCEnv(t, false)
 			u := &domain.User{ID: uuid.New(), Email: "a@example.com", Issuer: issuer, Subject: tc.subject, IsAdmin: tc.userAdmin}
 			_ = e.users.Create(ctx, u)
-			_ = e.sessions.Create(ctx, &domain.Session{TokenHash: hashToken("tok"), UserID: u.ID, ExpiresAt: time.Now().Add(time.Hour),
-				LastUsedAt: time.Now(), Admin: tc.sessAdmin})
+			sess := &domain.Session{TokenHash: hashToken("tok"), UserID: u.ID, ExpiresAt: time.Now().Add(time.Hour),
+				LastUsedAt: time.Now(), Admin: tc.sessAdmin}
+			if tc.subject != "" { // the provider's sessions are signed in there
+				sess.IDToken = "id-token"
+			}
+			_ = e.sessions.Create(ctx, sess)
 			me, err := e.svc.Authenticate(ctx, "tok")
 			if err != nil || me.IsAdmin != tc.want {
 				t.Errorf("admin = %v, %v; want %v", me.IsAdmin, err, tc.want)
@@ -313,5 +317,37 @@ func TestDeleteAccountAtProviderOtherSession(t *testing.T) {
 	me, _ := e.users.GetByEmail(ctx, "ana@example.com")
 	if err := e.svc.DeleteAccount(ctx, me.ID, bo, ""); !errors.Is(err, domain.ErrReauthRequired) {
 		t.Errorf("delete = %v", err)
+	}
+}
+
+// Only a sign-in at the provider (a session with its ID token) holds for an account the provider signs in, or for
+// any account once local login is off: a password session from before, or one that raced the change, signs no one in.
+func TestAuthenticateNeedsProviderSession(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		localOff, provider bool // provider: the account has a subject
+		idToken            string
+		want               error
+	}{
+		{name: "a password session"},
+		{name: "a provider session", provider: true, idToken: "id-token"},
+		{name: "a password session of an account linked since", provider: true, want: domain.ErrUnauthorized},
+		{name: "a password session with local login off", localOff: true, want: domain.ErrUnauthorized},
+		{name: "a provider session with local login off", localOff: true, provider: true, idToken: "id-token"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newOIDCEnv(t, tc.localOff)
+			u := &domain.User{ID: uuid.New(), Email: "a@example.com", PasswordHash: "x"}
+			if tc.provider {
+				u.Issuer, u.Subject = issuer, "sub-a"
+			}
+			_ = e.users.Create(ctx, u)
+			_ = e.sessions.Create(ctx, &domain.Session{TokenHash: hashToken("tok"), UserID: u.ID, ExpiresAt: time.Now().Add(time.Hour),
+				LastUsedAt: time.Now(), IDToken: tc.idToken})
+			if _, err := e.svc.Authenticate(ctx, "tok"); !errors.Is(err, tc.want) {
+				t.Errorf("authenticate = %v, want %v", err, tc.want)
+			}
+		})
 	}
 }

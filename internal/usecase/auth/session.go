@@ -120,6 +120,11 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.User,
 	if u.BannedAt != nil {
 		return nil, domain.ErrUnauthorized
 	}
+	// A password's session holds only while passwords sign the account in: not once the provider does, nor with local
+	// login off. Linking ends them too; this covers sessions from before a restart and a link racing a sign-in.
+	if sess.IDToken == "" && (s.oidc.LocalOff || u.Subject != "") {
+		return nil, domain.ErrUnauthorized
+	}
 	if u.Subject != "" && u.IsAdmin && !sess.Admin {
 		// The provider's admin holds for the sign-in it said so at, not every session of the account.
 		member := *u
