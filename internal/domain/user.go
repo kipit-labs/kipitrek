@@ -93,7 +93,7 @@ type UserRepository interface {
 	// Delete removes the user and, through cascading foreign keys, everything
 	// tied to them: hikes, tags, friendships, kudos, comments and sessions.
 	Delete(ctx context.Context, id uuid.UUID) error
-	// Count returns how many accounts exist.
+	// Count returns how many accounts exist: the people on kipitrek (Joined).
 	Count(ctx context.Context) (int64, error)
 	// CountLocalAdmins returns how many accounts made here are admins: the provider's come and go with its groups.
 	CountLocalAdmins(ctx context.Context) (int64, error)

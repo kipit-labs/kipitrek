@@ -180,3 +180,13 @@ func TestDeleteAccountKipitidAdminLeaves(t *testing.T) {
 		t.Errorf("leaving as kipitid's admin: %v", err)
 	}
 }
+
+// The people kipitid's sync made users for aren't accounts: the first account made here is still the first.
+func TestPeopleDontCloseRegistration(t *testing.T) {
+	e := newKipitidEnv(t, func(context.Context, uuid.UUID) error { return nil })
+	e.svc.registration = false
+	e.person(ana)
+	if open, err := e.svc.RegistrationOpen(context.Background()); err != nil || !open {
+		t.Errorf("registration open = %v, %v", open, err)
+	}
+}

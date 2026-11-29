@@ -123,7 +123,13 @@ func (f *fakeUsers) Delete(_ context.Context, id uuid.UUID) error {
 }
 
 func (f *fakeUsers) Count(context.Context) (int64, error) {
-	return int64(len(f.byID)), nil
+	var n int64
+	for _, u := range f.byID {
+		if u.Joined() {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (f *fakeUsers) CountLocalAdmins(context.Context) (int64, error) {
