@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -29,6 +30,19 @@ func isKipitid(ctx context.Context, c *kipitid.Client) (bool, error) {
 		case <-time.After(5 * time.Second):
 		}
 	}
+}
+
+// neverKipitid refuses to start disconnected an app that synced with issuer as kipitid: its copy of kipitid's people
+// and friendships would pass for the app's own, the bans and deletions to come never arriving.
+func neverKipitid(ctx context.Context, people *postgres.People, issuer string) error {
+	cur, err := people.Cursor(ctx)
+	if err != nil || cur == (kipitid.Cursor{}) {
+		return err
+	}
+	slog.Error("the sign-in provider synced as kipitid before but doesn't say it is kipitid now: not starting "+
+		"disconnected; check its discovery (kipitid_changes_endpoint), or delete its row of kipitid_cursors to go on "+
+		"without kipitid", "issuer", issuer)
+	return fmt.Errorf("%s was kipitid and isn't any more", issuer)
 }
 
 // profiles sends the profile settings to kipitid, through the puller, which pulls them back.

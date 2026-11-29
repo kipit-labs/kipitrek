@@ -67,7 +67,9 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
   `client` module's puller: it pulls at start, every 5 minutes, and when kipitid pokes `POST /api/kipitid/poke` (give
   kipitid's client `"poke": "$APP_URL/api/kipitid/poke"`, over the project network). Any other provider only signs
-  people in, and kipitrek keeps its own friends.
+  people in, and kipitrek keeps its own friends. Once synced with kipitid, kipitrek refuses to start if the same
+  issuer stops saying it is kipitid, as its copy would pass for kipitrek's own friends; deleting the issuer's row of
+  `kipitid_cursors` goes on without kipitid.
   - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
     "Not on kipitrek yet" on their profile and in the admin panel, and can be asked as friends by the ID in their
     profile link. Their first sign-in makes them on kipitrek, as the same user.
