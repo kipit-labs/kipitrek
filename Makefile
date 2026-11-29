@@ -5,7 +5,7 @@ export
 DATABASE_URL ?= postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable
 GOLANGCI_LINT_VERSION := v2.15.0
 # Ratchet: raise it when coverage goes up, never lower it.
-COVERAGE_FLOOR := 81
+COVERAGE_FLOOR := 83
 # The browsers image must match the installed @playwright/test.
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 
@@ -39,7 +39,7 @@ cover: ## Unit + integration tests with coverage; fails under COVERAGE_FLOOR. Ne
 
 e2e: web ## UI tests in real browsers (WebKit at phone size, Chromium desktop). Needs `make dev-db`
 	CGO_ENABLED=0 go build -o bin/kipitrek ./cmd/kipitrek
-	docker run --rm --network host --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e DATABASE_URL \
+	docker run --rm --network host --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e DATABASE_URL -e E2E_PORT \
 		-v $(CURDIR):$(CURDIR) -w $(CURDIR)/web mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble \
 		node_modules/.bin/playwright test $(ARGS)
 

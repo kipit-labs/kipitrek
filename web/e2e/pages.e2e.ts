@@ -151,6 +151,7 @@ test('every shared and signed-out page opens', async ({ page, account, visitor }
     ['/forgot-password', 'Ask an admin'], // no mail server: an admin hands out the link
     ['/reset-password?token=nope', 'Choose a new password'],
     ['/verify?token=nope', 'Could not confirm your email'],
+    ['/link-account', 'Sign in again'], // nothing to link: oidc.e2e.ts opens it with an account to link
   ]) {
     await anon.goto(path)
     await renders(anon, anon.getByText(text, { exact: true }).first())

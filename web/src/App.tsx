@@ -13,6 +13,7 @@ import { AdminPage } from '@/features/admin/AdminPage'
 import { AdminUserPage } from '@/features/admin/AdminUserPage'
 import { AuthPage } from '@/features/auth/AuthPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
+import { LinkAccountPage } from '@/features/auth/LinkAccountPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { useMe } from '@/features/auth/useAuth'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
@@ -53,6 +54,8 @@ export default function App() {
                 <Route path="/verify" element={<VerifyEmailPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                {/* Where the provider's sign-in lands when its email is an account's made here. */}
+                <Route path="/link-account" element={<LinkAccountPage />} />
                 <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
                   <Route path="/" element={<MapPage />} />
                   <Route path="/hikes" element={<HikesPage />} />

@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 
 import {
+  cancelLink,
   changePassword,
   deleteAccount,
   fetchConfig,
   fetchMe,
+  linkAccount,
   login,
   logout,
   register,
@@ -75,13 +77,31 @@ export function useDeleteAccount() {
   return useSignOut(deleteAccount)
 }
 
-/** Runs fn, then leaves for the login page with a cleared cache. */
-function useSignOut<T = void>(fn: (input: T) => Promise<void>) {
+/** Links the provider's waiting sign-in to the account made here, then is signed in. */
+export function useLinkAccount() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: linkAccount, onSuccess: () => qc.invalidateQueries({ queryKey: meQueryKey }) })
+}
+
+export function useCancelLink() {
+  return useMutation({ mutationFn: cancelLink })
+}
+
+/**
+ * Runs fn, then leaves for the login page with a cleared cache, or for the provider's sign-out when fn answers one
+ * (a session signed in there).
+ */
+function useSignOut<T = void>(fn: (input: T) => Promise<{ redirect: string } | undefined | void>) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    onSuccess: (out) => {
+      if (out?.redirect) {
+        void globalThis.caches?.delete('api')
+        window.location.assign(out.redirect)
+        return
+      }
       // Leave first: clearing the cache puts the session back in a pending
       // state, and the guards render nothing while it is pending.
       navigate('/login', { replace: true })

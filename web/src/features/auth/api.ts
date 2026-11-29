@@ -14,6 +14,8 @@ export type User = {
   language: Language | ''
   /** Can open the admin panel. */
   isAdmin: boolean
+  /** The account signs in at the provider (kipitid), which keeps its password. */
+  atProvider?: boolean
   createdAt: string
 }
 
@@ -28,6 +30,35 @@ export type AppConfig = {
    * verifying their email, and admins hand out password links.
    */
   emailEnabled: boolean
+  /** The issuer URL of the provider (kipitid) to sign in at, when there is one. */
+  oidc?: string
+  /** Whether passwords sign in; false when the provider is the only way in. */
+  localLogin: boolean
+}
+
+/** Where to start signing in at the provider; next is the page to land on, prompt=login asks it to check again. */
+export function providerSignIn(next = '/', fresh = false) {
+  return `/api/auth/oidc/start?next=${encodeURIComponent(next)}${fresh ? '&prompt=login' : ''}`
+}
+
+/** The provider's host, as the page names it. */
+export function providerHost(issuer: string) {
+  return new URL(issuer).host
+}
+
+/** The provider's sign-in waiting in this browser to be linked to the account with email. */
+export function fetchPendingLink() {
+  return api<{ email: string }>('/auth/oidc/link')
+}
+
+/** Links the waiting sign-in to the account made here, given its password, and signs in. */
+export function linkAccount(password: string) {
+  return api<void>('/auth/oidc/link', { method: 'POST', body: JSON.stringify({ password }) })
+}
+
+/** Drops the waiting sign-in: nothing is linked. */
+export function cancelLink() {
+  return api<void>('/auth/oidc/link', { method: 'DELETE' })
 }
 
 export function fetchConfig() {
@@ -82,11 +113,15 @@ export function changePassword(input: { currentPassword: string; password: strin
   return api<void>('/auth/password', { method: 'POST', body: JSON.stringify(input) })
 }
 
-/** Permanently deletes the account and everything tied to it, then signs out. */
+/**
+ * Permanently deletes the account and everything tied to it, then signs out. An account at the provider sends no
+ * password: a fresh sign-in there confirms instead.
+ */
 export function deleteAccount(password: string) {
   return api<void>('/me', { method: 'DELETE', body: JSON.stringify({ password }) })
 }
 
+/** redirect is the provider's sign-out, for a session signed in there: the browser goes on there. */
 export function logout() {
-  return api<void>('/auth/logout', { method: 'POST' })
+  return api<{ redirect: string } | undefined>('/auth/logout', { method: 'POST' })
 }

@@ -98,7 +98,9 @@
       "preferences": "Préférences",
       "account": "Compte"
     },
-    "languageDescription": "Utilisée aussi pour les e-mails que nous vous envoyons."
+    "languageDescription": "Utilisée aussi pour les e-mails que nous vous envoyons.",
+    "passwordAtProvider": "Vous vous connectez avec votre fournisseur de connexion, qui garde votre mot de passe et vos clés d'accès.",
+    "manageAtProvider": "Gérer sur {{provider}}"
   },
   "deleteAccount": {
     "trigger": "Supprimer mon compte",
@@ -114,7 +116,9 @@
     "confirmDescription": "Saisissez <email>{{email}}</email> et votre mot de passe pour supprimer définitivement votre compte.",
     "yourEmail": "Votre e-mail",
     "failed": "Impossible de supprimer votre compte",
-    "confirm": "Supprimer mon compte pour toujours"
+    "confirm": "Supprimer mon compte pour toujours",
+    "confirmDescriptionAtProvider": "Saisissez <email>{{email}}</email> pour supprimer votre compte définitivement.",
+    "signInAgain": "Se reconnecter"
   },
   "sessions": {
     "title": "Sessions actives",
@@ -188,7 +192,17 @@
     "no_files": "Aucun fichier n'a été envoyé.",
     "file_too_large": "Le fichier dépasse {{max}} Mo.",
     "admins_only": "Seuls les administrateurs peuvent faire cela.",
-    "rate_limited": "Trop de tentatives. Réessayez dans {{minutes}} min."
+    "rate_limited": "Trop de tentatives. Réessayez dans {{minutes}} min.",
+    "local_login_off": "La connexion par mot de passe est désactivée ici : utilisez le bouton de connexion.",
+    "link_required": "Associez d'abord le compte qui a cet e-mail.",
+    "link_expired": "Cette connexion a expiré ou a déjà servi. Recommencez.",
+    "oidc_email_taken": "Un compte avec cet e-mail existe déjà ici.",
+    "oidc_account_invalid": "Le fournisseur de connexion n'a envoyé aucune adresse e-mail valide.",
+    "reauth_required": "Par sécurité, reconnectez-vous avant de supprimer votre compte.",
+    "at_provider": "Ce compte se connecte avec votre fournisseur de connexion : son mot de passe est là-bas.",
+    "oidc_unavailable": "Le fournisseur de connexion est injoignable. Réessayez plus tard.",
+    "oidc_expired": "Cette connexion a expiré ou a été commencée dans un autre navigateur. Recommencez.",
+    "oidc_refused": "Le fournisseur de connexion a refusé la connexion."
   },
   "auth": {
     "login": {
@@ -234,7 +248,19 @@
     "setPassword": "Définir le mot de passe",
     "trySigningIn": "Essayez de vous connecter.",
     "verifyFailed": "Impossible de confirmer votre e-mail",
-    "verifying": "Confirmation de votre e-mail…"
+    "verifying": "Confirmation de votre e-mail…",
+    "oidc": {
+      "signIn": "Se connecter avec {{provider}}",
+      "or": "ou"
+    },
+    "link": {
+      "title": "Associer votre compte existant",
+      "description": "Un compte avec <email>{{email}}</email> existe déjà ici. Saisissez son mot de passe une fois pour l'associer : vous vous connecterez ensuite avec {{provider}}.",
+      "submit": "Associer le compte",
+      "cancel": "Ne pas associer, annuler",
+      "wrongPassword": "Ce n'est pas le mot de passe de ce compte.",
+      "expiredTitle": "Reconnectez-vous"
+    }
   },
   "admin": {
     "registration": "Création de comptes",
