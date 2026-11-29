@@ -119,6 +119,9 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	// No verified email needed: the password proves the account, and kipitid signs it in from now on. A verification
 	// sent now could never be followed with local login off.
 	if err := s.checkPassword(u, password); err != nil {
+		if errors.Is(err, domain.ErrInvalidCredentials) {
+			slog.Info("wrong password to link an account", "user", u.ID, "subject", id.Subject, "ip", domain.ClientFrom(ctx).IP)
+		}
 		return "", nil, err
 	}
 	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject)
@@ -149,6 +152,7 @@ func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Ident
 			return "", nil, err
 		}
 		u.IsAdmin = id.Admin
+		slog.Info("admin set by the sign-in provider's groups", "user", u.ID, "admin", id.Admin, "ip", domain.ClientFrom(ctx).IP)
 	}
 	// No auth time counts as checked now, and one ahead of our clock as now: never fresh for longer.
 	authAt := s.now()
