@@ -255,7 +255,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, pa
 	} else if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
 		return &domain.ValidationError{Field: "password", Message: "password is incorrect", Code: "wrong_password"}
 	}
-	if u.IsAdmin {
+	if u.IsAdmin && u.Subject == "" { // the provider's groups decide its accounts' admin, not the ones made here
 		if err := s.ensureOtherAdmin(ctx); err != nil {
 			return err
 		}
