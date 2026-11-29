@@ -196,6 +196,7 @@ func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	closeDB(t, db)
 	idp := clienttest.New(t, "kipitrek", oidcSecret)
 	cfg := &config.Config{SessionTTL: time.Hour, AppURL: appURL}
 	withOIDC(idp, false)(cfg)
