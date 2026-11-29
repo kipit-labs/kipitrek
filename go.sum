@@ -35,8 +35,8 @@ github.com/jinzhu/inflection v1.0.0 h1:K317FqzuhWc8YvSVlFMCCUb36O/S9MCKRDI7QkRKD
 github.com/jinzhu/inflection v1.0.0/go.mod h1:h+uFLlag+Qp1Va5pdKtLDYj+kHp5pxUVkryuEj+Srlc=
 github.com/jinzhu/now v1.1.5 h1:/o9tlHleP7gOFmsnYNz3RGnqzefHA47wQpKrrdTIwXQ=
 github.com/jinzhu/now v1.1.5/go.mod h1:d3SSVoowX0Lcu0IBviAWJpolVfI5UJVZZ7cO71lE/z8=
-github.com/kipit-labs/kipitid/client v0.1.1-0.20261129143528-33fcb7d8f32d h1:P7ZFDrc4F9yUb6MwVEkV3G+FjcB+HTZanX22NCPBpKo=
-github.com/kipit-labs/kipitid/client v0.1.1-0.20261129143528-33fcb7d8f32d/go.mod h1:AQfiTNBTH5glk86WL0+sg0bMXCbsvkowSineqSt4M7E=
+github.com/kipit-labs/kipitid/client v0.1.1-0.20261129152710-3a20e2ea760d h1:pCrmgRAToTuH/LtEOTzKVwaCJ9UFJ7/Wk1ZgZlvOcO0=
+github.com/kipit-labs/kipitid/client v0.1.1-0.20261129152710-3a20e2ea760d/go.mod h1:AQfiTNBTH5glk86WL0+sg0bMXCbsvkowSineqSt4M7E=
 github.com/kipit-labs/kipitid/social v0.1.0 h1:a/r0PMY1hLKfqRTQCN9M2tbIZE8rIQofJL3npZAGzlk=
 github.com/kipit-labs/kipitid/social v0.1.0/go.mod h1:27TPwL/E6DgOSe27tb+D2MDWMwP5Wy40jUqS1P8mtVc=
 github.com/klauspost/cpuid/v2 v2.2.10 h1:tBs3QSyvjDyFTq3uoc/9xFpCuOsJQFNPiAhYdw2skhE=
