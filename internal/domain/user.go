@@ -72,8 +72,8 @@ type UserRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	// Count returns how many accounts exist.
 	Count(ctx context.Context) (int64, error)
-	// CountAdmins returns how many accounts are admins.
-	CountAdmins(ctx context.Context) (int64, error)
+	// CountLocalAdmins returns how many accounts made here are admins: the provider's come and go with its groups.
+	CountLocalAdmins(ctx context.Context) (int64, error)
 }
 
 // AdminUser is a user as listed in the admin panel.

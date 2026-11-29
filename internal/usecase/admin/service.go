@@ -190,6 +190,9 @@ func (s *Service) SetAdmin(ctx context.Context, actorID, targetID uuid.UUID, adm
 	if err != nil {
 		return err
 	}
+	if u.Subject != "" { // the provider's groups decide, at each sign-in
+		return domain.ErrAtProvider
+	}
 	if admin && u.BannedAt != nil {
 		return &domain.ValidationError{Field: "user", Message: "lift their ban first", Code: "banned_user"}
 	}

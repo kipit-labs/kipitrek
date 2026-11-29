@@ -166,25 +166,25 @@ func TestUserRepositoryAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Migrating again promotes the oldest user when nobody is admin.
-	if err := Migrate(db); err != nil {
+	// Promoting makes the oldest user admin when nobody is.
+	if err := PromoteOldest(db); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := users.CountAdmins(ctx); err != nil || n == 0 {
+	if n, err := users.CountLocalAdmins(ctx); err != nil || n == 0 {
 		t.Errorf("admins = %d, %v; Migrate should promote the oldest user", n, err)
 	}
 	// u may be the oldest user, and just promoted.
 	if err := users.SetAdmin(ctx, u.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	before, err := users.CountAdmins(ctx)
+	before, err := users.CountLocalAdmins(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := users.SetAdmin(ctx, u.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := users.CountAdmins(ctx); err != nil || n != before+1 {
+	if n, err := users.CountLocalAdmins(ctx); err != nil || n != before+1 {
 		t.Errorf("admins after promote = %d, %v", n, err)
 	}
 	banned := time.Now().Truncate(time.Microsecond)

@@ -91,10 +91,10 @@ func (f *fakeUsers) Count(context.Context) (int64, error) {
 	return int64(len(f.byID)), nil
 }
 
-func (f *fakeUsers) CountAdmins(context.Context) (int64, error) {
+func (f *fakeUsers) CountLocalAdmins(context.Context) (int64, error) {
 	var n int64
 	for _, u := range f.byID {
-		if u.IsAdmin {
+		if u.IsAdmin && u.Subject == "" {
 			n++
 		}
 	}

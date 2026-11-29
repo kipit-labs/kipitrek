@@ -13,6 +13,8 @@ export type AdminUser = {
   banReason: string
   /** Set while an admin-created account waits for its owner to follow the invite. */
   invitedAt: string | null
+  /** The sign-in provider signs them in: its groups decide whether they are admin. */
+  atProvider?: boolean
   hikes: number
   /** When their latest live session started. */
   lastSeenAt: string | null

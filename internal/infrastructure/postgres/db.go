@@ -54,16 +54,17 @@ func Migrate(db *gorm.DB) error {
 		ON friendships (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id))`).Error; err != nil {
 		return err
 	}
-	// The oldest account administers the instance until someone else is
-	// promoted; this also covers databases from before admins existed.
-	if err := db.Exec(`UPDATE users SET is_admin = true
-		WHERE id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1)
-		AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin)`).Error; err != nil {
-		return err
-	}
 	// Leftovers from uploaded profile pictures, replaced by generated blobatars.
 	if err := db.Exec("DROP TABLE IF EXISTS user_avatars").Error; err != nil {
 		return err
 	}
 	return db.Exec("ALTER TABLE users DROP COLUMN IF EXISTS avatar_updated_at").Error
+}
+
+// PromoteOldest makes the oldest account admin when no one is, so the instance has someone to manage it; this also
+// covers databases from before admins existed.
+func PromoteOldest(db *gorm.DB) error {
+	return db.Exec(`UPDATE users SET is_admin = true
+		WHERE id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1)
+		AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin)`).Error
 }

@@ -156,3 +156,27 @@ func TestSessionOIDC(t *testing.T) {
 		}
 	}
 }
+
+// Only admins made here count as the instance's admins: the provider's come and go with its groups.
+func TestCountLocalAdmins(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	users := NewUserRepository(db)
+	before, err := users.CountLocalAdmins(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, subject := range []string{"", uuid.NewString()} {
+		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", IsAdmin: true, CreatedAt: time.Now()}
+		if subject != "" {
+			u.Issuer, u.Subject = "https://id.example.com", subject
+		}
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
+	}
+	if n, err := users.CountLocalAdmins(ctx); err != nil || n != before+1 {
+		t.Errorf("local admins = %d, %v; want %d", n, err, before+1)
+	}
+}

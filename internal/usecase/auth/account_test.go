@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"github.com/google/uuid"
 	"context"
 	"errors"
 	"net/url"
@@ -151,5 +152,18 @@ func TestLastAdminCannotDeleteAccount(t *testing.T) {
 	other.IsAdmin = true
 	if err := e.svc.DeleteAccount(ctx, admin.ID, "", "password123"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The last admin made here can't leave while others remain, whatever admins the provider names: its groups can drop
+// them at the next sign-in.
+func TestDeleteAccountLastLocalAdmin(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv(t)
+	admin := e.registerVerified(t, "admin@b.co", "password123")
+	_ = e.users.Create(ctx, &domain.User{ID: uuid.New(), Email: "p@b.co", Issuer: "https://id.example.com", Subject: "sub-p", IsAdmin: true})
+	var ve *domain.ValidationError
+	if err := e.svc.DeleteAccount(ctx, admin.ID, "", "password123"); !errors.As(err, &ve) || ve.Code != "only_admin" {
+		t.Errorf("delete = %v", err)
 	}
 }

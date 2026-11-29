@@ -34,9 +34,11 @@ type AdminUser struct {
 	BannedAt        *time.Time `json:"bannedAt"`
 	BanReason       string     `json:"banReason"`
 	InvitedAt       *time.Time `json:"invitedAt"`
-	Hikes           int64      `json:"hikes"`
-	LastSeenAt      *time.Time `json:"lastSeenAt"`
-	CreatedAt       time.Time  `json:"createdAt"`
+	// AtProvider: the provider signs the account in, and its groups decide whether it is admin.
+	AtProvider bool       `json:"atProvider,omitempty"`
+	Hikes      int64      `json:"hikes"`
+	LastSeenAt *time.Time `json:"lastSeenAt"`
+	CreatedAt  time.Time  `json:"createdAt"`
 }
 
 func NewAdminUser(u *domain.AdminUser) AdminUser {
@@ -49,6 +51,7 @@ func NewAdminUser(u *domain.AdminUser) AdminUser {
 		BannedAt:        u.BannedAt,
 		BanReason:       u.BanReason,
 		InvitedAt:       u.InvitedAt,
+		AtProvider:      u.Subject != "",
 		Hikes:           u.Hikes,
 		LastSeenAt:      u.LastSeenAt,
 		CreatedAt:       u.CreatedAt,

@@ -213,3 +213,18 @@ func TestSetEmailVerified(t *testing.T) {
 		}
 	}
 }
+
+// The provider's groups decide who of its accounts is admin: the admin panel can't, either way.
+func TestSetAdminAtProvider(t *testing.T) {
+	ctx := context.Background()
+	svc, _, admin, user := setup()
+	user.Issuer, user.Subject = "https://id.example.com", "sub-user"
+	for _, promote := range []bool{true, false} {
+		if err := svc.SetAdmin(ctx, admin.ID, user.ID, promote); !errors.Is(err, domain.ErrAtProvider) {
+			t.Errorf("set admin %v = %v", promote, err)
+		}
+	}
+	if user.IsAdmin {
+		t.Error("promoted")
+	}
+}
