@@ -17,12 +17,12 @@ test('profile visibility decides who sees a hike', async ({ page, account: _, vi
   await expect(anon.getByText('Hike not found')).toBeVisible()
 
   await page.goto('/settings')
-  await setVisibility(page, /Public/)
+  await setVisibility(page, /Everyone/)
   await expect(page.getByText('Visibility updated')).toBeVisible()
   await anon.reload()
   await expect(anon.getByRole('heading', { name: 'Col de la Croix' })).toBeVisible()
 
-  await setVisibility(page, /Private/)
+  await setVisibility(page, /Only me/)
   await anon.reload()
   await expect(anon.getByText('Hike not found')).toBeVisible()
 })

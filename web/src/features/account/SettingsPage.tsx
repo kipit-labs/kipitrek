@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Globe, Lock, UsersRound } from 'lucide-react'
+import { Download, ExternalLink } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useState, type ComponentType, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,8 @@ import { toast } from 'sonner'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
+import { VisibilityPicker } from '@kipit-labs/social'
 import type { User, Visibility } from '@/features/auth/api'
 import { useChangePassword, useConfig, useMe, useRequestPasswordReset } from '@/features/auth/useAuth'
 import { PageHeader } from '@/features/layout/PageHeader'
@@ -21,11 +23,11 @@ import { cn } from '@/lib/utils'
 
 import { MAX_NAME_LENGTH } from './api'
 import { DeleteAccountDialog } from './DeleteAccountDialog'
+import { displayName } from './displayName'
 import { settingsSections } from './settingsSections'
 import { useUpdateAccount } from './useAccount'
 import { useSetLanguage } from './useLanguage'
 import { themes } from './themes'
-import { UserAvatar } from './UserAvatar'
 
 export function SettingsPage() {
   const { t } = useTranslation()
@@ -134,7 +136,7 @@ function DetailsCard({ user }: { user: User }) {
           <CardTitle>{t('settings.profile')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <UserAvatar user={user} className="mx-auto size-28" />
+          <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="mx-auto size-28" />
           <FloatingInput
             label={t('settings.displayName')}
             value={name}
@@ -239,17 +241,9 @@ function PasswordCard({ user }: { user: User }) {
   )
 }
 
-const visibilityIcons = { private: Lock, friends: UsersRound, public: Globe }
-
 function VisibilityCard({ user }: { user: User }) {
   const { t } = useTranslation()
   const update = useUpdateAccount()
-  const visibilityOptions: Option<Visibility>[] = (['private', 'friends', 'public'] as const).map((value) => ({
-    value,
-    label: t(`settings.${value}`),
-    description: t(`settings.${value}Description`),
-    icon: visibilityIcons[value],
-  }))
 
   function select(visibility: Visibility) {
     if (visibility === user.visibility || update.isPending) return
@@ -269,9 +263,9 @@ function VisibilityCard({ user }: { user: User }) {
         <CardDescription>{t('settings.visibilityDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <OptionCards
-          label={t('settings.visibilityLabel')}
-          options={visibilityOptions}
+        <VisibilityPicker
+          of="profile"
+          legend={t('settings.visibilityLabel')}
           value={user.visibility}
           onChange={select}
           disabled={update.isPending}

@@ -81,11 +81,8 @@
     "visibilityUpdated": "Visibility updated",
     "visibilityFailed": "Could not update visibility",
     "private": "Private",
-    "privateDescription": "Only you can see your hikes.",
     "friends": "Friends",
-    "friendsDescription": "Your friends can see your profile and hikes.",
     "public": "Public",
-    "publicDescription": "Anyone with the link can, even without an account.",
     "viewProfile": "View my profile",
     "export": "Export",
     "exportDescription": "Download the original GPX files of all your hikes as a zip. Hikes you are tagged on stay with their owner.",
@@ -363,43 +360,9 @@
   "comments": {
     "title": "Comments",
     "comment": "Comment",
-    "hide": "Hide comments",
-    "signIn": "<signIn>Sign in</signIn> to comment.",
-    "empty": "No comments yet. Say something about this hike!",
-    "you": "You",
-    "someone": "Someone",
-    "owner": "Owner",
-    "delete": "Delete comment",
-    "deleteFailed": "Could not delete comment",
-    "postFailed": "Could not post comment",
-    "placeholder": "Write a comment…",
-    "send": "Send comment"
-  },
-  "kudos": {
-    "count_one": "{{count}} kudos",
-    "count_other": "{{count}} kudos",
-    "failed": "Could not update kudos",
-    "given": "Kudos given",
-    "give": "Give kudos"
+    "hide": "Hide comments"
   },
   "friends": {
-    "nowFriends": "You are now friends",
-    "requestSent": "Friend request sent",
-    "requestFailed": "Could not send request",
-    "add": "Add friend",
-    "requestCancelled": "Request cancelled",
-    "cancelRequest": "Cancel request",
-    "accept": "Accept",
-    "requestDeclined": "Request declined",
-    "decline": "Decline",
-    "options": "Friend options",
-    "removed": "Friend removed",
-    "remove": "Remove friend",
-    "requests": "Friend requests",
-    "count_one": "Friends ({{count}})",
-    "count_other": "Friends ({{count}})",
-    "none": "No friends yet. Share your friend ID, or paste a friend's above.",
-    "sent": "Sent requests",
     "copyFailed": "Could not copy your ID",
     "yourId": "Your friend ID",
     "yourIdDescription": "Send it to a friend so they can add you.",
@@ -420,12 +383,6 @@
     "hikingSince": "Hiking since {{date}}",
     "copyLink": "Copy link",
     "edit": "Edit profile",
-    "signInToAdd": "Sign in to add as friend",
-    "friendsOnly": "Friends only",
-    "requestWaiting": "Your friend request is waiting for {{name}} to accept it.",
-    "friendsOnlyDescription": "Only {{name}}'s friends can see their hikes.",
-    "private": "Private profile",
-    "privateDescription": "{{name}} keeps their hikes to themselves.",
     "noHikes": "No hikes yet."
   },
   "hikes": {
@@ -800,5 +757,19 @@
     "left": "{{distance}} left · {{gain}} D+",
     "arrival": "Arrival around {{time}}",
     "elevationAhead": "Elevation along the route"
+  },
+  "social": {
+    "friends": {
+      "unfriendDescription": "You'll no longer see each other's friends-only hikes."
+    },
+    "profile": {
+      "hidden_private": "{{name}} keeps their hikes to themselves.",
+      "hidden_friends": "Only {{name}}'s friends can see their hikes."
+    },
+    "visibility": {
+      "profile_private": "Only you can see your hikes.",
+      "profile_friends": "Your friends can see your profile and hikes.",
+      "profile_public": "Anyone with the link can see your hikes, even without an account."
+    }
   }
 }

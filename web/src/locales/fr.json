@@ -82,11 +82,8 @@
     "visibilityUpdated": "Visibilité mise à jour",
     "visibilityFailed": "Impossible de mettre à jour la visibilité",
     "private": "Privé",
-    "privateDescription": "Vous seul voyez vos randonnées.",
     "friends": "Amis",
-    "friendsDescription": "Vos amis voient votre profil et vos randonnées.",
     "public": "Public",
-    "publicDescription": "Toute personne ayant le lien, même sans compte.",
     "viewProfile": "Voir mon profil",
     "export": "Export",
     "exportDescription": "Téléchargez les fichiers GPX d'origine de toutes vos randonnées dans un zip. Les randonnées où vous êtes identifié restent à leur propriétaire.",
@@ -367,44 +364,9 @@
   "comments": {
     "title": "Commentaires",
     "comment": "Commenter",
-    "hide": "Masquer les commentaires",
-    "signIn": "<signIn>Connectez-vous</signIn> pour commenter.",
-    "empty": "Aucun commentaire pour l'instant. Dites quelque chose sur cette randonnée !",
-    "you": "Vous",
-    "someone": "Quelqu'un",
-    "owner": "Auteur",
-    "delete": "Supprimer le commentaire",
-    "deleteFailed": "Impossible de supprimer le commentaire",
-    "postFailed": "Impossible de publier le commentaire",
-    "placeholder": "Écrire un commentaire…",
-    "send": "Envoyer le commentaire"
-  },
-  "kudos": {
-    "count_one": "{{count}} bravo",
-    "count_other": "{{count}} bravos",
-    "failed": "Impossible de mettre à jour les bravos",
-    "given": "Bravo donné",
-    "give": "Bravo",
-    "count_many": "{{count}} bravos"
+    "hide": "Masquer les commentaires"
   },
   "friends": {
-    "nowFriends": "Vous êtes maintenant amis",
-    "requestSent": "Demande d'ami envoyée",
-    "requestFailed": "Impossible d'envoyer la demande",
-    "add": "Ajouter en ami",
-    "requestCancelled": "Demande annulée",
-    "cancelRequest": "Annuler la demande",
-    "accept": "Accepter",
-    "requestDeclined": "Demande refusée",
-    "decline": "Refuser",
-    "options": "Options d'ami",
-    "removed": "Ami retiré",
-    "remove": "Retirer des amis",
-    "requests": "Demandes d'ami",
-    "count_one": "Amis ({{count}})",
-    "count_other": "Amis ({{count}})",
-    "none": "Pas encore d'amis. Partagez votre identifiant d'ami, ou collez celui d'un ami ci-dessus.",
-    "sent": "Demandes envoyées",
     "copyFailed": "Impossible de copier votre identifiant",
     "yourId": "Votre identifiant d'ami",
     "yourIdDescription": "Envoyez-le à un ami pour qu'il puisse vous ajouter.",
@@ -415,8 +377,7 @@
     "addTitle": "Ajouter un ami",
     "addDescription": "Collez l'identifiant d'ami qu'on vous a partagé.",
     "idLabel": "Identifiant d'ami",
-    "idPlaceholder": "Collez un identifiant ou un lien de profil",
-    "count_many": "Amis ({{count}})"
+    "idPlaceholder": "Collez un identifiant ou un lien de profil"
   },
   "profile": {
     "notFound": "Profil introuvable",
@@ -426,12 +387,6 @@
     "hikingSince": "Randonne depuis le {{date}}",
     "copyLink": "Copier le lien",
     "edit": "Modifier le profil",
-    "signInToAdd": "Connectez-vous pour l'ajouter en ami",
-    "friendsOnly": "Réservé aux amis",
-    "requestWaiting": "Votre demande d'ami attend que {{name}} l'accepte.",
-    "friendsOnlyDescription": "Seuls les amis de {{name}} peuvent voir ses randonnées.",
-    "private": "Profil privé",
-    "privateDescription": "{{name}} garde ses randonnées pour soi.",
     "noHikes": "Pas encore de randonnées."
   },
   "hikes": {
@@ -819,5 +774,19 @@
     "left": "Reste {{distance}} · {{gain}} D+",
     "arrival": "Arrivée vers {{time}}",
     "elevationAhead": "Dénivelé de l'itinéraire"
+  },
+  "social": {
+    "friends": {
+      "unfriendDescription": "Vous ne verrez plus vos randonnées réservées aux amis."
+    },
+    "profile": {
+      "hidden_private": "{{name}} garde ses randonnées pour soi.",
+      "hidden_friends": "Seuls les amis de {{name}} peuvent voir ses randonnées."
+    },
+    "visibility": {
+      "profile_private": "Vous seul voyez vos randonnées.",
+      "profile_friends": "Vos amis voient votre profil et vos randonnées.",
+      "profile_public": "Quiconque a le lien voit vos randonnées, même sans compte."
+    }
   }
 }

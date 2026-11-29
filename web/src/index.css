@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@kipit-labs/kipitidy/theme.css";
+@import "@kipit-labs/social/social.css";
 
 @layer base {
   /* The inset's overflow-hidden (and clip-path) don't clip the GPU-composited map

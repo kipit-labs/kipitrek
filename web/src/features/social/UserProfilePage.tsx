@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Link2, Lock, MoveUpRight, Pencil, Route, UsersRound } from 'lucide-react'
+import { ChevronRight, Clock, Link2, Lock, MoveUpRight, Pencil, Route } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
@@ -7,26 +7,21 @@ import { toast } from 'sonner'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
+import { ApiError, ProfileHeader, useProfile, type Profile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
-import { useMe } from '@/features/auth/useAuth'
 import { doneHikes, type Hike } from '@/features/hikes/api'
 import { estimateNote, estimatedDurationS } from '@/features/hikes/estimate'
 import { HikesMapView } from '@/features/hikes/HikesMapView'
 import { TaggedBy } from '@/features/hikes/TaggedBy'
-import { ApiError } from '@/lib/api'
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
 
-import type { UserProfile } from './api'
-import { FriendButton } from './FriendButton'
-import { useUserCard, useUserHikes, useUserProfile, useUserTracks } from './useSocial'
+import { useUserCard, useUserHikes, useUserTracks } from './useSocial'
 
 export function UserProfilePage() {
   const { t } = useTranslation()
   const { id = '' } = useParams()
-  const me = useMe()
-  const profile = useUserProfile(id)
+  const profile = useProfile(id)
   const canView = profile.data?.canView ?? false
   const hikes = useUserHikes(id, canView)
   const tracks = useUserTracks(id, canView)
@@ -44,21 +39,19 @@ export function UserProfilePage() {
           </EmptyState>
         ) : (
           <div className="mx-auto max-w-5xl space-y-4 p-4">
-            {profile.data ? <ProfileCard profile={profile.data} signedIn={!!me.data} /> : <Skeleton className="h-28" />}
-            {profile.data &&
-              (canView ? (
-                <>
-                  <Totals hikes={hikes.data} />
-                  <Card className="gap-0 overflow-hidden py-0">
-                    <div className="h-[45vh] min-h-72">
-                      <HikesMapView hikes={hikes.data ?? []} tracks={tracks.data} userId={id} />
-                    </div>
-                  </Card>
-                  <HikeList hikes={hikes.data} userId={id} />
-                </>
-              ) : (
-                <HiddenNotice profile={profile.data} />
-              ))}
+            {profile.data ? <ProfileCard profile={profile.data} /> : <Skeleton className="h-28" />}
+            {/* Hidden hikes: the header says why. */}
+            {canView && (
+              <>
+                <Totals hikes={hikes.data} />
+                <Card className="gap-0 overflow-hidden py-0">
+                  <div className="h-[45vh] min-h-72">
+                    <HikesMapView hikes={hikes.data ?? []} tracks={tracks.data} userId={id} />
+                  </div>
+                </Card>
+                <HikeList hikes={hikes.data} userId={id} />
+              </>
+            )}
           </div>
         )}
       </main>
@@ -66,7 +59,7 @@ export function UserProfilePage() {
   )
 }
 
-function ProfileCard({ profile, signedIn }: { profile: UserProfile; signedIn: boolean }) {
+function ProfileCard({ profile }: { profile: Profile }) {
   const { t } = useTranslation()
   const { user, relation, visibility } = profile
   const card = useUserCard(user.id)
@@ -80,55 +73,31 @@ function ProfileCard({ profile, signedIn }: { profile: UserProfile; signedIn: bo
 
   return (
     <Card>
-      <CardContent className="flex flex-wrap items-center gap-4">
-        <UserAvatar user={user} className="size-16 sm:size-20" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-2xl font-semibold">{displayName(user)}</p>
-          {card.data && (
-            <p className="text-muted-foreground text-sm">{t('profile.hikingSince', { date: formatDate(card.data.createdAt) })}</p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2 max-sm:basis-full max-sm:[&>*]:flex-1">
-          {visibility === 'public' && (
-            <Button variant="outline" onClick={copyLink}>
-              <Link2 />
-              {t('profile.copyLink')}
-            </Button>
-          )}
-          {relation === 'self' ? (
-            <Button asChild variant="outline">
-              <Link to="/settings">
-                <Pencil />
-                {t('profile.edit')}
-              </Link>
-            </Button>
-          ) : signedIn ? (
-            <FriendButton userId={user.id} relation={relation} />
-          ) : (
-            <Button asChild>
-              <Link to="/login">{t('profile.signInToAdd')}</Link>
-            </Button>
-          )}
-        </div>
+      <CardContent>
+        <ProfileHeader
+          profile={{ ...profile, user: { ...user, name: displayName(user) } }}
+          meta={card.data && t('profile.hikingSince', { date: formatDate(card.data.createdAt) })}
+          actions={
+            <>
+              {visibility === 'public' && (
+                <Button variant="outline" onClick={copyLink}>
+                  <Link2 />
+                  {t('profile.copyLink')}
+                </Button>
+              )}
+              {relation === 'self' && (
+                <Button asChild variant="outline">
+                  <Link to="/settings">
+                    <Pencil />
+                    {t('profile.edit')}
+                  </Link>
+                </Button>
+              )}
+            </>
+          }
+        />
       </CardContent>
     </Card>
-  )
-}
-
-function HiddenNotice({ profile }: { profile: UserProfile }) {
-  const { t } = useTranslation()
-  const name = displayName(profile.user)
-  if (profile.visibility === 'friends') {
-    return (
-      <EmptyState icon={<UsersRound />} title={t('profile.friendsOnly')}>
-        {profile.relation === 'outgoing' ? t('profile.requestWaiting', { name }) : t('profile.friendsOnlyDescription', { name })}
-      </EmptyState>
-    )
-  }
-  return (
-    <EmptyState icon={<Lock />} title={t('profile.private')}>
-      {t('profile.privateDescription', { name })}
-    </EmptyState>
   )
 }
 

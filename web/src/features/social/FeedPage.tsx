@@ -4,13 +4,13 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { Button } from '@kipit-labs/kipitidy/button'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
+import { KudosButton } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
 import { useMe } from '@/features/auth/useAuth'
 import type { Hike } from '@/features/hikes/api'
 import { conditionIcons, conditionLabel, conditionOf, tempRange, weatherDetails } from '@/features/hikes/weather'
-import { KudosButton } from '@/features/interactions/KudosButton'
 import { api } from '@/lib/api'
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
@@ -81,7 +81,7 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
       {hike.owner && (
         <div className="flex items-center gap-2 text-sm">
           <Link to={`/u/${hike.owner.id}`} className="flex min-w-0 items-center gap-2 hover:underline">
-            <UserAvatar user={hike.owner} className="size-7" />
+            <PersonAvatar person={{ id: hike.owner.id, name: displayName(hike.owner) }} className="size-7" />
             <span className="truncate font-medium">{displayName(hike.owner)}</span>
           </Link>
           <span className="text-muted-foreground ml-auto shrink-0 text-xs">{formatDate(hike.startedAt ?? hike.createdAt)}</span>
@@ -106,7 +106,7 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
         </p>
       )}
       <div className="flex items-center gap-3 pt-1">
-        <KudosButton hike={hike} viewerId={viewerId} />
+        <KudosButton path={`/api/hikes/${hike.id}`} kudos={hike.interactions?.kudos ?? 0} kudoed={hike.interactions?.kudoed ?? false} />
         <Link to={`/hikes/${hike.id}#comments`} className="text-muted-foreground inline-flex items-center gap-1 text-sm hover:underline">
           <MessageCircle className="size-4" />
           {hike.interactions?.comments ? hike.interactions.comments : t('comments.comment')}

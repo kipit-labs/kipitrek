@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@kipit-labs/kipitidy/dropdown-menu'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@kipit-labs/kipitidy/sidebar'
 import type { User } from '@/features/auth/api'
 import { useLogout, useMe } from '@/features/auth/useAuth'
@@ -22,7 +23,6 @@ import { displayName } from './displayName'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { settingsSections } from './settingsSections'
 import { ThemeSwitcher } from './ThemeSwitcher'
-import { UserAvatar } from './UserAvatar'
 
 const itemClass = 'gap-2 px-2 py-2'
 
@@ -44,7 +44,7 @@ export function NavUser() {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <UserAvatar user={user} className="h-8 w-8 rounded-lg" />
+              <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="h-8 w-8 rounded-lg" />
               <UserSummary user={user} />
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -57,7 +57,7 @@ export function NavUser() {
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <UserAvatar user={user} className="h-8 w-8 rounded-lg" />
+                <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="h-8 w-8 rounded-lg" />
                 <UserSummary user={user} />
               </div>
             </DropdownMenuLabel>
