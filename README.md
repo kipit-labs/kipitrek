@@ -74,7 +74,8 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Friend buttons and profile settings** (name, language, visibility) go to kipitid, as the acting user, and the
     app pulls before answering, so the change shows at once; the sync is the only writer of `friendships`. kipitid
     unreachable is `503` `code: oidc_unavailable`, a refusal `502` `code: kipitid_refused`. An account made here and not
-    linked keeps its own profile, and has no friend buttons (`404`).
+    linked keeps its own profile, and has no friend buttons (`404`), except to end a friendship from before, which
+    kipitid doesn't hold (either side can).
   - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
     person (their friendships and tags move to the account, theirs winning where accepted). If kipitid can't take
