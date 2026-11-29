@@ -171,6 +171,35 @@ func TestAPIKipitidFirstSyncImports(t *testing.T) {
 	}
 }
 
+// Who asked is data: the first sync sends it for an accepted friendship too, though the app lists the one asked first
+// (by subject).
+func TestAPIKipitidFirstSyncKeepsRequester(t *testing.T) {
+	a, k := connected(t)
+	ctx := context.Background()
+	users, friendships := postgres.NewUserRepository(a.db), postgres.NewFriendshipRepository(a.db)
+	asked, asker := "sub-0-"+uuid.NewString(), "sub-f-"+uuid.NewString()
+	id := map[string]string{}
+	for _, sub := range []string{asked, asker} {
+		k.SetUser(kipitid.User{Subject: sub, Name: sub[:5], Visibility: social.VisibilityFriends})
+		u := &domain.User{ID: uuid.New(), Email: sub + "@test.local", Name: sub[:5], Visibility: social.VisibilityFriends,
+			Issuer: k.URL, Subject: sub, CreatedAt: time.Now()}
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		id[sub] = u.ID.String()
+	}
+	if err := friendships.CreateFriendship(ctx, social.Friendship{RequesterID: id[asker], AddresseeID: id[asked], CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := friendships.AcceptFriendship(ctx, id[asker], id[asked], time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t)
+	if got, want := atKipitid(k), []string{asker + ">" + asked + "+"}; !slices.Equal(got, want) {
+		t.Errorf("kipitid has %q, want %q", got, want)
+	}
+}
+
 // The accounts linked before kipitrek pulled from kipitid keep their profile: the first sync doesn't replace it, nor
 // widen who sees them, and the start pushes it to kipitid, which has it from then on.
 func TestAPIKipitidFirstSyncKeepsProfiles(t *testing.T) {

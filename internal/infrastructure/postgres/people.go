@@ -107,7 +107,7 @@ func (p *People) Subject(ctx context.Context, userID string) (string, error) {
 
 func (p *People) Subjects(ctx context.Context) ([]string, error) {
 	var out []string
-	err := p.db.WithContext(ctx).Model(&UserModel{}).Where("issuer = ?", p.issuer).Pluck("subject", &out).Error
+	err := p.db.WithContext(ctx).Model(&UserModel{}).Where("issuer = ?", p.issuer).Order("subject").Pluck("subject", &out).Error
 	return out, err
 }
 
