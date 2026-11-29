@@ -58,7 +58,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := postgres.Migrate(db); err != nil {
+	if err := migrate(db, cfg); err != nil {
 		return err
 	}
 
@@ -224,4 +224,16 @@ func purgeExpired(ctx context.Context, svc *auth.Service) {
 		case <-t.C:
 		}
 	}
+}
+
+// migrate brings the schema up to date; without a sign-in provider, the oldest account administers an instance left
+// with no admin. With one, its groups name the admins: a member made here is never promoted behind them.
+func migrate(db *gorm.DB, cfg *config.Config) error {
+	if err := postgres.Migrate(db); err != nil {
+		return err
+	}
+	if cfg.OIDCIssuer != "" {
+		return nil
+	}
+	return postgres.PromoteOldest(db)
 }

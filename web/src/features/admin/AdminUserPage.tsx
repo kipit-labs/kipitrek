@@ -172,7 +172,7 @@ function ActionsCard({ user }: { user: AdminUser }) {
             {verified ? t('admin.markUnverified') : t('admin.markVerified')}
           </Button>
         )}
-        {!user.bannedAt && (
+        {!user.bannedAt && !user.atProvider && (
           <Button
             variant="outline"
             disabled={setAdmin.isPending}

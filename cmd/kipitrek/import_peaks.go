@@ -42,7 +42,7 @@ func importPeaks(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := postgres.Migrate(db); err != nil {
+	if err := migrate(db, cfg); err != nil {
 		return err
 	}
 	n, err := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(*endpoint), nil).Import(ctx, bbox)

@@ -262,10 +262,11 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, token, pa
 	return s.users.Delete(ctx, u.ID)
 }
 
-// ensureOtherAdmin refuses to remove the last admin while other accounts
-// remain, so the instance always has someone to manage it.
+// ensureOtherAdmin refuses to remove the last admin made here while other
+// accounts remain, so the instance always has someone to manage it: the
+// provider's groups can drop its admins at their next sign-in.
 func (s *Service) ensureOtherAdmin(ctx context.Context) error {
-	admins, err := s.users.CountAdmins(ctx)
+	admins, err := s.users.CountLocalAdmins(ctx)
 	if err != nil {
 		return err
 	}

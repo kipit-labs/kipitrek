@@ -158,9 +158,9 @@ func (r *UserRepository) Count(ctx context.Context) (int64, error) {
 	return n, err
 }
 
-func (r *UserRepository) CountAdmins(ctx context.Context) (int64, error) {
+func (r *UserRepository) CountLocalAdmins(ctx context.Context) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&UserModel{}).Where("is_admin").Count(&n).Error
+	err := r.db.WithContext(ctx).Model(&UserModel{}).Where("is_admin AND subject IS NULL").Count(&n).Error
 	return n, err
 }
 

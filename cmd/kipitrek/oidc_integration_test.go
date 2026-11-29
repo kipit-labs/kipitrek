@@ -200,6 +200,24 @@ func TestAPIOIDCOnly(t *testing.T) {
 	if code := b.errorCode(http.MethodPost, "/api/admin/users", map[string]any{"email": uuid.NewString() + "@test.local"}, http.StatusForbidden); code != "local_login_off" {
 		t.Errorf("invite: %q", code)
 	}
+
+	// kipitid's groups decide who of its accounts is admin, not the admin panel.
+	idp.SignIn(&clienttest.User{Subject: "sub-cy-" + bo.Email, Email: "cy-" + bo.Email})
+	cy := a.browser(t)
+	cy.visit(kipitid.StartPath)
+	var cyMe meJSON
+	cy.do(http.MethodGet, "/api/auth/me", nil, &cyMe, http.StatusOK)
+	t.Cleanup(func() { a.db.Delete(&postgres.UserModel{}, "id = ?", cyMe.ID) })
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
+		if code := b.errorCode(method, "/api/admin/users/"+cyMe.ID+"/admin", nil, http.StatusForbidden); code != "at_provider" {
+			t.Errorf("%s admin: %q", method, code)
+		}
+	}
+	var listed struct{ AtProvider bool }
+	b.do(http.MethodGet, "/api/admin/users/"+cyMe.ID, nil, &listed, http.StatusOK)
+	if !listed.AtProvider {
+		t.Error("the admin panel doesn't say kipitid signs cy in")
+	}
 }
 
 // Deleting an account kipitid signs in needs a sign-in there in the last minutes: one on a kipitid session of an
