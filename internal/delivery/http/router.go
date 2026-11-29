@@ -149,15 +149,11 @@ func NewRouter(d Deps) http.Handler {
 	return r
 }
 
-// publicSocial are the shared social routes anyone may call; the others need
-// a session.
-var publicSocial = map[string]bool{"GET /api/social/people/{id}": true, "GET /api/hikes/{id}/comments": true}
-
 // mountSocial registers the shared social routes (socialhttp) that are
 // public, or those that are not, inside /api.
 func mountSocial(r chi.Router, h *handler.SocialHandler, public bool) {
 	for _, route := range append(socialhttp.Routes, socialhttp.ItemRoutes(handler.HikeItemPattern)...) {
-		if publicSocial[route] == public {
+		if socialhttp.Public(route) == public {
 			method, path, _ := strings.Cut(route, " ")
 			r.Method(method, strings.TrimPrefix(path, "/api"), h)
 		}
