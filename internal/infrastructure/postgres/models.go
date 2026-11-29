@@ -27,6 +27,9 @@ type UserModel struct {
 	// made here (any number of them).
 	Issuer  *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
 	Subject *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
+	// KipitidBanned and SessionsRevokedAt are kipitid's ban and last sign-out everywhere of the person.
+	KipitidBanned     bool `gorm:"not null;default:false"`
+	SessionsRevokedAt *time.Time
 	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships.
 	ImportOwedAt *time.Time
 	CreatedAt    time.Time `gorm:"not null"`
@@ -36,21 +39,23 @@ func (UserModel) TableName() string { return "users" }
 
 func (m UserModel) toDomain() *domain.User {
 	return &domain.User{
-		ID:              m.ID,
-		Email:           deref(m.Email),
-		Name:            m.Name,
-		PasswordHash:    m.PasswordHash,
-		Visibility:      social.Visibility(m.Visibility),
-		Language:        domain.Language(m.Language),
-		EmailVerifiedAt: m.EmailVerifiedAt,
-		IsAdmin:         m.IsAdmin,
-		BannedAt:        m.BannedAt,
-		BanReason:       m.BanReason,
-		InvitedAt:       m.InvitedAt,
-		Issuer:          deref(m.Issuer),
-		Subject:         deref(m.Subject),
-		ImportOwed:      m.ImportOwedAt != nil,
-		CreatedAt:       m.CreatedAt,
+		ID:                m.ID,
+		Email:             deref(m.Email),
+		Name:              m.Name,
+		PasswordHash:      m.PasswordHash,
+		Visibility:        social.Visibility(m.Visibility),
+		Language:          domain.Language(m.Language),
+		EmailVerifiedAt:   m.EmailVerifiedAt,
+		IsAdmin:           m.IsAdmin,
+		BannedAt:          m.BannedAt,
+		BanReason:         m.BanReason,
+		InvitedAt:         m.InvitedAt,
+		Issuer:            deref(m.Issuer),
+		Subject:           deref(m.Subject),
+		KipitidBanned:     m.KipitidBanned,
+		SessionsRevokedAt: m.SessionsRevokedAt,
+		ImportOwed:        m.ImportOwedAt != nil,
+		CreatedAt:         m.CreatedAt,
 	}
 }
 

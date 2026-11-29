@@ -107,10 +107,14 @@ func TestPeopleRevokeSessions(t *testing.T) {
 	}
 	bo, _ := NewUserRepository(p.db).GetBySubject(ctx, issuer, mustSubjectOtherThan(t, p, sub))
 	at := time.Now().Truncate(time.Second)
+	before, after := at.Add(-time.Minute), at.Add(time.Minute)
 	for _, s := range []domain.Session{
-		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: at.Add(-time.Minute)},
-		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: at.Add(time.Minute)},
-		{TokenHash: uuid.NewString(), UserID: bo.ID, CreatedAt: at.Add(-time.Minute)},
+		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: before},
+		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: after},
+		// made after, from a sign-in at kipitid before (a sign-in held in the link step)
+		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: after, AuthAt: &before},
+		{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: after, AuthAt: &after},
+		{TokenHash: uuid.NewString(), UserID: bo.ID, CreatedAt: before},
 	} {
 		s.ExpiresAt = at.Add(time.Hour)
 		if err := sessions.Create(ctx, &s); err != nil {
@@ -120,9 +124,34 @@ func TestPeopleRevokeSessions(t *testing.T) {
 	if err := p.RevokeSessions(ctx, sub, at); err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[uuid.UUID]int{ana.ID: 1, bo.ID: 1} {
+	for id, want := range map[uuid.UUID]int{ana.ID: 2, bo.ID: 1} {
 		if got, _ := sessions.ListByUserID(ctx, id, at); len(got) != want {
 			t.Errorf("%s has %d sessions, want %d", id, len(got), want)
+		}
+	}
+	// Kept for the sign-ins to come, the latest of all.
+	if err := p.RevokeSessions(ctx, sub, before); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := NewUserRepository(p.db).GetByID(ctx, ana.ID); got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(at) {
+		t.Errorf("revoked at %v, want %v", got.SessionsRevokedAt, at)
+	}
+	if err := p.RevokeSessions(ctx, uuid.NewString(), at); err != nil {
+		t.Errorf("revoking nobody: %v", err)
+	}
+}
+
+// A ban at kipitid is kept while it lasts.
+func TestPeopleBanned(t *testing.T) {
+	ctx := context.Background()
+	p, issuer := people(t)
+	sub := uuid.NewString()
+	for _, banned := range []bool{true, false} {
+		if err := p.UpsertUser(ctx, client.User{Subject: sub, Name: "Ana", Banned: banned}); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := NewUserRepository(p.db).GetBySubject(ctx, issuer, sub); got == nil || got.KipitidBanned != banned {
+			t.Errorf("banned %v: %+v", banned, got)
 		}
 	}
 }
@@ -254,6 +283,10 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	revoked := time.Now().Truncate(time.Microsecond)
+	if err := p.RevokeSessions(ctx, person.Subject, revoked); err != nil {
+		t.Fatal(err)
+	}
 	if err := users.LinkSubject(ctx, dee.ID, issuer, person.Subject, true); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +302,8 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	if tags != 1 {
 		t.Errorf("%d tags on Dee", tags)
 	}
-	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed {
+	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed ||
+		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) {
 		t.Errorf("linked = %+v", got)
 	}
 

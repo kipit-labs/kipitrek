@@ -36,10 +36,10 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 		vis = social.VisibilityPrivate
 	}
 	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
-		Subject: &u.Subject, CreatedAt: time.Now()}
+		Subject: &u.Subject, KipitidBanned: u.Banned, CreatedAt: time.Now()}
 	return p.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
-		DoUpdates: clause.AssignmentColumns([]string{"name", "visibility", "language"}),
+		DoUpdates: clause.AssignmentColumns([]string{"name", "visibility", "language", "kipitid_banned"}),
 	}).Create(&m).Error
 }
 
@@ -48,9 +48,18 @@ func (p *People) DeleteUser(ctx context.Context, subject string) error {
 	return p.db.WithContext(ctx).Delete(&UserModel{}, "issuer = ? AND subject = ?", p.issuer, subject).Error
 }
 
+// RevokeSessions ends the sessions made before before, or from a sign-in at kipitid before it (one held in the link
+// step), and keeps it for the sign-ins to come (domain.User.SessionsRevokedAt).
 func (p *People) RevokeSessions(ctx context.Context, subject string, before time.Time) error {
-	return p.db.WithContext(ctx).Exec(`DELETE FROM sessions WHERE created_at < ?
-		AND user_id IN (SELECT id FROM users WHERE issuer = ? AND subject = ?)`, before, p.issuer, subject).Error
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`UPDATE users SET sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, @at), @at)
+			WHERE issuer = @issuer AND subject = @subject`,
+			map[string]any{"at": before, "issuer": p.issuer, "subject": subject}).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`DELETE FROM sessions WHERE (created_at < ? OR auth_at < ?)
+			AND user_id IN (SELECT id FROM users WHERE issuer = ? AND subject = ?)`, before, before, p.issuer, subject).Error
+	})
 }
 
 func (p *People) UserID(ctx context.Context, subject string) (string, error) {
@@ -163,6 +172,10 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
 			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
+		// kipitid's ban and sign-out everywhere of the person are the account's from now on.
+		`UPDATE users t SET kipitid_banned = f.kipitid_banned,
+			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at)
+			FROM users f WHERE t.id = @to AND f.id = @from`,
 		`UPDATE hike_participants p SET user_id = @to WHERE p.user_id = @from
 			AND NOT EXISTS (SELECT 1 FROM hike_participants q WHERE q.hike_id = p.hike_id AND q.user_id = @to)`,
 		`DELETE FROM users WHERE id = @from`,

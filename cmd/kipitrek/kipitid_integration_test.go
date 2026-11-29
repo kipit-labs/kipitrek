@@ -62,7 +62,9 @@ func (a *testApp) join(t *testing.T, k *clienttest.Kipitid, u kipitid.User) *cli
 	t.Helper()
 	b := a.browser(t)
 	b.email = strings.ToLower(u.Name) + "-" + uuid.NewString() + "@test.local"
-	k.SignIn(&clienttest.User{Subject: u.Subject, Email: b.email, Name: u.Name})
+	// A second ahead, which the app takes as now: auth_time is in seconds, and a sign-in in the same second as a
+	// sign-out everywhere would read as before it.
+	k.SignIn(&clienttest.User{Subject: u.Subject, Email: b.email, Name: u.Name, AuthTime: time.Now().Add(time.Second)})
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/" {
 		t.Fatalf("%s signed in to %s", u.Name, at)
 	}
@@ -258,6 +260,30 @@ func TestAPIKipitidSessions(t *testing.T) {
 	again := a.join(t, k, anaAt)
 	a.sync(t)
 	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+}
+
+// A ban at kipitid while a sign-in waits in the link step refuses it: the account stays as it was.
+func TestAPIKipitidBanHeldLink(t *testing.T) {
+	a, k := connected(t)
+	dee := a.signUp(t)
+	deeAt := person(k, "Dee")
+	a.sync(t)
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	deeAt.Banned = true
+	k.SetUser(deeAt)
+	a.sync(t)
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusGone); code != "link_expired" {
+		t.Errorf("banned while held: %q", code)
+	}
+	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK) // not linked: her password still signs her in
+	if s := a.subject(t, dee.id); s != "" {
+		t.Errorf("linked to %q", s)
+	}
 }
 
 // A user deleted at kipitid goes with their data, even when the app only learns it from a snapshot (kipitid was

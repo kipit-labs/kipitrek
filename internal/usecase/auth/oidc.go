@@ -68,6 +68,9 @@ func (s *Service) SignInOIDC(ctx context.Context, id Identity) (string, *domain.
 	if errors.Is(err, domain.ErrNotFound) {
 		u, err = s.createOIDCUser(ctx, id)
 	}
+	if err == nil {
+		err = s.kipitidRefuses(ctx, u, id)
+	}
 	if err == nil && !u.Joined() {
 		err = s.joinOIDCUser(ctx, u, id)
 	}
@@ -160,6 +163,14 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 		}
 		return "", nil, domain.ErrLinkExpired // linked since the sign-in was held: signing in again at the provider finds it
 	}
+	// The person kipitid's sync made a user for: what kipitid says of them refuses the link before it happens.
+	if p, err := s.users.GetBySubject(ctx, s.oidc.Issuer, id.Subject); err == nil {
+		if err := s.kipitidRefuses(ctx, p, id); err != nil {
+			return "", nil, err
+		}
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return "", nil, err
+	}
 	// No verified email needed: the password proves the account, and kipitid signs it in from now on. A verification
 	// sent now could never be followed with local login off.
 	if err := s.checkPassword(u, password); err != nil {
@@ -178,7 +189,10 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	if err != nil {
 		return "", nil, err
 	}
-	u.Issuer, u.Subject, u.PasswordHash, u.ImportOwed = s.oidc.Issuer, id.Subject, "", owes
+	// Re-read: the link took over the person's user, and what kipitid said of them.
+	if u, err = s.users.GetByID(ctx, u.ID); err != nil {
+		return "", nil, err
+	}
 	// Whoever else had the password is out: the provider signs the account in from now on.
 	if err := s.sessions.DeleteByUserID(ctx, u.ID); err != nil {
 		return "", nil, err
@@ -193,6 +207,9 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Identity) (string, *domain.Session, error) {
 	if u.BannedAt != nil {
 		return "", nil, &domain.BannedError{Reason: u.BanReason}
+	}
+	if err := s.kipitidRefuses(ctx, u, id); err != nil {
+		return "", nil, err
 	}
 	if u.ImportOwed && s.linked != nil {
 		if err := s.linked(ctx, u.ID); err != nil {
@@ -211,12 +228,30 @@ func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Ident
 		u.IsAdmin = id.Admin
 		slog.Info("admin set by the sign-in provider's groups", "user", u.ID, "admin", id.Admin, "ip", domain.ClientFrom(ctx).IP)
 	}
-	// No auth time counts as checked now, and one ahead of our clock as now: never fresh for longer.
-	authAt := s.now()
-	if !id.AuthTime.IsZero() && id.AuthTime.Before(authAt) {
-		authAt = id.AuthTime
-	}
+	authAt := s.authAt(id)
 	return s.newSession(ctx, domain.Session{UserID: u.ID, IDToken: id.IDToken, AuthAt: &authAt, Admin: id.Admin})
+}
+
+// authAt is when the provider last checked who signs in: no auth time counts as checked now, and one ahead of our
+// clock as now, never fresh for longer.
+func (s *Service) authAt(id Identity) time.Time {
+	at := s.now()
+	if !id.AuthTime.IsZero() && id.AuthTime.Before(at) {
+		at = id.AuthTime
+	}
+	return at
+}
+
+// kipitidRefuses is why id may not sign u in, as kipitid's sync says: banned there, or signed out everywhere since.
+func (s *Service) kipitidRefuses(ctx context.Context, u *domain.User, id Identity) error {
+	if u.KipitidBanned {
+		return &domain.BannedError{}
+	}
+	if u.SessionsRevokedAt != nil && s.authAt(id).Before(*u.SessionsRevokedAt) {
+		slog.Info("sign-in from before a sign-out everywhere at kipitid refused", "user", u.ID, "ip", domain.ClientFrom(ctx).IP)
+		return domain.ErrLinkExpired
+	}
+	return nil
 }
 
 // checkFresh confirms a change for an account the provider signs in: the session must come from a sign-in there
