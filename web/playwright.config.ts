@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test'
 // E2E_PORT moves the app when 8091 is taken (another checkout running its tests); the fake provider follows.
 const port = Number(process.env.E2E_PORT ?? 8091)
 const oidcPort = port - 5400
+// A second app, connected to a fake kipitid (e2e/oidc.mjs kipitid): its friends and profiles are kipitid's.
+export const connectedURL = `http://localhost:${port + 1}`
+const kipitidPort = port - 5399
+export const kipitidURL = `http://localhost:${kipitidPort}`
 export const databaseURL = process.env.DATABASE_URL ?? 'postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable'
 
 // UI tests drive the real app (Go binary, embedded build, PostGIS) in a real browser: WebKit at phone size, as on
@@ -25,23 +29,31 @@ export default defineConfig({
   webServer: [
     // A fake kipitid (e2e/oidc.mjs) to sign in at, next to passwords.
     { command: `exec node e2e/oidc.mjs ${oidcPort} http://localhost:${port}`, port: oidcPort, reuseExistingServer: false },
-    {
-      command: '../bin/kipitrek',
-      url: `http://localhost:${port}/api/health`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
-      // Each test gets its own client IP (fixtures.ts), trusted as from a proxy: rate limits stay on, per test.
-      env: {
-        PORT: String(port),
-        DATABASE_URL: databaseURL,
-        WEATHER_URL: '',
-        SMTP_HOST: '',
-        REAL_IP_HEADER: 'X-Client-IP',
-        TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
-        OIDC_ISSUER: `http://localhost:${oidcPort}`,
-        OIDC_CLIENT_ID: 'kipitrek',
-        OIDC_CLIENT_SECRET: 'e2e-oidc-secret-0123456789abcdef',
-      },
-    },
+    app(port, oidcPort),
+    // Started after the first app, which migrated the database they share.
+    { command: `exec node e2e/oidc.mjs ${kipitidPort} ${connectedURL} kipitid`, port: kipitidPort, reuseExistingServer: false },
+    app(port + 1, kipitidPort),
   ],
 })
+
+/** The app on port, signing in at the fake provider on providerPort. */
+function app(port: number, providerPort: number) {
+  return {
+    command: '../bin/kipitrek',
+    url: `http://localhost:${port}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    // Each test gets its own client IP (fixtures.ts), trusted as from a proxy: rate limits stay on, per test.
+    env: {
+      PORT: String(port),
+      DATABASE_URL: databaseURL,
+      WEATHER_URL: '',
+      SMTP_HOST: '',
+      REAL_IP_HEADER: 'X-Client-IP',
+      TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
+      OIDC_ISSUER: `http://localhost:${providerPort}`,
+      OIDC_CLIENT_ID: 'kipitrek',
+      OIDC_CLIENT_SECRET: 'e2e-oidc-secret-0123456789abcdef',
+    },
+  }
+}

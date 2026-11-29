@@ -48,8 +48,8 @@ type Account = { email: string; id: string }
 type Fixtures = {
   /** A fresh account, signed up through the UI and signed in on page. Deleted after the test. */
   account: Account
-  /** Opens a signed-out browser, offline like page. */
-  visitor: () => Promise<Page>
+  /** Opens a signed-out browser, offline like page, on baseURL (the project's by default). */
+  visitor: (baseURL?: string) => Promise<Page>
   /** Whether the project runs at phone size, where navigation hides behind the sidebar toggle. */
   phone: boolean
 }
@@ -75,8 +75,8 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
   phone: async ({ isMobile }, use) => use(isMobile),
   visitor: async ({ browser, errors }, use) => {
     const contexts: BrowserContext[] = []
-    await use(async () => {
-      const context = await newContext(browser)
+    await use(async (baseURL?: string) => {
+      const context = await newContext(browser, baseURL)
       contexts.push(context)
       const page = await context.newPage()
       watchErrors(page, errors)
@@ -103,8 +103,9 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
   },
 })
 
-async function newContext(browser: Browser) {
-  const context = await browser.newContext({ ...test.info().project.use, extraHTTPHeaders: { 'X-Client-IP': clientIP() } })
+async function newContext(browser: Browser, baseURL?: string) {
+  const { use } = test.info().project
+  const context = await browser.newContext({ ...use, baseURL: baseURL ?? use.baseURL, extraHTTPHeaders: { 'X-Client-IP': clientIP() } })
   await offline(context)
   return context
 }

@@ -1,16 +1,20 @@
 // A fake OpenID Connect provider for the UI tests, standing in for kipitid: the code flow with PKCE, RS256 ID tokens,
 // a sign-in form (email, name, admin of kipitrek, signed in an hour ago), a session cookie of its own, prompt=login,
 // and sign-out. kipitid's own suite
-// runs the client module against the real kipitid; this one tests kipitrek's side in a browser.
-// Usage: node e2e/oidc.mjs <port> <app URL>
+// runs the client module against the real kipitid; this one tests kipitrek's side in a browser. With "kipitid", it
+// is kipitid itself to the app: its discovery names the apps' API, which kipitid.mjs serves.
+// Usage: node e2e/oidc.mjs <port> <app URL> [kipitid]
 import { createHash, createSign, generateKeyPairSync, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+
+import { kipitidWorld } from "./kipitid.mjs";
 
 const port = Number(process.argv[2]);
 const app = process.argv[3];
 const issuer = `http://localhost:${port}`;
 const client = { id: "kipitrek", secret: "e2e-oidc-secret-0123456789abcdef" };
 const callback = `${app}/api/auth/oidc/callback`;
+const world = process.argv[4] === "kipitid" ? kipitidWorld(app, client) : null;
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "e2e", alg: "RS256", use: "sig" };
@@ -65,6 +69,7 @@ async function handle(req, res) {
       id_token_signing_alg_values_supported: ["RS256"],
       code_challenge_methods_supported: ["S256"],
       authorization_response_iss_parameter_supported: true,
+      ...(world && { kipitid_changes_endpoint: `${issuer}/api/v1/changes` }),
     }));
   }
   if (url.pathname === "/keys") return send(res, 200, "application/json", JSON.stringify({ keys: [jwk] }));
@@ -80,6 +85,7 @@ async function handle(req, res) {
       const person = { sub: `sub-${email}`, email, name: q.get("name"), groups: q.get("admin") ? ["kipitrek:admin"] : [], auth_time: authTime };
       const sid = random();
       sessions.set(sid, person);
+      world?.signedIn(person);
       return grant(res, q, person, { "Set-Cookie": `e2e_idp=${sid}; Path=/; HttpOnly; SameSite=Lax` });
     }
     const person = sessions.get(cookie(req));
@@ -115,6 +121,7 @@ async function handle(req, res) {
     if (claims.iss === issuer && claims.aud === client.id) sessions.delete(cookie(req));
     return send(res, 302, "text/plain", "", { Location: url.searchParams.get("post_logout_redirect_uri") ?? app });
   }
+  if (world && (await world.handle(req, res, url))) return;
   send(res, 404, "text/plain", "not found");
 }
 

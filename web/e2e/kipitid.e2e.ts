@@ -1,0 +1,77 @@
+import type { Page } from '@playwright/test'
+
+import { connectedURL, kipitidURL } from '../playwright.config'
+import { test as base, expect } from './fixtures'
+
+// The app connected to kipitid (e2e/oidc.mjs kipitid, a fake one): friends and profiles are kipitid's, and deleting
+// an account leaves kipitrek only.
+
+type Member = { page: Page; id: string; email: string }
+
+const test = base.extend<{ member: (name: string) => Promise<Member> }>({
+  /** Someone of kipitid's world, signed in to the connected app in their own browser; deleted at kipitid after. */
+  member: async ({ visitor, request }, use) => {
+    const subjects: string[] = []
+    await use(async (name) => {
+      const page = await visitor(connectedURL)
+      const email = `e2e-${crypto.randomUUID()}@test.local`
+      await page.goto('/login')
+      await page.getByRole('link', { name: /^Sign in with localhost:\d+$/ }).click()
+      await page.getByLabel('Email').fill(email)
+      await page.getByLabel('Name').fill(name)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('region', { name: 'Map' })).toBeVisible()
+      // Leaving the map before it loaded cuts off its worker's import, an error in WebKit.
+      await page.waitForLoadState('networkidle')
+      subjects.push(`sub-${email}`)
+      const { id } = await (await page.request.get('/api/auth/me')).json()
+      return { page, id, email }
+    })
+    // kipitid answers once the app pulled the deletion: the user and their data are gone by then.
+    for (const subject of subjects) {
+      expect((await request.post(`${kipitidURL}/test/delete`, { data: { subject } })).ok()).toBeTruthy()
+    }
+  },
+})
+
+test('friends, profile and leaving kipitrek go through kipitid', async ({ member }) => {
+  const ana = await member('Ana')
+  const bo = await member('Bo')
+
+  // Ana asks Bo by the ID he shared; he sees it at once, and accepts.
+  await ana.page.goto('/friends')
+  await ana.page.getByLabel('Friend ID').fill(bo.id)
+  await ana.page.getByRole('button', { name: 'Add friend' }).click()
+  const sent = ana.page.getByRole('list', { name: 'Sent requests' })
+  await expect(sent.getByRole('link', { name: 'Bo' })).toBeVisible()
+
+  await bo.page.goto('/friends')
+  const requests = bo.page.getByRole('list', { name: 'Friend requests' })
+  await expect(requests.getByRole('link', { name: 'Ana' })).toBeVisible()
+  await requests.getByRole('button', { name: 'Accept' }).click()
+  await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana' })).toBeVisible()
+  await ana.page.reload()
+  await expect(ana.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Bo' })).toBeVisible()
+
+  // Her name is kipitid's: she changes it here, and Bo sees the new one.
+  await ana.page.goto('/settings')
+  await ana.page.getByLabel('Display name').fill('Ana K')
+  await ana.page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(ana.page.getByText('Profile saved')).toBeVisible()
+  await bo.page.reload()
+  await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
+
+  // She leaves kipitrek: her kipitid account and her friends stay, and Bo sees her as not on kipitrek.
+  await ana.page.goto('/settings/account')
+  await ana.page.getByRole('button', { name: 'Leave kipitrek' }).click()
+  await expect(ana.page.getByText(/^Your kipitid account and your friends stay\./)).toBeVisible()
+  await ana.page.getByRole('button', { name: 'Continue' }).click()
+  await ana.page.getByLabel('Your email').fill(ana.email)
+  await ana.page.getByRole('button', { name: 'Leave kipitrek for good' }).click()
+  await expect(ana.page).toHaveURL(/\/login$/)
+
+  await bo.page.goto(`/u/${ana.id}`)
+  await expect(bo.page.getByText('Not on kipitrek yet')).toBeVisible()
+  await bo.page.goto('/friends')
+  await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
+})
