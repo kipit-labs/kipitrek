@@ -6,9 +6,9 @@ import { toast } from 'sonner'
 
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { displayName } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
 import { useMe } from '@/features/auth/useAuth'
 import { SessionList } from '@/features/sessions/SessionList'
 import { ApiError } from '@/lib/api'
@@ -73,7 +73,7 @@ function AccountCard({ user }: { user: AdminUser }) {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <UserAvatar user={user} className="size-12" />
+          <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="size-12" />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <CardTitle className="truncate">{displayName(user)}</CardTitle>

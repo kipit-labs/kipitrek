@@ -6,13 +6,13 @@ import { toast } from 'sonner'
 
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
+import { KudosButton } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { useMe } from '@/features/auth/useAuth'
 import { PlannedBadge } from '@/features/hikes/PlannedBadge'
 import { DeleteHikesDialog } from '@/features/hikes/DeleteHikesDialog'
 import { useHikeSummits, useUpdateHike } from '@/features/hikes/useHikes'
 import { CommentsPanel } from '@/features/interactions/CommentsPanel'
-import { KudosButton } from '@/features/interactions/KudosButton'
 import { PageHeader } from '@/features/layout/PageHeader'
 import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
@@ -135,7 +135,11 @@ export function HikePage() {
             {date && <p className="text-muted-foreground text-sm">{date}</p>}
             <Participants hike={hike.data} isOwner={isOwner} viewerId={me.data?.id} />
             {me.data && <RecordBadge hikeId={hike.data.id} />}
-            <KudosButton hike={hike.data} viewerId={me.data?.id} />
+            <KudosButton
+              path={`/api/hikes/${hike.data.id}`}
+              kudos={hike.data.interactions?.kudos ?? 0}
+              kudoed={hike.data.interactions?.kudoed ?? false}
+            />
           </div>
         )}
         {profile.data ? <HikeStats
@@ -191,7 +195,7 @@ export function HikePage() {
 
         {hike.data && me.data && <SameRoute hike={hike.data} />}
       </main>
-      {hike.data && <CommentsPanel hike={hike.data} viewerId={me.data?.id} />}
+      {hike.data && <CommentsPanel hike={hike.data} />}
 
       <DeleteHikesDialog
         hikes={confirmDelete && hike.data ? [hike.data] : []}

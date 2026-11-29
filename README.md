@@ -110,7 +110,8 @@ internal/
     security/               bcrypt password hashing
     smtp/                   SMTP mailer (net/smtp, STARTTLS or implicit TLS on 465)
   delivery/http/            chi router, handlers, DTOs, middleware, SPA serving
-web/                        React app; web/embed.go embeds web/dist
+web/                        React app; web/embed.go embeds web/dist. Its friends, kudos and comments UI is the
+                            shared @kipit-labs/social package, on the same routes
 ```
 
 Adding a feature usually means: an entity/port in `domain`, a service in `usecase`, an adapter in `infrastructure`, and a handler in `delivery/http`, wired in `cmd/kipitrek/main.go`.

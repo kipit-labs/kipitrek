@@ -6,9 +6,9 @@ import { Link, useSearchParams } from 'react-router'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { displayName } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
 import { useConfig, useMe } from '@/features/auth/useAuth'
 import { formatDate, formatRelative } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
@@ -206,7 +206,7 @@ function UserRow({ user }: { user: AdminUser }) {
         to={`/admin/users/${user.id}`}
         className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors"
       >
-        <UserAvatar user={user} className="mt-0.5 size-9" />
+        <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="mt-0.5 size-9" />
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate font-medium">{displayName(user)}</span>

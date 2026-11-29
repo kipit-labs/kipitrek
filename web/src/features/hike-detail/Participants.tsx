@@ -13,11 +13,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@kipit-labs/kipitidy/dialog'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@kipit-labs/kipitidy/tooltip'
+import { useConnections } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
 import type { Hike } from '@/features/hikes/api'
-import { useConnections } from '@/features/social/useSocial'
 import { errorMessage } from '@/lib/errors'
 
 import { useTagFriend, useUntag } from './api'
@@ -61,7 +61,7 @@ export function Participants({ hike, isOwner, viewerId }: Props) {
               <Tooltip key={p.id}>
                 <TooltipTrigger asChild>
                   <Link to={`/u/${p.id}`} className="ring-background rounded-full ring-2">
-                    <UserAvatar user={p} className="size-7" />
+                    <PersonAvatar person={{ id: p.id, name: displayName(p) }} className="size-7" />
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent>{displayName(p)}</TooltipContent>
@@ -125,7 +125,7 @@ function TagDialog({ hike }: { hike: Hike }) {
               const isTagged = taggedIds.has(f.id)
               return (
                 <li key={f.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
-                  <UserAvatar user={f} className="size-8" />
+                  <PersonAvatar person={{ id: f.id, name: displayName(f) }} className="size-8" />
                   <span className="min-w-0 flex-1 truncate font-medium">{displayName(f)}</span>
                   <Button
                     size="sm"

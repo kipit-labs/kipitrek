@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
 
 import { Toaster } from '@kipit-labs/kipitidy/sonner'
+import { ApiError as SocialApiError, SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
 import { SettingsPage } from '@/features/account/SettingsPage'
 import { useAccountLanguage } from '@/features/account/useLanguage'
@@ -30,7 +31,8 @@ import { ApiError } from '@/lib/api'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+      retry: (count, err) =>
+        !((err instanceof ApiError || err instanceof SocialApiError) && err.status < 500) && count < 2,
       refetchOnWindowFocus: false,
     },
   },
@@ -43,33 +45,35 @@ export default function App() {
         <AccountLanguage />
         <TooltipProvider>
           <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<GuestOnly><AuthPage mode="login" /></GuestOnly>} />
-              <Route path="/register" element={<GuestOnly><AuthPage mode="register" /></GuestOnly>} />
-              {/* Not guest-only: emailed links may be opened while signed in as someone else. */}
-              <Route path="/verify" element={<VerifyEmailPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-                <Route path="/" element={<MapPage />} />
-                <Route path="/hikes" element={<HikesPage />} />
-                <Route path="/record" element={<RecordPage />} />
-                <Route path="/calendar" element={<CalendarPage />} />
-                <Route path="/stats" element={<StatsPage />} />
-                <Route path="/feed" element={<FeedPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/:section" element={<SettingsPage />} />
-                <Route path="/friends" element={<FriendsPage />} />
-                <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
-                <Route path="/admin/users/:id" element={<AdminOnly><AdminUserPage /></AdminOnly>} />
-              </Route>
-              {/* Shared with signed-out visitors when the owner's profile is public. */}
-              <Route element={<AnyLayout />}>
-                <Route path="/u/:id" element={<UserProfilePage />} />
-                <Route path="/hikes/:id" element={<HikePage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Social>
+              <Routes>
+                <Route path="/login" element={<GuestOnly><AuthPage mode="login" /></GuestOnly>} />
+                <Route path="/register" element={<GuestOnly><AuthPage mode="register" /></GuestOnly>} />
+                {/* Not guest-only: emailed links may be opened while signed in as someone else. */}
+                <Route path="/verify" element={<VerifyEmailPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+                  <Route path="/" element={<MapPage />} />
+                  <Route path="/hikes" element={<HikesPage />} />
+                  <Route path="/record" element={<RecordPage />} />
+                  <Route path="/calendar" element={<CalendarPage />} />
+                  <Route path="/stats" element={<StatsPage />} />
+                  <Route path="/feed" element={<FeedPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/:section" element={<SettingsPage />} />
+                  <Route path="/friends" element={<FriendsPage />} />
+                  <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
+                  <Route path="/admin/users/:id" element={<AdminOnly><AdminUserPage /></AdminOnly>} />
+                </Route>
+                {/* Shared with signed-out visitors when the owner's profile is public. */}
+                <Route element={<AnyLayout />}>
+                  <Route path="/u/:id" element={<UserProfilePage />} />
+                  <Route path="/hikes/:id" element={<HikePage />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Social>
           </BrowserRouter>
           {/* Above the buttons floating at the bottom of a page on a phone: comments, the map's hike list. */}
           <Toaster richColors mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 4rem)' }} />
@@ -82,6 +86,27 @@ export default function App() {
 function AccountLanguage() {
   useAccountLanguage()
   return null
+}
+
+/** The shared friends, kudos and comments UI, on kipitrek's routes and session. */
+function Social({ children }: { children: ReactNode }) {
+  const me = useMe()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  return (
+    <SocialProvider
+      apiBase="/api/social"
+      appName="kipitrek"
+      href={(person) => `/u/${person.id}`}
+      viewerId={me.data?.id}
+      signInHref="/login"
+      navigate={navigate}
+      // Kudos and comment counts show in the feed and on hikes, friendships decide which hikes show: all under ['hikes'].
+      onChange={() => qc.invalidateQueries({ queryKey: ['hikes'] })}
+    >
+      {children}
+    </SocialProvider>
+  )
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {

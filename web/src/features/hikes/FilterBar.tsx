@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { Label } from '@kipit-labs/kipitidy/label'
+import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@kipit-labs/kipitidy/sheet'
 import { displayName, type Person } from '@/features/account/displayName'
-import { UserAvatar } from '@/features/account/UserAvatar'
 import { cn } from '@/lib/utils'
 
 import type { Hike } from './api'
@@ -138,7 +138,7 @@ function FilterSheet({ hikes, userId, matched }: Omit<Props, 'className'>) {
           <Chips label={t('filters.with')} hint={t('filters.withHint')}>
             {people.map((p) => (
               <Chip key={p.id} pressed={filters.people.includes(p.id)} onClick={() => toggle('people', p.id)}>
-                <UserAvatar user={p} className="-ml-1 size-4" />
+                <PersonAvatar person={{ id: p.id, name: displayName(p) }} className="-ml-1 size-4" />
                 {displayName(p)}
               </Chip>
             ))}
