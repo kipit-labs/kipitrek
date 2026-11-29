@@ -63,6 +63,27 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Logs.** Each link, wrong link password, admin change from the groups, account made by the provider, and sign-in that needs a link or finds the email taken is logged with the account and IP. The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
   - An account the provider signs in has its password at the provider (settings link there), and deleting it here needs a sign-in at the provider in the last 10 minutes, asking for a fresh one otherwise.
   - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
+- **Connected to kipitid** (its discovery names `kipitid_changes_endpoint`, checked at start, for a minute at most
+  while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
+  `client` module's puller: it pulls at start, every 5 minutes, and when kipitid pokes `POST /api/kipitid/poke` (give
+  kipitid's client `"poke": "$APP_URL/api/kipitid/poke"`, over the project network). Any other provider only signs
+  people in, and kipitrek keeps its own friends.
+  - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
+    "Not on kipitrek yet" on their profile and in the admin panel, and can be asked as friends by the ID in their
+    profile link. Their first sign-in makes them on kipitrek, as the same user.
+  - **Friend buttons and profile settings** (name, language, visibility) go to kipitid, as the acting user, and the
+    app pulls before answering, so the change shows at once; the sync is the only writer of `friendships`. kipitid
+    unreachable is `503` `code: oidc_unavailable`, a refusal `502` `code: kipitid_refused`. An account made here and not
+    linked keeps its own profile, and has no friend buttons (`404`).
+  - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges.
+    Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
+    person (their friendships and tags move to the account, theirs winning where accepted): if kipitid can't take
+    them, the link fails (`503`) and the person tries again.
+  - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
+    next pull. Deleting an account here only leaves kipitrek ("Leave kipitrek"): hikes, tags, kudos, comments and
+    sessions go, the person stays, with their friends, as not on kipitrek. Deleting the account is done at kipitid,
+    for every app.
+  - kipitrek sends no friend notifications (it never did): kipitid notifies.
 
 ## Development
 
@@ -95,6 +116,9 @@ real browsers with Playwright: sign in and out, import, rename and delete a hike
 and that no page scrolls sideways at phone size. `web/e2e/pages.e2e.ts` opens every page and tab with data in it
 (an admin made straight in the database): a component that throws while rendering blanks the page, and fails only a
 test that opens it. The map's outside services are answered locally, so the tests run offline; any uncaught page error fails them.
+`cmd/kipitrek/kipitid_integration_test.go` runs the connected journeys against `clienttest.NewKipitid` (a fake
+kipitid); `web/e2e/kipitid.e2e.ts` the friend journey on a second app (`E2E_PORT` + 1) connected to a fake kipitid
+(`e2e/oidc.mjs … kipitid`, its API in `e2e/kipitid.mjs`).
 Files stay under 500 lines (revive `file-length-limit`, oxlint `max-lines`), except
 the vendored `web/src/components/ui/`.
 
@@ -124,7 +148,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes`, `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend).
+- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes`, `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant; anything else answers 404.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.
@@ -140,7 +164,8 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, localLogin}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set |
+| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, localLogin, kipitid}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set, `kipitid` true when it is kipitid |
+| POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
 | POST | `/api/auth/register` | `{email, password}`, emails a verification link; no session until verified; `403` `code: registration_closed` when invite-only. The first account is admin |
 | POST | `/api/auth/login` | `{email, password}`, sets the `session` cookie; `403` `code: email_not_verified` while the email is unverified, emailing a new link if the last one expired; `403` `code: banned` with `reason` for a banned account |
 | POST | `/api/auth/verify` | `{token}` from the emailed `/verify?token=` link, verifies and sets the `session` cookie |
@@ -155,7 +180,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | GET | `/api/me/sessions` | your live sessions (`id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current`), most recently used first |
 | DELETE | `/api/me/sessions/{id}` | sign out one of your other devices; the current session is refused |
 | DELETE | `/api/me/sessions` | sign out every device but this one |
-| DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out. A provider account sends `""` and needs a provider sign-in in the last 10 minutes, else `403` `code: reauth_required` |
+| DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out. A provider account sends `""` and needs a provider sign-in in the last 10 minutes, else `403` `code: reauth_required`; connected to kipitid, it leaves kipitrek only (its friendships stay) |
 | GET | `/api/hikes` | your hikes and those you are tagged on, with stats, bounds, `owner` and `participants` |
 | POST | `/api/hikes` | multipart `files` (one or more GPX), per-file results; `?planned=true` stores them as planned routes, without times or sensor data |
 | GET | `/api/hikes/tracks` | GeoJSON of all tracks |
@@ -182,7 +207,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | PUT | `/api/hikes/{id}/participants/{userId}` | tag a friend on your hike |
 | DELETE | `/api/hikes/{id}/participants/{userId}` | untag (owner, or the participant themselves) |
 | GET | `/api/social/people/{id}` | profile: `user` (`id`, `name`), `visibility`, `relation`, `canView`; signed out only when public |
-| GET | `/api/users/{id}` | their user card with `createdAt` (hiking since), found like their profile |
+| GET | `/api/users/{id}` | their user card with `createdAt` (hiking since) and `joined` (false: not on kipitrek yet), found like their profile |
 | GET | `/api/users/{id}/hikes` | their hikes, if visible to you |
 | GET | `/api/users/{id}/hikes/tracks` | GeoJSON of their tracks, if visible to you |
 | GET | `/api/social/connections` | `{friends, incoming, outgoing}`, newest first |
