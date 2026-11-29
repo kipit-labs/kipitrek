@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/google/uuid"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -81,7 +80,16 @@ func run() error {
 		return err
 	}
 	if a.puller != nil {
-		go a.puller.Run(ctx, func(err error) { slog.Warn("kipitid sync", "err", err) })
+		// Before anything pulls: the first sync would replace the profiles of the accounts linked before it.
+		if err := a.people.OweProfiles(ctx); err != nil {
+			return err
+		}
+		go func() {
+			if err := a.auth.SettleOwed(ctx); err != nil {
+				slog.Warn("kipitid didn't take what accounts owe it: pushed at their next sign-in or start", "err", err)
+			}
+			a.puller.Run(ctx, func(err error) { slog.Warn("kipitid sync", "err", err) })
+		}()
 	}
 	go purgeExpired(ctx, a.auth)
 	go refreshDerived(ctx, a.hikes)
@@ -124,8 +132,9 @@ type app struct {
 	auth    *auth.Service
 	hikes   *hike.Service
 	weather *weather.Service // nil when WEATHER_URL is empty
-	// puller keeps the copy of kipitid's people and friendships; nil unless the provider is kipitid.
+	// puller keeps the copy of kipitid's people and friendships, people; nil unless the provider is kipitid.
 	puller *kipitid.Puller
+	people *postgres.People
 }
 
 // providerHTTP reaches the sign-in provider; nil is the client module's default. Tests make it fail.
@@ -182,10 +191,8 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Ma
 		} else {
 			a.puller = oidcH.Client().Puller(people, friendships)
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
-			authSvc.ConnectKipitid(func(ctx context.Context, id uuid.UUID) error {
-				_, err := a.puller.Linked(ctx, id.String())
-				return err
-			})
+			a.people = people
+			authSvc.ConnectKipitid(profiles{a.puller})
 			accountSvc.ConnectKipitid(profiles{a.puller})
 			slog.Info("connected to kipitid: people, friends and profiles are its")
 		}

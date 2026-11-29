@@ -57,9 +57,11 @@ type User struct {
 	KipitidBanned     bool
 	SessionsRevokedAt *time.Time
 	// ImportOwed is set while kipitid has yet to take the friendships of an account the link step linked: no session
-	// starts until it has (Linked).
-	ImportOwed bool
-	CreatedAt  time.Time
+	// starts until it has (Linked). ProfileOwed is set while it has yet to take its profile from before (that
+	// account's, or one linked before the first sync): kipitid's sync keeps the account's name and language, and the
+	// stricter visibility, until it has.
+	ImportOwed, ProfileOwed bool
+	CreatedAt               time.Time
 }
 
 // Joined reports whether the user is on kipitrek: false for a person of kipitid's world who never signed in here,
@@ -75,10 +77,13 @@ type UserRepository interface {
 	// no use any more. It returns ErrConflict
 	// when the account has a subject already, or the subject has an account. A person of kipitid's world with the
 	// subject who isn't on kipitrek (not Joined) is merged into the account instead: their friendships and tags move
-	// to it, theirs winning where accepted, their bans and sign-out everywhere too, and their user goes. owesImport sets ImportOwed in the same write.
-	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owesImport bool) error
-	// Settled clears ImportOwed once kipitid took the account's friendships.
+	// to it, theirs winning where accepted, their bans and sign-out everywhere too, and their user goes. owes sets
+	// ImportOwed and ProfileOwed in the same write.
+	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owes bool) error
+	// Settled clears ImportOwed and ProfileOwed once kipitid took what the account owed it.
 	Settled(ctx context.Context, id uuid.UUID) error
+	// ListOwed returns the accounts that owe kipitid something.
+	ListOwed(ctx context.Context) ([]User, error)
 	// Join gives a person of kipitid's world their email at their first sign-in here, at: they are on kipitrek from
 	// then on. ErrEmailTaken when another account has it, ErrConflict when they joined already.
 	Join(ctx context.Context, id uuid.UUID, email string, at time.Time) error

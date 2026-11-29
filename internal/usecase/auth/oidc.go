@@ -38,15 +38,6 @@ const reauthWindow = 10 * time.Minute
 // OIDCIssuer is the provider people sign in at, "" when there is none.
 func (s *Service) OIDCIssuer() string { return s.oidc.Issuer }
 
-// ConnectKipitid makes the accounts kipitid signs in those of its world: linking one pushes its friendships to
-// kipitid with linked, which no session of it waits less for, and deleting one only leaves kipitrek.
-func (s *Service) ConnectKipitid(linked func(ctx context.Context, userID uuid.UUID) error) {
-	s.linked = linked
-}
-
-// Kipitid reports whether the provider is kipitid, whose world's people and friendships the app keeps.
-func (s *Service) Kipitid() bool { return s.linked != nil }
-
 // LocalLogin reports whether passwords sign in.
 func (s *Service) LocalLogin() bool { return !s.oidc.LocalOff }
 
@@ -181,7 +172,7 @@ func (s *Service) LinkOIDC(ctx context.Context, id Identity, password string) (s
 	}
 	// Connected, the link owes kipitid the account's friendships (Linked): kept until it took them, as undoing the
 	// link would make a retry push friendships kipitid removed since.
-	owes := s.linked != nil
+	owes := s.kipitid != nil
 	err = s.users.LinkSubject(ctx, u.ID, s.oidc.Issuer, id.Subject, owes)
 	if errors.Is(err, domain.ErrConflict) || errors.Is(err, domain.ErrNotFound) {
 		return "", nil, domain.ErrLinkExpired
@@ -211,15 +202,8 @@ func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Ident
 	if err := s.kipitidRefuses(ctx, u, id); err != nil {
 		return "", nil, err
 	}
-	if u.ImportOwed && s.linked != nil {
-		if err := s.linked(ctx, u.ID); err != nil {
-			slog.Warn("kipitid didn't take a linked account's friendships: no session until it does", "user", u.ID, "err", err)
-			return "", nil, err
-		}
-		if err := s.users.Settled(ctx, u.ID); err != nil {
-			return "", nil, err
-		}
-		u.ImportOwed = false
+	if err := s.settle(ctx, u); err != nil {
+		return "", nil, err
 	}
 	if u.IsAdmin != id.Admin {
 		if err := s.users.SetAdmin(ctx, u.ID, id.Admin); err != nil {
@@ -240,18 +224,6 @@ func (s *Service) authAt(id Identity) time.Time {
 		at = id.AuthTime
 	}
 	return at
-}
-
-// kipitidRefuses is why id may not sign u in, as kipitid's sync says: banned there, or signed out everywhere since.
-func (s *Service) kipitidRefuses(ctx context.Context, u *domain.User, id Identity) error {
-	if u.KipitidBanned {
-		return &domain.BannedError{}
-	}
-	if u.SessionsRevokedAt != nil && s.authAt(id).Before(*u.SessionsRevokedAt) {
-		slog.Info("sign-in from before a sign-out everywhere at kipitid refused", "user", u.ID, "ip", domain.ClientFrom(ctx).IP)
-		return domain.ErrLinkExpired
-	}
-	return nil
 }
 
 // checkFresh confirms a change for an account the provider signs in: the session must come from a sign-in there
