@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,7 +32,8 @@ type UserModel struct {
 	KipitidBanned     bool `gorm:"not null;default:false"`
 	SessionsRevokedAt *time.Time
 	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships;
-	// ProfileOwedAt is set while its profile is still its own from before kipitid's (domain.User.ProfileOwed).
+	// ProfileOwedAt is set while its profile is still its own from before kipitid's: the first one kipitid's sync
+	// brings keeps the hikes that followed it from showing to more people (People.UpsertUser).
 	ImportOwedAt, ProfileOwedAt *time.Time
 	CreatedAt                   time.Time `gorm:"not null"`
 }
@@ -56,12 +58,20 @@ func (m UserModel) toDomain() *domain.User {
 		KipitidBanned:     m.KipitidBanned,
 		SessionsRevokedAt: m.SessionsRevokedAt,
 		ImportOwed:        m.ImportOwedAt != nil,
-		ProfileOwed:       m.ProfileOwedAt != nil,
 		CreatedAt:         m.CreatedAt,
 	}
 }
 
 // orNull stores "" as NULL, so accounts made here don't collide in the unique index.
+// visibilities is every visibility, the strictest first, in SQL.
+const visibilities = "'{private,friends,public}'::text[]"
+
+// stricter is the stricter of visibilities a, which NULL leaves out, and b: SQL expressions.
+func stricter(a, b string) string {
+	return fmt.Sprintf("(CASE WHEN %[1]s IS NULL OR array_position(%[3]s, %[2]s) < array_position(%[3]s, %[1]s) THEN %[2]s ELSE %[1]s END)",
+		a, b, visibilities)
+}
+
 func orNull(s string) *string {
 	if s == "" {
 		return nil
@@ -187,7 +197,7 @@ type HikeModel struct {
 	DurationS      int64      `gorm:"not null"`
 	Notes          string     `gorm:"not null;default:''"`
 	Planned        bool       `gorm:"not null;default:false"`
-	// Visibility is the hike's own; NULL follows its owner's (domain.Hike.Visibility).
+	// Visibility caps the hike's showing through its owner (domain.Hike.Visibility); NULL is none.
 	Visibility     *string
 	Labels         []HikeLabelModel      `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
 	BestEfforts    []HikeBestEffortModel `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
@@ -213,11 +223,13 @@ func (HikeModel) TableName() string { return "hikes" }
 
 // HikeParticipantModel tags a user on someone else's hike.
 type HikeParticipantModel struct {
-	HikeID    uuid.UUID `gorm:"type:uuid;primaryKey"`
-	Hike      HikeModel `gorm:"constraint:OnDelete:CASCADE"`
-	UserID    uuid.UUID `gorm:"type:uuid;primaryKey;index"`
-	User      UserModel `gorm:"constraint:OnDelete:CASCADE"`
-	CreatedAt time.Time `gorm:"not null"`
+	HikeID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Hike   HikeModel `gorm:"constraint:OnDelete:CASCADE"`
+	UserID uuid.UUID `gorm:"type:uuid;primaryKey;index"`
+	User   UserModel `gorm:"constraint:OnDelete:CASCADE"`
+	// Visibility caps the hike's showing through this person (domain.Hike.Visibility); NULL is none.
+	Visibility *string
+	CreatedAt  time.Time `gorm:"not null"`
 }
 
 func (HikeParticipantModel) TableName() string { return "hike_participants" }

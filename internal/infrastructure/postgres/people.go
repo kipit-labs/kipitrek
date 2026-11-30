@@ -39,6 +39,10 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
 		Subject: &u.Subject, KipitidBanned: u.Banned, CreatedAt: time.Now()}
 	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Locked first: a link, or a hike or tag added meanwhile, waits for the caps (foreign keys lock it too).
+		if err := tx.Exec("SELECT 1 FROM users WHERE issuer = ? AND subject = ? FOR UPDATE", p.issuer, u.Subject).Error; err != nil {
+			return err
+		}
 		if err := keepHikes(tx, "u.issuer = @issuer AND u.subject = @subject AND u.profile_owed_at IS NOT NULL", vis,
 			map[string]any{"issuer": p.issuer, "subject": u.Subject}); err != nil {
 			return err
@@ -56,17 +60,23 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	})
 }
 
-// visibilities is every visibility, the strictest first.
-const visibilities = "{private,friends,public}"
-
-// keepHikes gives the hikes of the users who match who (a condition on u) and follow their visibility that
-// visibility, when v, kipitid's about to replace it, is wider: they show to no one new.
+// keepHikes caps, at their visibility, the hikes of the users who match who (a condition on u), and their part in
+// the hikes they are tagged on, when v, kipitid's about to replace it, is wider: they show to no one new. A cap only
+// narrows (domain.Hike.Visibility).
 func keepHikes(tx *gorm.DB, who string, v social.Visibility, args map[string]any) error {
-	args["visibilities"], args["kipitid"] = visibilities, string(v)
-	return tx.Exec(`UPDATE hikes h SET visibility = u.visibility FROM users u
-		WHERE h.user_id = u.id AND h.visibility IS NULL AND `+who+`
-		AND array_position(CAST(@visibilities AS text[]), u.visibility) < array_position(CAST(@visibilities AS text[]), CAST(@kipitid AS text))`,
-		args).Error
+	args["kipitid"] = string(v)
+	wider := "array_position(" + visibilities + ", u.visibility) < array_position(" + visibilities + ", CAST(@kipitid AS text))"
+	for _, q := range []string{
+		`UPDATE hikes h SET visibility = ` + stricter("h.visibility", "u.visibility") + ` FROM users u
+			WHERE h.user_id = u.id AND ` + who + ` AND ` + wider,
+		`UPDATE hike_participants hp SET visibility = ` + stricter("hp.visibility", "u.visibility") + ` FROM users u
+			WHERE hp.user_id = u.id AND ` + who + ` AND ` + wider,
+	} {
+		if err := tx.Exec(q, args).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OweProfiles makes the accounts signed in at the issuer before the first sync (none saved yet) owe kipitid their
@@ -157,13 +167,17 @@ func (r *UserRepository) Join(ctx context.Context, id uuid.UUID, email string, a
 // LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
 func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owes bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The account first, as UpsertUser: a hike or tag added meanwhile waits for the caps.
+		if err := tx.Exec("SELECT 1 FROM users WHERE id = ? FOR UPDATE", id).Error; err != nil {
+			return err
+		}
 		var person UserModel
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "visibility").
 			First(&person, "issuer = ? AND subject = ? AND email IS NULL", issuer, subject).Error
 		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
 		switch {
 		case err == nil:
-			// The person's profile, kipitid's, replaces the account's.
+			// The person's profile, kipitid's as last pulled, replaces the account's.
 			if err := keepHikes(tx, "u.id = @id", social.Visibility(person.Visibility), map[string]any{"id": id}); err != nil {
 				return err
 			}
@@ -172,12 +186,10 @@ func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, 
 			}
 		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
-		case owes:
-			// Not synced yet: kipitid's profile comes with the person, in UpsertUser.
-			set["profile_owed_at"] = time.Now()
 		}
 		if owes {
-			set["import_owed_at"] = time.Now()
+			// kipitid's profile may have changed since it was pulled, or not be pulled yet: its next one caps again.
+			set["import_owed_at"], set["profile_owed_at"] = time.Now(), time.Now()
 		}
 		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).Updates(set)
 		if errors.Is(res.Error, gorm.ErrDuplicatedKey) {

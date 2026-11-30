@@ -85,11 +85,21 @@ func TestListFeed(t *testing.T) {
 }
 
 // The feed filters visibility in SQL: every case of the shared rule runs
-// against it, a hike's own visibility (kept at a link to kipitid) included.
+// against it, a hike's cap through its owner (kept at a link to kipitid)
+// included, which shows it only as far as both the owner and the cap do.
 func TestFeedVisibility(t *testing.T) {
 	db, newPerson := socialDB(t)
 	ctx := context.Background()
 	hikes, friends := NewHikeRepository(db), NewFriendshipRepository(db)
+	inFeed := func(owner social.Visibility, rel social.Relation) bool {
+		for _, c := range socialtest.VisibilityCases {
+			if c.Owner == owner && c.Item == "" && c.Relation == rel {
+				return c.InFeed()
+			}
+		}
+		t.Fatalf("no case for %s, %s", owner, rel)
+		return false
+	}
 	for _, c := range socialtest.VisibilityCases {
 		owner := newPerson("Owner", c.Owner)
 		viewer := newPerson("Viewer", social.VisibilityPrivate)
@@ -119,8 +129,8 @@ func TestFeedVisibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := len(feed) == 1 && feed[0].ID.String() == h
-		if want := c.InFeed(); got != want {
-			t.Errorf("owner %s, viewer %s: in feed %v, want %v", c.Owner, c.Relation, got, want)
+		if want := inFeed(c.Owner, c.Relation) && (c.Item == "" || inFeed(c.Item, c.Relation)); got != want {
+			t.Errorf("owner %s, cap %q, viewer %s: in feed %v, want %v", c.Owner, c.Item, c.Relation, got, want)
 		}
 	}
 }

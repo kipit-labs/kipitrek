@@ -63,8 +63,11 @@ type Hike struct {
 	Planned bool
 	// Labels are the owner's free-form labels, lowercase and sorted.
 	Labels []string
-	// Visibility is the hike's own, "" when it follows its owner's: set only to keep a hike from showing to more
-	// people when kipitid's profile replaces the owner's (UserRepository.LinkSubject, People.UpsertUser).
+	// Visibility caps how far the hike shows through its owner, "" for no cap; each participant (User.Visibility
+	// in Participants) is as far as it shows through them, capped likewise. Caps are set only to keep hikes from
+	// showing to more people when kipitid's profile replaces their people's (UserRepository.LinkSubject,
+	// People.UpsertUser), and only narrow: a hike shows to whoever sees one of its people, as far as both that
+	// person's visibility and the cap through them allow.
 	Visibility social.Visibility
 	HikeDerived
 	// DerivedVersion is the version of the code that computed HikeDerived;
@@ -100,18 +103,16 @@ type HikeUpdate struct {
 
 // HikeTrack is a lightweight, possibly simplified geometry for map display.
 type HikeTrack struct {
-	ID   uuid.UUID
-	Name string
-	// Visibility is the hike's own, as Hike.Visibility.
-	Visibility social.Visibility
-	Segments   []Segment
+	ID       uuid.UUID
+	Name     string
+	Segments []Segment
 }
 
 type HikeRepository interface {
 	Create(ctx context.Context, h *Hike) error
-	// ListByUser returns the hikes a user owns or is tagged on, with their
-	// participants but without geometry or raw GPX, newest first.
-	ListByUser(ctx context.Context, userID uuid.UUID) ([]Hike, error)
+	// ListByUser returns the hikes a user owns or is tagged on that show through them as far as one of shown
+	// (Hike.Visibility), with their participants but without geometry or raw GPX, newest first.
+	ListByUser(ctx context.Context, userID uuid.UUID, shown []social.Visibility) ([]Hike, error)
 	GetByID(ctx context.Context, userID, id uuid.UUID) (*Hike, error)
 	// Find returns a hike whoever owns it, without geometry or raw GPX.
 	Find(ctx context.Context, id uuid.UUID) (*Hike, error)
@@ -124,9 +125,9 @@ type HikeRepository interface {
 	GetRawGPX(ctx context.Context, userID, id uuid.UUID) ([]byte, error)
 	// GetTrack returns one hike's geometry, simplified with the given tolerance (degrees).
 	GetTrack(ctx context.Context, id uuid.UUID, tolerance float64) ([]Segment, error)
-	// ListTracks returns geometries of the hikes a user owns or is tagged on,
+	// ListTracks returns geometries of the hikes ListByUser returns,
 	// simplified with the given tolerance (degrees).
-	ListTracks(ctx context.Context, userID uuid.UUID, tolerance float64) ([]HikeTrack, error)
+	ListTracks(ctx context.Context, userID uuid.UUID, shown []social.Visibility, tolerance float64) ([]HikeTrack, error)
 	ListParticipants(ctx context.Context, hikeID uuid.UUID) ([]User, error)
 	// AddParticipant is a no-op when the user is already tagged.
 	AddParticipant(ctx context.Context, hikeID, userID uuid.UUID, at time.Time) error
@@ -143,8 +144,9 @@ type HikeRepository interface {
 	// direction), without geometry or raw GPX, newest first.
 	ListSimilar(ctx context.Context, userID, hikeID uuid.UUID, maxDeviationM float64) ([]Hike, error)
 	// ListFeed returns up to limit done hikes, newest first and after `after`
-	// when set, that friends whose visibility allows it own, or that userID
-	// was tagged on by someone else. Loaded like ListByUser.
+	// when set, that friends whose visibility allows it own, but those capped
+	// private through them, or that userID was tagged on by someone else.
+	// Loaded like ListByUser.
 	ListFeed(ctx context.Context, userID uuid.UUID, after *FeedCursor, limit int) ([]Hike, error)
 	// ListTiles returns the tiles of each done hike a user owns or is tagged on, by hike.
 	ListTiles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]Tile, error)

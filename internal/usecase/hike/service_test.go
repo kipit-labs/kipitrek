@@ -91,8 +91,8 @@ func TestUserScoping(t *testing.T) {
 
 func TestSharedHikesAreReadOnly(t *testing.T) {
 	ctx := context.Background()
-	repo := &fakeRepo{}
 	alice, bob := uuid.New(), uuid.New()
+	repo := &fakeRepo{public: map[uuid.UUID]bool{alice: true}}
 	samples := []domain.Sample{{Lon: 6, Lat: 45}, {Lon: 6, Lat: 45.001}}
 	svc := NewService(repo, fakeParser{res: &domain.ParsedTrack{Segments: twoPoints}, samples: samples},
 		ownerOnly{shared: map[uuid.UUID]bool{alice: true}})
@@ -174,8 +174,8 @@ func TestRename(t *testing.T) {
 
 func TestTagging(t *testing.T) {
 	ctx := context.Background()
-	repo := &fakeRepo{}
 	alice, bob, carol, stranger := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	repo := &fakeRepo{public: map[uuid.UUID]bool{bob: true}}
 	// Alice is private; Bob's hikes are shared with everyone.
 	svc := NewService(repo, fakeParser{res: &domain.ParsedTrack{Segments: twoPoints}},
 		ownerOnly{shared: map[uuid.UUID]bool{bob: true}, friends: map[uuid.UUID]bool{alice: true, bob: true}})
