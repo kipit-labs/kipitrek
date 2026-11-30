@@ -99,7 +99,9 @@
     },
     "languageDescription": "Also used for the emails we send you.",
     "passwordAtProvider": "You sign in with your sign-in provider, which keeps your password and passkeys.",
-    "manageAtProvider": "Manage at {{provider}}"
+    "manageAtProvider": "Manage at {{provider}}",
+    "profileAtKipitid": "Your name, language and who sees your hikes are set on your {{provider}} account, for every app you sign in to with it.",
+    "profileAndAccount": "Profile and account"
   },
   "deleteAccount": {
     "trigger": "Delete my account",

@@ -34,7 +34,7 @@ const test = base.extend<{ member: (name: string) => Promise<Member> }>({
   },
 })
 
-test('friends, profile and leaving kipitrek go through kipitid', async ({ member }) => {
+test('friends, profile and leaving kipitrek go through kipitid', async ({ member, request }) => {
   const ana = await member('Ana')
   const bo = await member('Bo')
 
@@ -53,11 +53,19 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await ana.page.reload()
   await expect(ana.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Bo' })).toBeVisible()
 
-  // Her name is kipitid's: she changes it here, and Bo sees the new one.
+  // Her profile is kipitid's: Settings link to its account page, with no profile form or language here.
   await ana.page.goto('/settings')
-  await ana.page.getByLabel('Display name').fill('Ana K')
-  await ana.page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(ana.page.getByText('Profile saved')).toBeVisible()
+  await expect(ana.page.getByRole('link', { name: 'Profile and account' })).toHaveAttribute('href', `${kipitidURL}/account`)
+  await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
+  await expect(ana.page.getByLabel('Display name')).toHaveCount(0)
+  await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toHaveCount(0)
+  await ana.page.goto('/settings/preferences')
+  await expect(ana.page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
+  await expect(ana.page.getByRole('radiogroup', { name: 'Language' })).toHaveCount(0)
+
+  // The name she sets there reaches Bo.
+  const changed = await request.post(`${kipitidURL}/test/profile`, { data: { subject: `sub-${ana.email}`, name: 'Ana K' } })
+  expect(changed.ok()).toBeTruthy()
   await bo.page.reload()
   await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
 
