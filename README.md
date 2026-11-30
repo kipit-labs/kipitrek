@@ -85,7 +85,7 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Taking kipitid's profile never shows old hikes to anyone new.** An account signed in before the first sync, or
     linked, has a profile of its own until kipitid's replaces it (`profile_owed_at`, also what 1.6.0 left for
     profiles it couldn't push); the link takes the profile kipitid's sync last pulled, and the next one that comes
-    counts too. When kipitid's visibility is wider, the account's hikes, and its part in the hikes it is tagged on,
+    counts too, for the hikes and tags from before the link only. When kipitid's visibility is wider, the account's hikes, and its part in the hikes it is tagged on,
     are capped at the account's visibility (`hikes.visibility`, `hike_participants.visibility`), in the same
     transaction; the same or narrower, nothing is capped. A cap only narrows: a hike shows through each of its people
     (owner, tagged) as far as both that person's visibility and the cap through them allow, so narrowing at kipitid

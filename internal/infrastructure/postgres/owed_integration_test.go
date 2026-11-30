@@ -80,9 +80,9 @@ func tag(t *testing.T, db *gorm.DB, hike string, user uuid.UUID) {
 }
 
 // The first profile kipitid's sync brings for an account that owed it its own (signed in before the first sync, or
-// linked) caps its hikes, and its part in those it is tagged on, at the account's visibility when kipitid's is
-// wider, a cap they had already only narrowing; when kipitid's is the same or narrower, nothing is capped. Later
-// profiles cap nothing, and a language kipitid has none of stays.
+// linked) caps its hikes from before, and its part in those it was tagged on before, at the account's visibility when
+// kipitid's is wider, a cap they had already only narrowing; when kipitid's is the same or narrower, nothing is
+// capped. Later profiles cap nothing, and a language kipitid has none of stays.
 func TestPeopleFirstProfileKeepsHikes(t *testing.T) {
 	ctx := context.Background()
 	p, issuer := people(t)
@@ -96,6 +96,9 @@ func TestPeopleFirstProfileKeepsHikes(t *testing.T) {
 		return u
 	}
 	ana, bo := account(social.VisibilityPrivate), account(social.VisibilityFriends)
+	followed, capped, boHike := newHike(t, p.db, ana.ID.String()), newHike(t, p.db, ana.ID.String()), newHike(t, p.db, bo.ID.String())
+	p.db.Model(&HikeModel{}).Where("id = ?", capped).Update("visibility", "public")
+	tag(t, p.db, boHike, ana.ID)
 	if err := p.OweProfiles(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -106,10 +109,7 @@ func TestPeopleFirstProfileKeepsHikes(t *testing.T) {
 	if err := p.OweProfiles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	followed, capped, boHike, cyHike := newHike(t, p.db, ana.ID.String()), newHike(t, p.db, ana.ID.String()),
-		newHike(t, p.db, bo.ID.String()), newHike(t, p.db, cy.ID.String())
-	p.db.Model(&HikeModel{}).Where("id = ?", capped).Update("visibility", "public")
-	tag(t, p.db, cyHike, ana.ID)
+	afterMark, cyHike := newHike(t, p.db, ana.ID.String()), newHike(t, p.db, cy.ID.String())
 	tag(t, p.db, boHike, cy.ID)
 
 	upsert := func(u *domain.User, v social.Visibility) {
@@ -121,13 +121,13 @@ func TestPeopleFirstProfileKeepsHikes(t *testing.T) {
 	upsert(ana, social.VisibilityFriends)
 	upsert(bo, social.VisibilityPrivate)
 	upsert(cy, social.VisibilityPublic)
-	for id, want := range map[string]social.Visibility{followed: social.VisibilityPrivate, capped: social.VisibilityPrivate, boHike: "", cyHike: ""} {
+	for id, want := range map[string]social.Visibility{followed: social.VisibilityPrivate, capped: social.VisibilityPrivate, afterMark: "", boHike: "", cyHike: ""} {
 		if got := hikeVisibility(t, p, id); got != want {
 			t.Errorf("hike %s: %q, want %q", id, got, want)
 		}
 	}
-	if got := tagVisibility(t, p, cyHike, ana.ID); got != social.VisibilityPrivate {
-		t.Errorf("Ana's tag on Cy's hike: %q", got)
+	if got := tagVisibility(t, p, boHike, ana.ID); got != social.VisibilityPrivate {
+		t.Errorf("Ana's tag on Bo's hike: %q", got)
 	}
 	if got := tagVisibility(t, p, boHike, cy.ID); got != "" {
 		t.Errorf("Cy's tag on Bo's hike: %q", got)
@@ -185,16 +185,22 @@ func TestUserLinkKeepsHikes(t *testing.T) {
 		}
 	}
 
-	// Kipitid's person was the same as the account when pulled, but is public by now: its next profile caps.
+	// Kipitid's person was the same as the account when pulled, but is public by now: its next profile caps what came
+	// before the link, not the hikes and tags since, which showed as kipitid's already.
 	l, err := link(social.VisibilityFriends, social.VisibilityFriends)
 	if err != nil {
 		t.Fatal(err)
 	}
+	since, otherSince := newHike(t, p.db, l.id.String()), newHike(t, p.db, p.person(t, "Other").ID.String())
+	tag(t, p.db, otherSince, l.id)
 	if err := p.UpsertUser(ctx, client.User{Subject: l.subject, Name: "Person", Visibility: social.VisibilityPublic}); err != nil {
 		t.Fatal(err)
 	}
 	if got, tagged := hikeVisibility(t, p, l.hike), tagVisibility(t, p, other, l.id); got != social.VisibilityFriends || tagged != social.VisibilityFriends {
 		t.Errorf("stale person: %q, tagged %q", got, tagged)
+	}
+	if got, tagged := hikeVisibility(t, p, since), tagVisibility(t, p, otherSince, l.id); got != "" || tagged != "" {
+		t.Errorf("since the link: %q, tagged %q", got, tagged)
 	}
 
 	// A link that fails changes no hike.
