@@ -89,8 +89,8 @@ func TestAPIKipitidLink(t *testing.T) {
 	again.visit(kipitid.StartPath)
 	var profile struct{ Visibility string }
 	again.do(http.MethodGet, "/api/auth/me", nil, &profile, http.StatusOK)
-	// Her profile from before went to kipitid before its own could replace it: still private.
-	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityPrivate || profile.Visibility != "private" {
+	// Her profile is kipitid's from the link on: kipitrek sends none.
+	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityFriends || profile.Visibility != "friends" {
 		t.Errorf("kipitid has %+v, kipitrek %+v", u, profile)
 	}
 }

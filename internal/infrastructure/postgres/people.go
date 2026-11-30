@@ -37,33 +37,10 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	}
 	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
 		Subject: &u.Subject, KipitidBanned: u.Banned, CreatedAt: time.Now()}
-	// An account that owes kipitid its profile keeps its own, and the stricter visibility, until it is pushed.
 	return p.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "issuer"}, {Name: "subject"}},
-		DoUpdates: clause.Set{
-			{Column: clause.Column{Name: "name"}, Value: owedKeeps("name")},
-			{Column: clause.Column{Name: "language"}, Value: owedKeeps("language")},
-			{Column: clause.Column{Name: "visibility"}, Value: gorm.Expr(`CASE WHEN users.profile_owed_at IS NULL
-				OR array_position(?::text[], excluded.visibility) < array_position(?::text[], users.visibility)
-				THEN excluded.visibility ELSE users.visibility END`, visibilities, visibilities)},
-			{Column: clause.Column{Name: "kipitid_banned"}, Value: gorm.Expr("excluded.kipitid_banned")},
-		},
+		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "visibility", "language", "kipitid_banned"}),
 	}).Create(&m).Error
-}
-
-// visibilities is every visibility, the strictest first.
-const visibilities = "{private,friends,public}"
-
-func owedKeeps(column string) clause.Expr {
-	return gorm.Expr(fmt.Sprintf("CASE WHEN users.profile_owed_at IS NULL THEN excluded.%[1]s ELSE users.%[1]s END", column))
-}
-
-// OweProfiles makes the accounts linked before the first sync (none saved yet) owe kipitid their profile, before
-// anything pulls: the first snapshot would replace it with kipitid's.
-func (p *People) OweProfiles(ctx context.Context) error {
-	return p.db.WithContext(ctx).Exec(`UPDATE users SET profile_owed_at = COALESCE(profile_owed_at, ?)
-		WHERE issuer = ? AND email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`,
-		time.Now(), p.issuer, p.issuer).Error
 }
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
@@ -158,7 +135,7 @@ func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, 
 		}
 		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
 		if owes {
-			set["import_owed_at"], set["profile_owed_at"] = time.Now(), time.Now()
+			set["import_owed_at"] = time.Now()
 		}
 		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).Updates(set)
 		if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
@@ -195,8 +172,9 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
 			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
-		// The person's bans, kipitid's and an admin's here, and their sign-out everywhere are the account's from now on.
-		`UPDATE users t SET kipitid_banned = f.kipitid_banned,
+		// The person's profile and bans, kipitid's and an admin's here, and their sign-out everywhere are the account's
+		// from now on: the profile is kipitid's, edited there.
+		`UPDATE users t SET name = f.name, visibility = f.visibility, language = f.language, kipitid_banned = f.kipitid_banned,
 			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
 			banned_at = COALESCE(t.banned_at, f.banned_at),
 			ban_reason = CASE WHEN t.banned_at IS NULL THEN f.ban_reason ELSE t.ban_reason END
@@ -213,12 +191,12 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 }
 
 func (r *UserRepository) Settled(ctx context.Context, id uuid.UUID) error {
-	return r.update(ctx, id, map[string]any{"import_owed_at": nil, "profile_owed_at": nil})
+	return r.update(ctx, id, map[string]any{"import_owed_at": nil})
 }
 
 func (r *UserRepository) ListOwed(ctx context.Context) ([]domain.User, error) {
 	var ms []UserModel
-	if err := r.db.WithContext(ctx).Find(&ms, "import_owed_at IS NOT NULL OR profile_owed_at IS NOT NULL").Error; err != nil {
+	if err := r.db.WithContext(ctx).Find(&ms, "import_owed_at IS NOT NULL").Error; err != nil {
 		return nil, err
 	}
 	out := make([]domain.User, len(ms))

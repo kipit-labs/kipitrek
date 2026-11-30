@@ -73,21 +73,20 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
     "Not on kipitrek yet" on their profile and in the admin panel, and can be asked as friends by the ID in their
     profile link. Their first sign-in makes them on kipitrek, as the same user.
-  - **Friend buttons and profile settings** (name, language, visibility) go to kipitid, as the acting user, and the
-    app pulls before answering, so the change shows at once; the sync is the only writer of `friendships`. kipitid
-    unreachable is `503` `code: oidc_unavailable`, a refusal `502` `code: kipitid_refused`. An account made here and not
-    linked keeps its own profile, and has no friend buttons (`404`), except to end a friendship from before, which
-    kipitid doesn't hold (either side can).
-  - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges.
-    Their profiles from before (name, language, visibility) are pushed at start, and linking an account pushes its
-    profile too, before its friendships and before any session: until kipitid has it, its sync keeps the account's
-    name and language and the stricter of the two visibilities, so it never shows anyone to more people than they
-    chose. What kipitid couldn't take is pushed at the account's next sign-in, or the next start.
+  - **Friend buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
+    once; the sync is the only writer of `friendships`. kipitid unreachable is `503` `code: oidc_unavailable`, a
+    refusal `502` `code: kipitid_refused`.
+  - **The profile** (name, language, visibility) is edited on kipitid's account page (`<issuer>/account`), for every
+    app, and comes only from the sync: Settings link there, and `PATCH /api/me` is `404` for an account kipitid signs
+    in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
+    friendship from before, which kipitid doesn't hold (either side can).
+  - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges,
+    and gives them kipitid's profile.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
-    person (their friendships and tags move to the account, theirs winning where accepted, and an admin's ban on
-    them holds). If kipitid can't take
+    person (their profile, friendships and tags move to the account, theirs winning where accepted, and an admin's
+    ban on them holds). If kipitid can't take
     them, the account stays linked (its password and sessions gone) but no session starts (`503`) until it has: the
-    retry, or any later sign-in at kipitid, pushes the account's friendships as the sync left them, so one removed at
+    retry, any later sign-in at kipitid, or the next start, pushes the account's friendships as the sync left them, so one removed at
     kipitid meanwhile stays removed.
   - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
     next pull. The ban and the time of the sign-out are kept: no session starts while banned, nor from a sign-in at
@@ -188,7 +187,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | POST | `/api/auth/oidc/link` | `{password}` of the account with that email: links it to the provider and sets the `session` cookie; `401` `code: invalid_credentials` keeps it waiting. Limited per IP and per account, with password sign-ins |
 | DELETE | `/api/auth/oidc/link` | don't link: forgets the waiting sign-in |
 | GET | `/api/auth/me` | current user (`name`, `visibility`, `createdAt`, `atProvider` when the provider signs it in) |
-| PATCH | `/api/me` | `{name}` to set the display name (empty clears it), `{visibility}` to set who sees your hikes |
+| PATCH | `/api/me` | `{name}` to set the display name (empty clears it), `{visibility}` to set who sees your hikes, `{language}`; `404` for an account kipitid signs in, whose profile is edited at kipitid |
 | GET | `/api/me/sessions` | your live sessions (`id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current`), most recently used first |
 | DELETE | `/api/me/sessions/{id}` | sign out one of your other devices; the current session is refused |
 | DELETE | `/api/me/sessions` | sign out every device but this one |

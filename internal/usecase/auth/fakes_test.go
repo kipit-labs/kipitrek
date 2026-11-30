@@ -57,7 +57,7 @@ func (f *fakeUsers) LinkSubject(_ context.Context, id uuid.UUID, issuer, subject
 	if _, err := f.GetBySubject(context.Background(), issuer, subject); err == nil || u.Subject != "" {
 		return domain.ErrConflict
 	}
-	u.Issuer, u.Subject, u.PasswordHash, u.ImportOwed, u.ProfileOwed = issuer, subject, "", owes, owes
+	u.Issuer, u.Subject, u.PasswordHash, u.ImportOwed = issuer, subject, "", owes
 	return nil
 }
 
@@ -66,14 +66,14 @@ func (f *fakeUsers) Settled(_ context.Context, id uuid.UUID) error {
 	if !ok {
 		return domain.ErrNotFound
 	}
-	u.ImportOwed, u.ProfileOwed = false, false
+	u.ImportOwed = false
 	return nil
 }
 
 func (f *fakeUsers) ListOwed(context.Context) ([]domain.User, error) {
 	var out []domain.User
 	for _, u := range f.byID {
-		if u.ImportOwed || u.ProfileOwed {
+		if u.ImportOwed {
 			out = append(out, *u)
 		}
 	}
@@ -374,23 +374,15 @@ type testEnv struct {
 	verifications *fakeVerifications
 	resets        *fakeResets
 	mailer        *fakeMailer
-	kipitid       *fakeKipitid // when connected (newKipitidEnv)
 }
 
-// fakeKipitid is kipitid as what a linked account owes it: linked stands for Linked, and pushed records the
-// profiles pushed.
+// fakeKipitid is kipitid as what a linked account owes it: linked stands for Linked.
 type fakeKipitid struct {
 	linked func(ctx context.Context, userID uuid.UUID) error
-	pushed []domain.User
 }
 
 func (k *fakeKipitid) Linked(ctx context.Context, userID uuid.UUID) error {
 	return k.linked(ctx, userID)
-}
-
-func (k *fakeKipitid) PushProfile(_ context.Context, u *domain.User) error {
-	k.pushed = append(k.pushed, *u)
-	return nil
 }
 
 func newTestEnv(t *testing.T) *testEnv {

@@ -200,48 +200,6 @@ func TestAPIKipitidFirstSyncKeepsRequester(t *testing.T) {
 	}
 }
 
-// The accounts linked before kipitrek pulled from kipitid keep their profile: the first sync doesn't replace it, nor
-// widen who sees them, and the start pushes it to kipitid, which has it from then on.
-func TestAPIKipitidFirstSyncKeepsProfiles(t *testing.T) {
-	a, k := connected(t)
-	ctx := context.Background()
-	anaAt := person(k, "Ana at kipitid")
-	ana := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: "Ana", Language: domain.LanguageFrench,
-		Visibility: social.VisibilityPrivate, Issuer: k.URL, Subject: anaAt.Subject, CreatedAt: time.Now()}
-	// A name kipitid finds too long (over 80): its visibility still goes.
-	boAt := person(k, "Bo at kipitid")
-	bo := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: strings.Repeat("b", 90),
-		Visibility: social.VisibilityPrivate, Issuer: k.URL, Subject: boAt.Subject, CreatedAt: time.Now()}
-	users := postgres.NewUserRepository(a.db)
-	for _, u := range []*domain.User{ana, bo} {
-		if err := users.Create(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := a.app.people.OweProfiles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	a.sync(t) // before the push: kipitid unreachable at start
-	if got, _ := users.GetByID(ctx, ana.ID); got.Name != "Ana" || got.Visibility != social.VisibilityPrivate || got.Language != domain.LanguageFrench {
-		t.Errorf("after the first sync: %+v", got)
-	}
-	if err := a.app.auth.SettleOwed(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if u, _ := k.User(anaAt.Subject); u.Name != "Ana" || u.Visibility != social.VisibilityPrivate || u.Language != "fr" {
-		t.Errorf("kipitid has %+v", u)
-	}
-	if u, _ := k.User(boAt.Subject); u.Name != "Bo at kipitid" || u.Visibility != social.VisibilityPrivate {
-		t.Errorf("kipitid has %+v", u)
-	}
-	anaAt.Name, anaAt.Visibility = "Ana K", social.VisibilityPublic
-	k.SetUser(anaAt)
-	a.sync(t)
-	if got, _ := users.GetByID(ctx, ana.ID); got.Name != "Ana K" || got.Visibility != social.VisibilityPublic || got.ProfileOwed {
-		t.Errorf("kipitid's change once pushed: %+v", got)
-	}
-}
-
 // Friend buttons go to kipitid, and the app pulls before it answers: both sides see the change at once. Someone
 // not on kipitrek yet can be asked too, by the id their profile link has.
 func TestAPIKipitidFriends(t *testing.T) {
@@ -353,24 +311,24 @@ func TestAPIKipitidDeletedInSnapshot(t *testing.T) {
 	bo.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
 }
 
-// The profile is kipitid's: the settings change it there and read it back at once, kipitrek's checks first; a change
+// The profile is kipitid's, edited on its account page: kipitrek has no profile settings for it (404), and a change
 // made at kipitid comes with the next pull.
 func TestAPIKipitidProfile(t *testing.T) {
 	a, k := connected(t)
 	anaAt := person(k, "Ana")
 	ana := a.join(t, k, anaAt)
-	var me struct{ Name, Visibility, Language string }
-	ana.do(http.MethodPatch, "/api/me", map[string]string{"name": "Ana K", "visibility": "public", "language": "fr"}, &me, http.StatusOK)
-	if me.Name != "Ana K" || me.Visibility != "public" || me.Language != "fr" {
-		t.Errorf("read back %+v", me)
+	for _, change := range []map[string]string{{"name": "Ana K"}, {"visibility": "public"}, {"language": "fr"}} {
+		if code := ana.errorCode(http.MethodPatch, "/api/me", change, http.StatusNotFound); code != "not_found" {
+			t.Errorf("%v: %q", change, code)
+		}
 	}
-	if u, _ := k.User(anaAt.Subject); u.Name != "Ana K" || u.Visibility != social.VisibilityPublic || u.Language != "fr" {
+	if u, _ := k.User(anaAt.Subject); u.Name != "Ana" || u.Visibility != social.VisibilityFriends || u.Language != "" {
 		t.Errorf("kipitid has %+v", u)
 	}
-	if code := ana.errorCode(http.MethodPatch, "/api/me", map[string]string{"name": strings.Repeat("a", 101)}, http.StatusBadRequest); code != "too_long" {
-		t.Errorf("a long name: %q", code)
-	}
+	// An account made here and not linked keeps its own.
+	a.signUp(t).do(http.MethodPatch, "/api/me", map[string]string{"name": "Bo"}, nil, http.StatusOK)
 
+	var me struct{ Name, Visibility, Language string }
 	anaAt.Name, anaAt.Visibility = "Ana at kipitid", social.VisibilityPrivate
 	k.SetUser(anaAt)
 	a.sync(t)

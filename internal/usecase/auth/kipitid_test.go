@@ -16,8 +16,7 @@ import (
 func newKipitidEnv(t *testing.T, linked func(ctx context.Context, userID uuid.UUID) error) *testEnv {
 	t.Helper()
 	e := newOIDCEnv(t, false)
-	e.kipitid = &fakeKipitid{linked: linked}
-	e.svc.ConnectKipitid(e.kipitid)
+	e.svc.ConnectKipitid(&fakeKipitid{linked: linked})
 	if !e.svc.Kipitid() {
 		t.Fatal("not connected")
 	}
@@ -192,25 +191,7 @@ func TestPeopleDontCloseRegistration(t *testing.T) {
 	}
 }
 
-// Linking pushes the account's profile to kipitid before its own can replace it: a private account stays private.
-func TestLinkOIDCPushesProfile(t *testing.T) {
-	ctx := context.Background()
-	e := newKipitidEnv(t, func(context.Context, uuid.UUID) error { return nil })
-	u := e.registerVerified(t, "ana@example.com", "password123")
-	u.Name, u.Visibility = "Ana K", social.VisibilityPrivate
-	if _, _, err := e.svc.LinkOIDC(ctx, ana, "password123"); err != nil {
-		t.Fatal(err)
-	}
-	if len(e.kipitid.pushed) != 1 || e.kipitid.pushed[0].Name != "Ana K" || e.kipitid.pushed[0].Visibility != social.VisibilityPrivate {
-		t.Errorf("pushed %+v", e.kipitid.pushed)
-	}
-	if u.ProfileOwed || u.ImportOwed {
-		t.Errorf("still owed: %+v", u)
-	}
-}
-
-// What the accounts linked before the first sync owe is pushed at start: their profile, not their friendships,
-// which the first sync pushes.
+// What the accounts linked owe is pushed at start too: the friendships kipitid couldn't take at the link.
 func TestSettleOwed(t *testing.T) {
 	ctx := context.Background()
 	var linked []uuid.UUID
@@ -218,16 +199,15 @@ func TestSettleOwed(t *testing.T) {
 		linked = append(linked, id)
 		return nil
 	})
-	ana := &domain.User{ID: uuid.New(), Email: "ana@example.com", Issuer: issuer, Subject: "sub-ana", ProfileOwed: true}
 	bo := &domain.User{ID: uuid.New(), Email: "bo@example.com", Issuer: issuer, Subject: "sub-bo"}
-	cy := &domain.User{ID: uuid.New(), Email: "cy@example.com", Issuer: issuer, Subject: "sub-cy", ProfileOwed: true, ImportOwed: true}
-	for _, u := range []*domain.User{ana, bo, cy} {
+	cy := &domain.User{ID: uuid.New(), Email: "cy@example.com", Issuer: issuer, Subject: "sub-cy", ImportOwed: true}
+	for _, u := range []*domain.User{bo, cy} {
 		e.users.byID[u.ID] = u
 	}
 	if err := e.svc.SettleOwed(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.kipitid.pushed) != 2 || len(linked) != 1 || linked[0] != cy.ID || ana.ProfileOwed || cy.ProfileOwed || cy.ImportOwed {
-		t.Errorf("pushed %d profiles, linked %v", len(e.kipitid.pushed), linked)
+	if len(linked) != 1 || linked[0] != cy.ID || cy.ImportOwed {
+		t.Errorf("linked %v, Cy %+v", linked, cy)
 	}
 }
