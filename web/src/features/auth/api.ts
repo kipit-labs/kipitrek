@@ -48,6 +48,11 @@ export function providerHost(issuer: string) {
   return new URL(issuer).host
 }
 
+/** kipitid's account page, under its issuer: where its accounts edit their profile, password and passkeys. */
+export function providerAccount(issuer: string) {
+  return new URL('account', issuer.endsWith('/') ? issuer : `${issuer}/`).href
+}
+
 /** The provider's sign-in waiting in this browser to be linked to the account with email. */
 export function fetchPendingLink() {
   return api<{ email: string }>('/auth/oidc/link')

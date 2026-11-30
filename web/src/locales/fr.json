@@ -100,7 +100,9 @@
     },
     "languageDescription": "Utilisée aussi pour les e-mails que nous vous envoyons.",
     "passwordAtProvider": "Vous vous connectez avec votre fournisseur de connexion, qui garde votre mot de passe et vos clés d'accès.",
-    "manageAtProvider": "Gérer sur {{provider}}"
+    "manageAtProvider": "Gérer sur {{provider}}",
+    "profileAtKipitid": "Votre nom, votre langue et qui voit vos randonnées se règlent sur votre compte {{provider}}, pour toutes les applis où vous vous connectez avec.",
+    "profileAndAccount": "Profil et compte"
   },
   "deleteAccount": {
     "trigger": "Supprimer mon compte",

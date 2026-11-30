@@ -23,6 +23,7 @@ import { displayName } from './displayName'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { settingsSections } from './settingsSections'
 import { ThemeSwitcher } from './ThemeSwitcher'
+import { useKipitidAccount } from './useKipitidAccount'
 
 const itemClass = 'gap-2 px-2 py-2'
 
@@ -31,6 +32,8 @@ export function NavUser() {
   const me = useMe()
   const logout = useLogout()
   const { isMobile, setOpenMobile } = useSidebar()
+  // kipitid's accounts pick their language on its account page.
+  const languageHere = !useKipitidAccount()
 
   if (!me.data) return null
   const user = me.data
@@ -99,11 +102,13 @@ export function NavUser() {
                 {t('nav.theme')}
                 <ThemeSwitcher className="ml-auto" />
               </div>
-              <div className="flex items-center gap-2 px-2 py-1 text-sm">
-                <Languages className="text-muted-foreground size-4" />
-                {t('nav.language')}
-                <LanguageSwitcher className="ml-auto" />
-              </div>
+              {languageHere && (
+                <div className="flex items-center gap-2 px-2 py-1 text-sm">
+                  <Languages className="text-muted-foreground size-4" />
+                  {t('nav.language')}
+                  <LanguageSwitcher className="ml-auto" />
+                </div>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" className={itemClass} onClick={() => logout.mutate()}>

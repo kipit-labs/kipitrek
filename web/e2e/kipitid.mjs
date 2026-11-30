@@ -93,6 +93,15 @@ export function kipitidWorld(appURL, client) {
         await pulled(event('user.deleted', subject))
         return json(res, 204), true
       }
+      if (url.pathname === '/test/profile' && req.method === 'POST') {
+        // A change on kipitid's account page, answered once the app pulled it.
+        const { subject, ...change } = await read(req)
+        const u = users.get(subject)
+        if (!u) return fail(res, 404, 'unknown_user'), true
+        Object.assign(u, change)
+        await pulled(upserted(u))
+        return json(res, 204), true
+      }
       if (!url.pathname.startsWith('/api/v1/')) return false
       const auth = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString()
       if (auth !== `${client.id}:${client.secret}`) return fail(res, 401, 'invalid_client'), true
@@ -122,13 +131,6 @@ export function kipitidWorld(appURL, client) {
       }
       if (path === '/friendships' && req.method === 'DELETE') {
         return (removeFriendship(body.from, body.to) ? json(res, 204) : fail(res, 404, 'not_found')), true
-      }
-      if (path.startsWith('/users/') && req.method === 'PATCH') {
-        const u = users.get(decodeURIComponent(path.slice('/users/'.length)))
-        if (!u) return fail(res, 404, 'unknown_user'), true
-        for (const f of ['name', 'language', 'unit', 'visibility']) if (body[f] !== undefined) u[f] = body[f]
-        upserted(u)
-        return json(res, 200, u), true
       }
       if (path === '/import/friendships' && req.method === 'POST') {
         let merged = 0

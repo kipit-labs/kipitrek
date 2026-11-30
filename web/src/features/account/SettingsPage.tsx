@@ -26,6 +26,7 @@ import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { displayName } from './displayName'
 import { settingsSections } from './settingsSections'
 import { useUpdateAccount } from './useAccount'
+import { useKipitidAccount } from './useKipitidAccount'
 import { useSetLanguage } from './useLanguage'
 import { themes } from './themes'
 
@@ -33,6 +34,9 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const { section = 'profile' } = useParams()
   const me = useMe()
+  // Known before the profile shows: kipitid's accounts edit it there.
+  const config = useConfig()
+  const kipitidAccount = useKipitidAccount()
   const current = settingsSections.find((s) => s.value === section)
   if (!current) return <Navigate to="/settings" replace />
 
@@ -45,16 +49,19 @@ export function SettingsPage() {
       </PageHeader>
       <div className="flex min-h-0 flex-1 flex-col">
         <main className="flex-1 overflow-y-auto">
-          {me.data && (
+          {me.data && !config.isPending && (
             <div className="mx-auto max-w-2xl space-y-4 p-4">
               <h1 className="sr-only">{t(`settings.sections.${current.value}`)}</h1>
-              {current.value === 'profile' && (
-                <>
-                  {/* Keyed so the form resets if the saved name changes elsewhere. */}
-                  <DetailsCard key={me.data.name} user={me.data} />
-                  <VisibilityCard user={me.data} />
-                </>
-              )}
+              {current.value === 'profile' &&
+                (kipitidAccount ? (
+                  <ProfileAtKipitidCard user={me.data} account={kipitidAccount} />
+                ) : (
+                  <>
+                    {/* Keyed so the form resets if the saved name changes elsewhere. */}
+                    <DetailsCard key={me.data.name} user={me.data} />
+                    <VisibilityCard user={me.data} />
+                  </>
+                ))}
               {current.value === 'security' && (
                 <>
                   {me.data.atProvider ? <PasswordAtProviderCard /> : <PasswordCard user={me.data} />}
@@ -64,7 +71,7 @@ export function SettingsPage() {
               {current.value === 'preferences' && (
                 <>
                   <ThemeCard />
-                  <LanguageCard />
+                  {!kipitidAccount && <LanguageCard />}
                 </>
               )}
               {current.value === 'account' && (
@@ -154,6 +161,39 @@ function DetailsCard({ user }: { user: User }) {
           </Button>
         </CardFooter>
       </form>
+    </Card>
+  )
+}
+
+/** kipitid's accounts have their profile on kipitid's account page, for every app: this one shows it and links there. */
+function ProfileAtKipitidCard({ user, account }: { user: User; account: string }) {
+  const { t } = useTranslation()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('settings.profile')}</CardTitle>
+        <CardDescription>{t('settings.profileAtKipitid', { provider: new URL(account).host })}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex items-center gap-4">
+        <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="size-16 shrink-0" />
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate font-medium">{displayName(user)}</p>
+          <p className="text-muted-foreground truncate text-sm">{user.email}</p>
+          <p className="text-muted-foreground text-sm">{t('settings.memberSince', { date: formatDate(user.createdAt) })}</p>
+        </div>
+      </CardContent>
+      <CardFooter className="flex-wrap justify-end gap-2">
+        {/* Stacked full width on phones, where they don't fit side by side. */}
+        <Button asChild variant="outline" className="max-sm:w-full">
+          <Link to={`/u/${user.id}`}>{t('settings.viewProfile')}</Link>
+        </Button>
+        <Button asChild className="max-sm:w-full">
+          <a href={account}>
+            <ExternalLink />
+            {t('settings.profileAndAccount')}
+          </a>
+        </Button>
+      </CardFooter>
     </Card>
   )
 }
