@@ -304,14 +304,14 @@ WHERE h1.id = @hike
         ST_Transform(ST_Force2D(ST_Simplify(h2.geom, 0.0001)), 3857)
       ) * cos(radians((h1.min_lat + h1.max_lat) / 2)) <= @max`
 
-// feedHikes selects the done hikes of friends who share their hikes, and
-// those the user was tagged on, excluding the user's own.
+// feedHikes selects the done hikes friends share (their own visibility, or else
+// their owner's), and those the user was tagged on, excluding the user's own.
 const feedHikes = `NOT planned AND user_id <> @user AND (
   user_id IN (
     SELECT u.id FROM friendships f
     JOIN users u ON u.id = CASE WHEN f.requester_id = @user THEN f.addressee_id ELSE f.requester_id END
     WHERE f.accepted_at IS NOT NULL AND @user IN (f.requester_id, f.addressee_id)
-      AND u.visibility IN ('friends', 'public'))
+      AND COALESCE(hikes.visibility, u.visibility) IN ('friends', 'public'))
   OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user))`
 
 const feedSortKey = "COALESCE(started_at, created_at)"

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 )
 
 // Point is a WGS84 position. Ele is 0 when the source has no elevation.
@@ -62,6 +63,9 @@ type Hike struct {
 	Planned bool
 	// Labels are the owner's free-form labels, lowercase and sorted.
 	Labels []string
+	// Visibility is the hike's own, "" when it follows its owner's: set only to keep a hike from showing to more
+	// people when kipitid's profile replaces the owner's (UserRepository.LinkSubject, People.UpsertUser).
+	Visibility social.Visibility
 	HikeDerived
 	// DerivedVersion is the version of the code that computed HikeDerived;
 	// hikes below the current version are recomputed in the background.
@@ -96,9 +100,11 @@ type HikeUpdate struct {
 
 // HikeTrack is a lightweight, possibly simplified geometry for map display.
 type HikeTrack struct {
-	ID       uuid.UUID
-	Name     string
-	Segments []Segment
+	ID   uuid.UUID
+	Name string
+	// Visibility is the hike's own, as Hike.Visibility.
+	Visibility social.Visibility
+	Segments   []Segment
 }
 
 type HikeRepository interface {

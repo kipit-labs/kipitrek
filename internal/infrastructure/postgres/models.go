@@ -30,9 +30,10 @@ type UserModel struct {
 	// KipitidBanned and SessionsRevokedAt are kipitid's ban and last sign-out everywhere of the person.
 	KipitidBanned     bool `gorm:"not null;default:false"`
 	SessionsRevokedAt *time.Time
-	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships.
-	ImportOwedAt *time.Time
-	CreatedAt    time.Time `gorm:"not null"`
+	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships;
+	// ProfileOwedAt is set while its profile is still its own from before kipitid's (domain.User.ProfileOwed).
+	ImportOwedAt, ProfileOwedAt *time.Time
+	CreatedAt                   time.Time `gorm:"not null"`
 }
 
 func (UserModel) TableName() string { return "users" }
@@ -55,6 +56,7 @@ func (m UserModel) toDomain() *domain.User {
 		KipitidBanned:     m.KipitidBanned,
 		SessionsRevokedAt: m.SessionsRevokedAt,
 		ImportOwed:        m.ImportOwedAt != nil,
+		ProfileOwed:       m.ProfileOwedAt != nil,
 		CreatedAt:         m.CreatedAt,
 	}
 }
@@ -175,16 +177,18 @@ func (m PasswordResetModel) toDomain() *domain.PasswordReset {
 }
 
 type HikeModel struct {
-	ID             uuid.UUID             `gorm:"type:uuid;primaryKey"`
-	UserID         uuid.UUID             `gorm:"type:uuid;not null;index"`
-	User           UserModel             `gorm:"constraint:OnDelete:CASCADE"`
-	Name           string                `gorm:"not null"`
-	DistanceM      float64               `gorm:"type:double precision;not null"`
-	ElevationGainM float64               `gorm:"type:double precision;not null"`
-	StartedAt      *time.Time            `gorm:"index"`
-	DurationS      int64                 `gorm:"not null"`
-	Notes          string                `gorm:"not null;default:''"`
-	Planned        bool                  `gorm:"not null;default:false"`
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	UserID         uuid.UUID  `gorm:"type:uuid;not null;index"`
+	User           UserModel  `gorm:"constraint:OnDelete:CASCADE"`
+	Name           string     `gorm:"not null"`
+	DistanceM      float64    `gorm:"type:double precision;not null"`
+	ElevationGainM float64    `gorm:"type:double precision;not null"`
+	StartedAt      *time.Time `gorm:"index"`
+	DurationS      int64      `gorm:"not null"`
+	Notes          string     `gorm:"not null;default:''"`
+	Planned        bool       `gorm:"not null;default:false"`
+	// Visibility is the hike's own; NULL follows its owner's (domain.Hike.Visibility).
+	Visibility     *string
 	Labels         []HikeLabelModel      `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
 	BestEfforts    []HikeBestEffortModel `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
 	Tiles          []HikeTileModel       `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
@@ -280,6 +284,7 @@ func (m HikeModel) toDomain() domain.Hike {
 		DurationS:      m.DurationS,
 		Notes:          m.Notes,
 		Planned:        m.Planned,
+		Visibility:     social.Visibility(deref(m.Visibility)),
 		Labels:         labels,
 		HikeDerived: domain.HikeDerived{
 			ElevationLossM: m.ElevationLossM,

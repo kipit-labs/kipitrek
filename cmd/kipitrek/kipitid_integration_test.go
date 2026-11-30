@@ -200,6 +200,43 @@ func TestAPIKipitidFirstSyncKeepsRequester(t *testing.T) {
 	}
 }
 
+// Accounts signed in at kipitid before kipitrek pulled from it, or whose profile 1.6.0 still owed kipitid
+// (profile_owed_at), take kipitid's profile at the first sync: their hikes from before keep the visibility they had
+// when kipitid's is wider, so the friendships the same sync brings show them to no one new.
+func TestAPIKipitidFirstSyncKeepsHikes(t *testing.T) {
+	a, k := connected(t)
+	ctx := context.Background()
+	boAt, deeAt := person(k, "Bo"), person(k, "Dee")
+	if err := k.Befriend(boAt.Subject, deeAt.Subject, true); err != nil {
+		t.Fatal(err)
+	}
+	dee := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: "Dee", Visibility: social.VisibilityPrivate,
+		Issuer: k.URL, Subject: deeAt.Subject, CreatedAt: time.Now()}
+	if err := postgres.NewUserRepository(a.db).Create(ctx, dee); err != nil {
+		t.Fatal(err)
+	}
+	h := &domain.Hike{ID: uuid.New(), UserID: dee.ID, Name: "Before", CreatedAt: time.Now(),
+		Segments: []domain.Segment{{{Lon: 6, Lat: 45}, {Lon: 6.01, Lat: 45.01}}}}
+	if err := postgres.NewHikeRepository(a.db).Create(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	if err := postgres.NewPeople(a.db, k.URL).OweProfiles(ctx); err != nil { // as the start does
+		t.Fatal(err)
+	}
+	a.sync(t)
+
+	bo := a.join(t, k, boAt)
+	var card struct{ Visibility string }
+	bo.do(http.MethodGet, "/api/social/people/"+dee.ID.String(), nil, &card, http.StatusOK)
+	if card.Visibility != "friends" {
+		t.Errorf("Dee's profile is %q, want kipitid's", card.Visibility)
+	}
+	if list, tracks, feed := seesHikes(bo, dee.ID.String()); len(list)+len(tracks)+len(feed) != 0 {
+		t.Errorf("Bo sees Dee's hikes from before: %v, %v, %v", list, tracks, feed)
+	}
+	bo.do(http.MethodGet, "/api/hikes/"+h.ID.String(), nil, nil, http.StatusNotFound)
+}
+
 // Friend buttons go to kipitid, and the app pulls before it answers: both sides see the change at once. Someone
 // not on kipitrek yet can be asked too, by the id their profile link has.
 func TestAPIKipitidFriends(t *testing.T) {

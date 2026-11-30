@@ -24,8 +24,9 @@ type People struct {
 
 func NewPeople(db *gorm.DB, issuer string) *People { return &People{db: db, issuer: issuer} }
 
-// UpsertUser makes or updates the user of u.Subject; what kipitrek doesn't know (a language, a visibility) is left
-// at its default.
+// UpsertUser makes or updates the user of u.Subject; a visibility kipitrek doesn't know is private, and a language
+// it doesn't know (or none) leaves the user's as it was, none for a new one. The first profile of an account that owed kipitid its
+// own (ProfileOwedAt) keeps the hikes that followed it at the account's visibility when kipitid's is wider.
 func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	lang := domain.Language(u.Language)
 	if !lang.Valid() {
@@ -37,10 +38,44 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	}
 	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
 		Subject: &u.Subject, KipitidBanned: u.Banned, CreatedAt: time.Now()}
-	return p.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
-		DoUpdates: clause.AssignmentColumns([]string{"name", "visibility", "language", "kipitid_banned"}),
-	}).Create(&m).Error
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := keepHikes(tx, "u.issuer = @issuer AND u.subject = @subject AND u.profile_owed_at IS NOT NULL", vis,
+			map[string]any{"issuer": p.issuer, "subject": u.Subject}); err != nil {
+			return err
+		}
+		return tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "issuer"}, {Name: "subject"}},
+			DoUpdates: clause.Set{
+				{Column: clause.Column{Name: "name"}, Value: gorm.Expr("excluded.name")},
+				{Column: clause.Column{Name: "visibility"}, Value: gorm.Expr("excluded.visibility")},
+				{Column: clause.Column{Name: "language"}, Value: gorm.Expr("COALESCE(NULLIF(excluded.language, ''), users.language)")},
+				{Column: clause.Column{Name: "kipitid_banned"}, Value: gorm.Expr("excluded.kipitid_banned")},
+				{Column: clause.Column{Name: "profile_owed_at"}, Value: gorm.Expr("NULL")},
+			},
+		}).Create(&m).Error
+	})
+}
+
+// visibilities is every visibility, the strictest first.
+const visibilities = "{private,friends,public}"
+
+// keepHikes gives the hikes of the users who match who (a condition on u) and follow their visibility that
+// visibility, when v, kipitid's about to replace it, is wider: they show to no one new.
+func keepHikes(tx *gorm.DB, who string, v social.Visibility, args map[string]any) error {
+	args["visibilities"], args["kipitid"] = visibilities, string(v)
+	return tx.Exec(`UPDATE hikes h SET visibility = u.visibility FROM users u
+		WHERE h.user_id = u.id AND h.visibility IS NULL AND `+who+`
+		AND array_position(CAST(@visibilities AS text[]), u.visibility) < array_position(CAST(@visibilities AS text[]), CAST(@kipitid AS text))`,
+		args).Error
+}
+
+// OweProfiles makes the accounts signed in at the issuer before the first sync (none saved yet) owe kipitid their
+// profile, before anything pulls: the first snapshot replaces it, and must keep their hikes from showing to more
+// people (UpsertUser).
+func (p *People) OweProfiles(ctx context.Context) error {
+	return p.db.WithContext(ctx).Exec(`UPDATE users SET profile_owed_at = COALESCE(profile_owed_at, ?)
+		WHERE issuer = ? AND email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`,
+		time.Now(), p.issuer, p.issuer).Error
 }
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
@@ -123,17 +158,24 @@ func (r *UserRepository) Join(ctx context.Context, id uuid.UUID, email string, a
 func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owes bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var person UserModel
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "visibility").
 			First(&person, "issuer = ? AND subject = ? AND email IS NULL", issuer, subject).Error
+		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
 		switch {
 		case err == nil:
+			// The person's profile, kipitid's, replaces the account's.
+			if err := keepHikes(tx, "u.id = @id", social.Visibility(person.Visibility), map[string]any{"id": id}); err != nil {
+				return err
+			}
 			if err := takeOver(tx, person.ID, id); err != nil {
 				return err
 			}
 		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
+		case owes:
+			// Not synced yet: kipitid's profile comes with the person, in UpsertUser.
+			set["profile_owed_at"] = time.Now()
 		}
-		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
 		if owes {
 			set["import_owed_at"] = time.Now()
 		}
@@ -172,9 +214,10 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
 			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
-		// The person's profile and bans, kipitid's and an admin's here, and their sign-out everywhere are the account's
-		// from now on: the profile is kipitid's, edited there.
-		`UPDATE users t SET name = f.name, visibility = f.visibility, language = f.language, kipitid_banned = f.kipitid_banned,
+		// The person's profile (but a language kipitid has none of) and bans, kipitid's and an admin's here, and their
+		// sign-out everywhere are the account's from now on: the profile is kipitid's, edited there.
+		`UPDATE users t SET name = f.name, visibility = f.visibility, language = COALESCE(NULLIF(f.language, ''), t.language),
+			kipitid_banned = f.kipitid_banned,
 			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
 			banned_at = COALESCE(t.banned_at, f.banned_at),
 			ban_reason = CASE WHEN t.banned_at IS NULL THEN f.ban_reason ELSE t.ban_reason END

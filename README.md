@@ -81,7 +81,15 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
     in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
     friendship from before, which kipitid doesn't hold (either side can).
   - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges,
-    and gives them kipitid's profile.
+    and gives them kipitid's profile (a language kipitid has none of stays).
+  - **Taking kipitid's profile never shows old hikes to anyone new.** An account signed in before the first sync,
+    linked, or made at a sign-in kipitid's sync hasn't brought yet, has a profile of its own until kipitid's replaces
+    it (`profile_owed_at`, also what 1.6.0 left for profiles it couldn't push). When kipitid's visibility is wider,
+    the hikes that followed the account's keep it as their own (`hikes.visibility`), in the same transaction; the
+    same or narrower, they keep following it. Hikes from then on follow kipitid's. What the wider profile still shows
+    to its new audience: the profile itself, the hikes from then on, and others' hikes the account is tagged on,
+    which show to whoever may see one of their participants. kipitrek has no per-hike visibility setting yet: kept
+    hikes stay as they are.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
     person (their profile, friendships and tags move to the account, theirs winning where accepted, and an admin's
     ban on them holds). If kipitid can't take
@@ -159,7 +167,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes`, `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes` (`visibility` NULL follows the owner's; set only to keep a hike's from before a link to kipitid), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant; anything else answers 404.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.

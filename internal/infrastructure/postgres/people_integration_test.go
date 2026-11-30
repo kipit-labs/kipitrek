@@ -48,7 +48,7 @@ func TestPeopleUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ana.Name != "Ana K" || ana.Visibility != social.VisibilityPrivate || ana.Language != "" || ana.Email != "" || ana.Joined() {
+	if ana.Name != "Ana K" || ana.Visibility != social.VisibilityPrivate || ana.Language != domain.LanguageFrench || ana.Email != "" || ana.Joined() {
 		t.Errorf("ana = %+v", ana)
 	}
 	if id, err := p.UserID(ctx, sub); err != nil || id != ana.ID.String() {
@@ -310,7 +310,7 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed ||
 		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) ||
 		got.BannedAt == nil || !got.BannedAt.Equal(banned) || got.BanReason != "spam" ||
-		got.Name != "Dee at kipitid" || got.Visibility != social.VisibilityFriends || got.Language != "" {
+		got.Name != "Dee at kipitid" || got.Visibility != social.VisibilityFriends || got.Language != domain.LanguageFrench {
 		t.Errorf("linked = %+v", got)
 	}
 

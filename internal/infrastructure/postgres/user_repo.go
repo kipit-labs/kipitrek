@@ -36,6 +36,9 @@ func (r *UserRepository) Create(ctx context.Context, u *domain.User) error {
 		Subject:         orNull(u.Subject),
 		CreatedAt:       u.CreatedAt,
 	}
+	if u.ProfileOwed {
+		m.ProfileOwedAt = &u.CreatedAt
+	}
 	err := r.db.WithContext(ctx).Create(&m).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return domain.ErrEmailTaken
