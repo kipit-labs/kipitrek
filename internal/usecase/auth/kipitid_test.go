@@ -127,6 +127,42 @@ func TestDeleteAccountLeaves(t *testing.T) {
 	}
 }
 
+// A sign-in that read the user just before the sync stored a ban or a sign-out everywhere, and saved its session
+// after the sync ended the others, stays refused, and goes: lifting the ban doesn't bring it back. One from a sign-in
+// at kipitid since still holds.
+func TestKipitidRevokedSessionRacingTheSync(t *testing.T) {
+	ctx := context.Background()
+	e := newKipitidEnv(t, func(context.Context, uuid.UUID) error { return nil })
+	p := e.person(ana)
+	signedIn := ana
+	signedIn.AuthTime = time.Now().Add(-time.Minute)
+	token, sess, err := e.svc.SignInOIDC(ctx, signedIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoked := signedIn.AuthTime.Add(time.Second) // the ban at kipitid, after the sign-in there
+	p.KipitidBanned, p.SessionsRevokedAt = true, &revoked
+	if _, err := e.svc.Authenticate(ctx, token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("while banned: %v", err)
+	}
+	p.KipitidBanned = false
+	if _, err := e.svc.Authenticate(ctx, token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("once the ban is lifted: %v", err)
+	}
+	if _, kept := e.sessions.byHash[sess.TokenHash]; kept {
+		t.Error("the session stayed")
+	}
+	fresh := ana
+	fresh.AuthTime = time.Now()
+	token, _, err = e.svc.SignInOIDC(ctx, fresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Authenticate(ctx, token); err != nil {
+		t.Errorf("signed in since: %v", err)
+	}
+}
+
 // A ban at kipitid, or a sign-out everywhere after the sign-in, refuses its session, a held link's too: nothing is
 // linked then.
 func TestKipitidRefusesSessions(t *testing.T) {
