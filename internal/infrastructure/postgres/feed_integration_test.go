@@ -85,16 +85,12 @@ func TestListFeed(t *testing.T) {
 }
 
 // The feed filters visibility in SQL: every case of the shared rule runs
-// against it. kipitrek hikes have no visibility of their own, so only the
-// cases that follow the owner's apply.
+// against it, a hike's own visibility (kept at a link to kipitid) included.
 func TestFeedVisibility(t *testing.T) {
 	db, newPerson := socialDB(t)
 	ctx := context.Background()
 	hikes, friends := NewHikeRepository(db), NewFriendshipRepository(db)
 	for _, c := range socialtest.VisibilityCases {
-		if c.Item != "" {
-			continue
-		}
 		owner := newPerson("Owner", c.Owner)
 		viewer := newPerson("Viewer", social.VisibilityPrivate)
 		switch c.Relation {
@@ -115,6 +111,9 @@ func TestFeedVisibility(t *testing.T) {
 			}
 		}
 		h := newHike(t, db, owner)
+		if c.Item != "" {
+			db.Model(&HikeModel{}).Where("id = ?", h).Update("visibility", string(c.Item))
+		}
 		feed, err := hikes.ListFeed(ctx, uuid.MustParse(viewer), nil, 10)
 		if err != nil {
 			t.Fatal(err)

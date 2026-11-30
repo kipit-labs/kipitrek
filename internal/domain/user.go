@@ -57,9 +57,11 @@ type User struct {
 	KipitidBanned     bool
 	SessionsRevokedAt *time.Time
 	// ImportOwed is set while kipitid has yet to take the friendships of an account the link step linked: no session
-	// starts until it has (Linked).
-	ImportOwed bool
-	CreatedAt  time.Time
+	// starts until it has (Linked). ProfileOwed is set while the account's profile is still its own from before
+	// kipitid's: the first one kipitid's sync brings keeps the hikes that followed it from showing to more people
+	// (People.UpsertUser).
+	ImportOwed, ProfileOwed bool
+	CreatedAt               time.Time
 }
 
 // Joined reports whether the user is on kipitrek: false for a person of kipitid's world who never signed in here,
@@ -77,7 +79,8 @@ type UserRepository interface {
 	// subject who isn't on kipitrek (not Joined) is merged into the account instead: their friendships and tags move
 	// to it, theirs winning where accepted, their profile (kipitid's), bans and sign-out everywhere too, and their user
 	// goes. owes sets
-	// ImportOwed in the same write.
+	// ImportOwed in the same write, and either freezes the hikes that followed the account's visibility at it when
+	// the person's (kipitid's) is wider, or, with no person to take over, sets ProfileOwed.
 	LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owes bool) error
 	// Settled clears ImportOwed once kipitid took the account's friendships.
 	Settled(ctx context.Context, id uuid.UUID) error

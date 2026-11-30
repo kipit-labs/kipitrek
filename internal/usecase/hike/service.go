@@ -156,14 +156,6 @@ func (s *Service) MarkDone(ctx context.Context, userID, id uuid.UUID, data []byt
 	return s.hikes.GetByID(ctx, userID, id)
 }
 
-// List returns the hikes owner owns or is tagged on, if viewer may see owner's hikes.
-func (s *Service) List(ctx context.Context, viewer, owner uuid.UUID) ([]domain.Hike, error) {
-	if err := s.authorize(ctx, viewer, owner); err != nil {
-		return nil, err
-	}
-	return s.hikes.ListByUser(ctx, owner)
-}
-
 // Get returns a hike with its participants. Tagging a friend shares the hike
 // with them, so it is visible to whoever can see its owner or a participant.
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, error) {
@@ -206,9 +198,9 @@ func (s *Service) find(ctx context.Context, id uuid.UUID) (*domain.Hike, error) 
 	return h, nil
 }
 
-// socialItem has no visibility of its own: a hike follows its owner's.
+// socialItem is the hike as the social rules see it: with no visibility of its own, it follows its owner's.
 func socialItem(h *domain.Hike) social.Item {
-	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String()}
+	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String(), Visibility: h.Visibility}
 	for _, u := range h.Participants {
 		it.Participants = append(it.Participants, u.ID.String())
 	}
@@ -418,24 +410,6 @@ func (s *Service) Card(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike,
 	return h, segs, nil
 }
 
-// FeedPageSize is how many hikes a page of the activity feed holds.
-const FeedPageSize = 20
-
-// Feed returns a page of friends' recent hikes and those userID was tagged on,
-// after the cursor when set, with the cursor of the next page (nil at the end).
-func (s *Service) Feed(ctx context.Context, userID uuid.UUID, after *domain.FeedCursor) ([]domain.Hike, *domain.FeedCursor, error) {
-	hikes, err := s.hikes.ListFeed(ctx, userID, after, FeedPageSize)
-	if err != nil || len(hikes) < FeedPageSize {
-		return hikes, nil, err
-	}
-	last := hikes[len(hikes)-1]
-	at := last.CreatedAt
-	if last.StartedAt != nil {
-		at = *last.StartedAt
-	}
-	return hikes, &domain.FeedCursor{At: at, ID: last.ID}, nil
-}
-
 // SameRouteDeviationM is how far apart two tracks may stray and still be the same route.
 const SameRouteDeviationM = 200
 
@@ -446,22 +420,6 @@ func (s *Service) Similar(ctx context.Context, viewer, id uuid.UUID) ([]domain.H
 		return nil, err
 	}
 	return s.hikes.ListSimilar(ctx, viewer, id, SameRouteDeviationM)
-}
-
-// Tiles returns the explored tiles of each hike owner owns or is tagged on,
-// if viewer may see owner's hikes.
-func (s *Service) Tiles(ctx context.Context, viewer, owner uuid.UUID) (map[uuid.UUID][]domain.Tile, error) {
-	if err := s.authorize(ctx, viewer, owner); err != nil {
-		return nil, err
-	}
-	return s.hikes.ListTiles(ctx, owner)
-}
-
-func (s *Service) Tracks(ctx context.Context, viewer, owner uuid.UUID) ([]domain.HikeTrack, error) {
-	if err := s.authorize(ctx, viewer, owner); err != nil {
-		return nil, err
-	}
-	return s.hikes.ListTracks(ctx, owner, TrackTolerance)
 }
 
 func countPoints(segs []domain.Segment) int {

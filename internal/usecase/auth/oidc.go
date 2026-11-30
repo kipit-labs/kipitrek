@@ -118,7 +118,9 @@ func (s *Service) createOIDCUser(ctx context.Context, id Identity) (*domain.User
 	}
 	ip := domain.ClientFrom(ctx).IP
 	u := &domain.User{ID: uuid.New(), Email: email, Name: truncateRunes(strings.TrimSpace(id.Name), account.MaxNameLength),
-		Visibility: social.VisibilityPrivate, Issuer: s.oidc.Issuer, Subject: id.Subject, IsAdmin: id.Admin, CreatedAt: s.now()}
+		Visibility: social.VisibilityPrivate, Issuer: s.oidc.Issuer, Subject: id.Subject, IsAdmin: id.Admin, CreatedAt: s.now(),
+		// Connected, kipitid's sync hasn't brought this person yet: its profile, when it does, replaces this one.
+		ProfileOwed: s.kipitid != nil}
 	err = s.users.Create(ctx, u)
 	if errors.Is(err, domain.ErrEmailTaken) {
 		// Signed in twice at once (the other made the user), or the email got an account since.

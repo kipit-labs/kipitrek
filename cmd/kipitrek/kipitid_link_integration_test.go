@@ -216,3 +216,68 @@ func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// seesHikes is the ids of userID's hikes viewer sees: on their profile, on their map, and in viewer's feed.
+func seesHikes(viewer *client, userID string) (list, tracks, feed []string) {
+	viewer.t.Helper()
+	var hikes []hikeJSON
+	viewer.do(http.MethodGet, "/api/users/"+userID+"/hikes", nil, &hikes, http.StatusOK)
+	for _, h := range hikes {
+		list = append(list, h.ID)
+	}
+	var fc struct {
+		Features []struct{ Properties struct{ ID string } }
+	}
+	viewer.do(http.MethodGet, "/api/users/"+userID+"/hikes/tracks", nil, &fc, http.StatusOK)
+	for _, f := range fc.Features {
+		tracks = append(tracks, f.Properties.ID)
+	}
+	var page struct{ Hikes []hikeJSON }
+	viewer.do(http.MethodGet, "/api/feed", nil, &page, http.StatusOK)
+	for _, h := range page.Hikes {
+		feed = append(feed, h.ID)
+	}
+	return list, tracks, feed
+}
+
+// Dee's account here is private; at kipitid she shows to her friends, Bo among them. Linking gives her kipitid's
+// profile, and her hikes from before stay private: Bo sees none of them, only those she uploads from then on.
+func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
+	a, k := connected(t)
+	boAt := person(k, "Bo")
+	bo := a.join(t, k, boAt)
+	dee := a.signUp(t)
+	old := dee.upload("track.gpx", "")
+	deeAt := person(k, "Dee")
+	if err := k.Befriend(boAt.Subject, deeAt.Subject, true); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t)
+
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
+	var me struct{ ID, Visibility string }
+	b.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
+	if me.ID != dee.id || me.Visibility != "friends" {
+		t.Fatalf("linked as %+v", me)
+	}
+
+	if list, tracks, feed := seesHikes(bo, dee.id); len(list)+len(tracks)+len(feed) != 0 {
+		t.Errorf("Bo sees Dee's hikes from before: %v, %v, %v", list, tracks, feed)
+	}
+	bo.do(http.MethodGet, "/api/hikes/"+old.ID, nil, nil, http.StatusNotFound)
+	bo.do(http.MethodPut, "/api/hikes/"+old.ID+"/kudos", nil, nil, http.StatusNotFound)
+
+	added := b.upload("garmin_ext.gpx", "")
+	if list, tracks, feed := seesHikes(bo, dee.id); !slices.Equal(list, []string{added.ID}) ||
+		!slices.Equal(tracks, []string{added.ID}) || !slices.Equal(feed, []string{added.ID}) {
+		t.Errorf("Bo sees %v, %v, %v; want only %s", list, tracks, feed, added.ID)
+	}
+	if list, tracks, _ := seesHikes(b, dee.id); len(list) != 2 || len(tracks) != 2 {
+		t.Errorf("Dee sees %v, %v of her own", list, tracks)
+	}
+}
