@@ -125,7 +125,7 @@ func TestAPIKipitidBanHeldLink(t *testing.T) {
 	deeAt.Banned = true
 	k.SetUser(deeAt)
 	a.sync(t)
-	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusGone); code != "link_expired" {
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != "banned" {
 		t.Errorf("banned while held: %q", code)
 	}
 	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)

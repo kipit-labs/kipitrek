@@ -148,8 +148,18 @@ func TestKipitidRefusesSessions(t *testing.T) {
 	}
 	fresh := ana
 	fresh.AuthTime = revoked.Add(time.Second)
-	if _, _, err := e.svc.SignInOIDC(ctx, fresh); err != nil {
+	token, _, err := e.svc.SignInOIDC(ctx, fresh)
+	if err != nil {
 		t.Errorf("signed in again since: %v", err)
+	}
+	// A ban the sync brings refuses the sessions it didn't end (one racing it); its lifting lets them in again.
+	p.KipitidBanned = true
+	if _, err := e.svc.Authenticate(ctx, token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("session while banned at kipitid: %v", err)
+	}
+	p.KipitidBanned = false
+	if _, err := e.svc.Authenticate(ctx, token); err != nil {
+		t.Errorf("session once the ban is lifted: %v", err)
 	}
 
 	bo := Identity{Subject: "sub-bo", Email: "bo@example.com", AuthTime: revoked.Add(-time.Minute)}

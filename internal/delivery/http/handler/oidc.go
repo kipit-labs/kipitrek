@@ -91,7 +91,8 @@ func (h *OIDCHandler) LinkKey(r *http.Request) string {
 }
 
 func identity(id client.Identity) auth.Identity {
-	return auth.Identity{Subject: id.Subject, Email: id.Email, Name: id.Name, Admin: id.Admin, IDToken: id.IDToken, AuthTime: id.AuthTime}
+	return auth.Identity{Subject: id.Subject, Email: id.Email, Name: id.Name, Admin: id.Admin, IDToken: id.IDToken, AuthTime: id.AuthTime,
+		SID: id.SID}
 }
 
 // oidcApp is the handler as the client module's App.

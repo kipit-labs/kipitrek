@@ -70,11 +70,11 @@ func TestAPIOIDCLink(t *testing.T) {
 	ana.upload("track.gpx", "")
 
 	var cfg struct {
-		OIDC       string
-		LocalLogin bool
+		OIDC, OIDCClientID string
+		LocalLogin         bool
 	}
 	a.visitor(t).do(http.MethodGet, "/api/config", nil, &cfg, http.StatusOK)
-	if cfg.OIDC != idp.URL || !cfg.LocalLogin {
+	if cfg.OIDC != idp.URL || cfg.OIDCClientID != idp.ClientID || !cfg.LocalLogin {
 		t.Errorf("config = %+v", cfg)
 	}
 

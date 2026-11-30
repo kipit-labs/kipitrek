@@ -128,10 +128,12 @@ type SessionModel struct {
 	// LastUsedAt is nil on sessions from before it was tracked.
 	LastUsedAt *time.Time
 	CreatedAt  time.Time `gorm:"not null"`
-	// IDToken, AuthAt and Admin are what the provider said at a sign-in there; empty for any other.
+	// IDToken, AuthAt, Admin and SID are what the provider said at a sign-in there; empty for any other. Sessions
+	// from before SID was kept have none.
 	IDToken string `gorm:"not null;default:''"`
 	AuthAt  *time.Time
-	Admin   bool `gorm:"not null;default:false"`
+	Admin   bool   `gorm:"not null;default:false"`
+	SID     string `gorm:"column:sid;not null;default:''"`
 }
 
 func (SessionModel) TableName() string { return "sessions" }
@@ -153,6 +155,7 @@ func (m SessionModel) toDomain() *domain.Session {
 		IDToken:    m.IDToken,
 		AuthAt:     m.AuthAt,
 		Admin:      m.Admin,
+		SID:        m.SID,
 	}
 }
 

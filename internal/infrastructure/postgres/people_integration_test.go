@@ -121,7 +121,7 @@ func TestPeopleRevokeSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := p.RevokeSessions(ctx, sub, at); err != nil {
+	if err := p.RevokeSessions(ctx, sub, "", at); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[uuid.UUID]int{ana.ID: 2, bo.ID: 1} {
@@ -130,14 +130,58 @@ func TestPeopleRevokeSessions(t *testing.T) {
 		}
 	}
 	// Kept for the sign-ins to come, the latest of all.
-	if err := p.RevokeSessions(ctx, sub, before); err != nil {
+	if err := p.RevokeSessions(ctx, sub, "", before); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := NewUserRepository(p.db).GetByID(ctx, ana.ID); got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(at) {
 		t.Errorf("revoked at %v, want %v", got.SessionsRevokedAt, at)
 	}
-	if err := p.RevokeSessions(ctx, uuid.NewString(), at); err != nil {
+	if err := p.RevokeSessions(ctx, uuid.NewString(), "", at); err != nil {
 		t.Errorf("revoking nobody: %v", err)
+	}
+}
+
+// Signing out of one kipitid session ends only the sessions made before it from that one, and those that recorded
+// none (from before sids were kept); the person's other kipitid sessions still sign in.
+func TestPeopleRevokeOneSession(t *testing.T) {
+	ctx := context.Background()
+	p, issuer := people(t)
+	sessions := NewSessionRepository(p.db)
+	sub := uuid.NewString()
+	if err := p.UpsertUser(ctx, client.User{Subject: sub, Name: "Ana"}); err != nil {
+		t.Fatal(err)
+	}
+	ana, _ := NewUserRepository(p.db).GetBySubject(ctx, issuer, sub)
+	at := time.Now().Truncate(time.Second)
+	before, after := at.Add(-time.Minute), at.Add(time.Minute)
+	kept := map[string]bool{}
+	for _, s := range []struct {
+		sid     string
+		created time.Time
+		kept    bool
+	}{
+		{"s1", before, false},
+		{"", before, false},
+		{"s2", before, true},
+		{"s1", after, true},
+	} {
+		sess := domain.Session{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: s.created, AuthAt: &s.created,
+			ExpiresAt: at.Add(time.Hour), SID: s.sid}
+		if err := sessions.Create(ctx, &sess); err != nil {
+			t.Fatal(err)
+		}
+		kept[sess.TokenHash] = s.kept
+	}
+	if err := p.RevokeSessions(ctx, sub, "s1", at); err != nil {
+		t.Fatal(err)
+	}
+	for hash, want := range kept {
+		if _, err := sessions.GetByTokenHash(ctx, hash); (err == nil) != want {
+			t.Errorf("session %s: %v, kept %v", hash, err, want)
+		}
+	}
+	if got, _ := NewUserRepository(p.db).GetByID(ctx, ana.ID); got.SessionsRevokedAt != nil {
+		t.Errorf("one session's sign-out kept for every sign-in: %v", got.SessionsRevokedAt)
 	}
 }
 
@@ -285,7 +329,7 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	}
 
 	revoked := time.Now().Truncate(time.Microsecond)
-	if err := p.RevokeSessions(ctx, person.Subject, revoked); err != nil {
+	if err := p.RevokeSessions(ctx, person.Subject, "", revoked); err != nil {
 		t.Fatal(err)
 	}
 	banned := revoked.Add(-time.Hour)

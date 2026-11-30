@@ -34,6 +34,7 @@ type RegistrationSettings interface {
 	EmailEnabled() bool
 	RegistrationOpen(ctx context.Context) (bool, error)
 	OIDCIssuer() string
+	OIDCClientID() string
 	LocalLogin() bool
 	Kipitid() bool
 }
@@ -59,6 +60,7 @@ func (h *AdminHandler) Config(w http.ResponseWriter, r *http.Request) {
 		RegistrationOpen:    open,
 		EmailEnabled:        h.registration.EmailEnabled(),
 		OIDC:                h.registration.OIDCIssuer(),
+		OIDCClientID:        h.registration.OIDCClientID(),
 		LocalLogin:          h.registration.LocalLogin(),
 		Kipitid:             h.registration.Kipitid(),
 	})

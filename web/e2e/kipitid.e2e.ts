@@ -55,7 +55,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
 
   // Her profile is kipitid's: Settings link to its account page, with no profile form or language here.
   await ana.page.goto('/settings')
-  await expect(ana.page.getByRole('link', { name: 'Profile and account' })).toHaveAttribute('href', `${kipitidURL}/account`)
+  await expect(ana.page.getByRole('link', { name: 'Profile and account' })).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
   await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
   await expect(ana.page.getByLabel('Display name')).toHaveCount(0)
   await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toHaveCount(0)

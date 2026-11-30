@@ -8,5 +8,5 @@ import { useConfig, useMe } from '@/features/auth/useAuth'
 export function useKipitidAccount() {
   const config = useConfig().data
   const atProvider = useMe().data?.atProvider
-  return config?.kipitid && config.oidc && atProvider ? providerAccount(config.oidc) : undefined
+  return config?.kipitid && config.oidc && atProvider ? providerAccount(config.oidc, config.oidcClientId) : undefined
 }

@@ -95,16 +95,20 @@ func (p *People) DeleteUser(ctx context.Context, subject string) error {
 }
 
 // RevokeSessions ends the sessions made before before, or from a sign-in at kipitid before it (one held in the link
-// step), and keeps it for the sign-ins to come (domain.User.SessionsRevokedAt).
-func (p *People) RevokeSessions(ctx context.Context, subject string, before time.Time) error {
+// step). With a sid, only those signed in from that kipitid session, and those that recorded none (from before sids
+// were kept, or local ones). With "", all of them, and before is kept for the sign-ins to come
+// (domain.User.SessionsRevokedAt): a sid's isn't, or it would refuse the person's other kipitid sessions.
+func (p *People) RevokeSessions(ctx context.Context, subject, sid string, before time.Time) error {
 	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec(`UPDATE users SET sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, @at), @at)
-			WHERE issuer = @issuer AND subject = @subject`,
-			map[string]any{"at": before, "issuer": p.issuer, "subject": subject}).Error; err != nil {
-			return err
+		args := map[string]any{"at": before, "issuer": p.issuer, "subject": subject, "sid": sid}
+		if sid == "" {
+			if err := tx.Exec(`UPDATE users SET sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, @at), @at)
+				WHERE issuer = @issuer AND subject = @subject`, args).Error; err != nil {
+				return err
+			}
 		}
-		return tx.Exec(`DELETE FROM sessions WHERE (created_at < ? OR auth_at < ?)
-			AND user_id IN (SELECT id FROM users WHERE issuer = ? AND subject = ?)`, before, before, p.issuer, subject).Error
+		return tx.Exec(`DELETE FROM sessions WHERE (created_at < @at OR auth_at < @at) AND (@sid = '' OR sid IN (@sid, ''))
+			AND user_id IN (SELECT id FROM users WHERE issuer = @issuer AND subject = @subject)`, args).Error
 	})
 }
 

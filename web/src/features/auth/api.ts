@@ -32,6 +32,8 @@ export type AppConfig = {
   emailEnabled: boolean
   /** The issuer URL of the provider (kipitid) to sign in at, when there is one. */
   oidc?: string
+  /** The app's client at the provider: kipitid's account page, opened from it, links back here. */
+  oidcClientId?: string
   /** Whether passwords sign in; false when the provider is the only way in. */
   localLogin: boolean
   /** The provider is kipitid: it keeps people, friends and profiles, and deleting an account here leaves kipitrek. */
@@ -48,9 +50,14 @@ export function providerHost(issuer: string) {
   return new URL(issuer).host
 }
 
-/** kipitid's account page, under its issuer: where its accounts edit their profile, password and passkeys. */
-export function providerAccount(issuer: string) {
-  return new URL('account', issuer.endsWith('/') ? issuer : `${issuer}/`).href
+/**
+ * kipitid's account page, under its issuer: where its accounts edit their profile, password and passkeys. Opened from
+ * clientId, it links back to the app.
+ */
+export function providerAccount(issuer: string, clientId?: string) {
+  const url = new URL('account', issuer.endsWith('/') ? issuer : `${issuer}/`)
+  if (clientId) url.searchParams.set('from', clientId)
+  return url.href
 }
 
 /** The provider's sign-in waiting in this browser to be linked to the account with email. */

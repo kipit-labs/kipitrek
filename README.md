@@ -76,8 +76,8 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Friend buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
     once; the sync is the only writer of `friendships`. kipitid unreachable is `503` `code: oidc_unavailable`, a
     refusal `502` `code: kipitid_refused`.
-  - **The profile** (name, language, visibility) is edited on kipitid's account page (`<issuer>/account`), for every
-    app, and comes only from the sync: Settings link there, and `PATCH /api/me` is `404` for an account kipitid signs
+  - **The profile** (name, language, visibility) is edited on kipitid's account page, for every app, and comes only
+    from the sync: Settings link there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404` for an account kipitid signs
     in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
     friendship from before, which kipitid doesn't hold (either side can).
   - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges,
@@ -99,8 +99,14 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
     retry, any later sign-in at kipitid, or the next start, pushes the account's friendships as the sync left them, so one removed at
     kipitid meanwhile stays removed.
   - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
-    next pull. The ban and the time of the sign-out are kept: no session starts while banned, nor from a sign-in at
-    kipitid before the sign-out, one waiting in the link step included (`410` `code: link_expired`, nothing linked). Deleting an account here only leaves kipitrek ("Leave kipitrek"): hikes, tags, kudos, comments and
+    next pull. The ban and the time of the sign-out are kept: no session starts or holds while banned (`403`
+    `code: banned` at sign-in, a held link's included), nor from a sign-in at kipitid before the sign-out, one waiting
+    in the link step included (`410` `code: link_expired`, nothing linked). Lifting the ban lets them sign in again.
+  - **Signed out of one kipitid session** (signing out of kipitid or of another app in one browser, or ending one
+    session from kipitid's list): only the sessions signed in here from that kipitid session end (`sessions.sid`),
+    and those that recorded none (from before kipitrek kept it). The person's other kipitid sessions stay signed in
+    here, and sign in again. A snapshot (the first sync, or kipitid restored) doesn't say which session ended: it ends
+    every session made before the last sign-out. Deleting an account here only leaves kipitrek ("Leave kipitrek"): hikes, tags, kudos, comments and
     sessions go, the person stays, with their friends at kipitid, as not on kipitrek (friendships from before with
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
@@ -169,7 +175,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes` (`visibility` caps how far the hike shows through its owner, NULL for no cap; set only on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, its `sid` (the provider's session it came from, which signing out there ends; empty on sessions from before), and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes` (`visibility` caps how far the hike shows through its owner, NULL for no cap; set only on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant, as far as the cap through that person allows (kudos and comments included); anything else answers 404. A profile lists the hikes that show through that person.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.
@@ -185,7 +191,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, localLogin, kipitid}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set, `kipitid` true when it is kipitid |
+| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, oidcClientId, localLogin, kipitid}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set, `oidcClientId` kipitrek's client there, `kipitid` true when it is kipitid |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
 | POST | `/api/auth/register` | `{email, password}`, emails a verification link; no session until verified; `403` `code: registration_closed` when invite-only. The first account is admin |
 | POST | `/api/auth/login` | `{email, password}`, sets the `session` cookie; `403` `code: email_not_verified` while the email is unverified, emailing a new link if the last one expired; `403` `code: banned` with `reason` for a banned account |

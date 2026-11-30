@@ -18,6 +18,8 @@ import (
 type OIDC struct {
 	// Issuer is the provider's issuer URL, "" when there is none: subjects are unique at it.
 	Issuer string
+	// ClientID is the app's client at the provider, which kipitid's account page links back to.
+	ClientID string
 	// LocalOff turns passwords off: the provider is the only way in, so its bans and sign-outs hold here too.
 	LocalOff bool
 }
@@ -30,6 +32,8 @@ type Identity struct {
 	IDToken string
 	// AuthTime is when the provider last checked who signs in: zero when it doesn't say.
 	AuthTime time.Time
+	// SID is the provider's session this sign-in comes from: signing out of it there ends the app's session.
+	SID string
 }
 
 // reauthWindow is how long after the provider checked who signed in an account it signs in may delete itself.
@@ -37,6 +41,9 @@ const reauthWindow = 10 * time.Minute
 
 // OIDCIssuer is the provider people sign in at, "" when there is none.
 func (s *Service) OIDCIssuer() string { return s.oidc.Issuer }
+
+// OIDCClientID is the app's client at the provider, "" when there is none.
+func (s *Service) OIDCClientID() string { return s.oidc.ClientID }
 
 // LocalLogin reports whether passwords sign in.
 func (s *Service) LocalLogin() bool { return !s.oidc.LocalOff }
@@ -213,7 +220,7 @@ func (s *Service) startOIDCSession(ctx context.Context, u *domain.User, id Ident
 		slog.Info("admin set by the sign-in provider's groups", "user", u.ID, "admin", id.Admin, "ip", domain.ClientFrom(ctx).IP)
 	}
 	authAt := s.authAt(id)
-	return s.newSession(ctx, domain.Session{UserID: u.ID, IDToken: id.IDToken, AuthAt: &authAt, Admin: id.Admin})
+	return s.newSession(ctx, domain.Session{UserID: u.ID, IDToken: id.IDToken, AuthAt: &authAt, Admin: id.Admin, SID: id.SID})
 }
 
 // authAt is when the provider last checked who signs in: no auth time counts as checked now, and one ahead of our
