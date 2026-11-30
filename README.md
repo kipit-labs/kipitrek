@@ -101,7 +101,8 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
     next pull. The ban and the time of the sign-out are kept: no session starts or holds while banned (`403`
     `code: banned` at sign-in, a held link's included), nor from a sign-in at kipitid before the sign-out, one waiting
-    in the link step included (`410` `code: link_expired`, nothing linked). Lifting the ban lets them sign in again.
+    in the link step included (`410` `code: link_expired`, nothing linked), or one that saved its session while the
+    sync ended the others (it is deleted, so lifting a ban doesn't bring it back). Lifting the ban lets them sign in again.
   - **Signed out of one kipitid session** (signing out of kipitid or of another app in one browser, or ending one
     session from kipitid's list): only the sessions signed in here from that kipitid session end (`sessions.sid`),
     and those that recorded none (from before kipitrek kept it). The person's other kipitid sessions stay signed in

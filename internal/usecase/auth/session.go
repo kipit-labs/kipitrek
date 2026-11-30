@@ -128,6 +128,12 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.User,
 	if u.BannedAt != nil || u.KipitidBanned {
 		return nil, domain.ErrUnauthorized
 	}
+	// A session saved after the sync ended the others, from a sign-in that read the user before it: it goes, or
+	// lifting a ban would bring it back.
+	if r := u.SessionsRevokedAt; r != nil && (sess.CreatedAt.Before(*r) || sess.AuthAt != nil && sess.AuthAt.Before(*r)) {
+		_ = s.sessions.Delete(ctx, sess.TokenHash)
+		return nil, domain.ErrUnauthorized
+	}
 	// A password's session holds only while passwords sign the account in: not once the provider does, nor with local
 	// login off. Linking ends them too; this covers sessions from before a restart and a link racing a sign-in.
 	if sess.IDToken == "" && (s.oidc.LocalOff || u.Subject != "") {
