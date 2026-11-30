@@ -7,13 +7,17 @@ import { isLanguage, setLanguage, type Language } from '@/i18n'
 import { useUpdateAccount } from './useAccount'
 import { useKipitidAccount } from './useKipitidAccount'
 
-/** Switches the language here, and on the account when signed in so it follows the user. */
+/**
+ * Switches the language here, and on the account when signed in so it follows
+ * the user; kipitid keeps its accounts' language, so theirs switches here only.
+ */
 export function useSetLanguage() {
   const me = useMe()
   const update = useUpdateAccount()
+  const atKipitid = !!useKipitidAccount()
   return (lng: Language) => {
     setLanguage(lng)
-    if (me.data && me.data.language !== lng) update.mutate({ language: lng })
+    if (me.data && !atKipitid && me.data.language !== lng) update.mutate({ language: lng })
   }
 }
 
