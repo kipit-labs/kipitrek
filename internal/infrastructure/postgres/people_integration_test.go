@@ -156,16 +156,19 @@ func TestPeopleRevokeOneSession(t *testing.T) {
 	before, after := at.Add(-time.Minute), at.Add(time.Minute)
 	kept := map[string]bool{}
 	for _, s := range []struct {
-		sid     string
-		created time.Time
-		kept    bool
+		sid             string
+		created, authAt time.Time
+		kept            bool
 	}{
-		{"s1", before, false},
-		{"", before, false},
-		{"s2", before, true},
-		{"s1", after, true},
+		{"s1", before, before, false},
+		{"", before, before, false},
+		{"s2", before, before, true},
+		{"s1", after, after, true},
+		// saved here after the sign-out at kipitid, from a sign-in there before it (held, then finished before the
+		// sync): auth_at is kipitid's clock, as before is
+		{"s1", after, before, false},
 	} {
-		sess := domain.Session{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: s.created, AuthAt: &s.created,
+		sess := domain.Session{TokenHash: uuid.NewString(), UserID: ana.ID, CreatedAt: s.created, AuthAt: &s.authAt,
 			ExpiresAt: at.Add(time.Hour), SID: s.sid}
 		if err := sessions.Create(ctx, &sess); err != nil {
 			t.Fatal(err)
