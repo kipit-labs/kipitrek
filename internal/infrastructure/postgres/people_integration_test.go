@@ -264,7 +264,8 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	ctx := context.Background()
 	p, issuer := people(t)
 	users, friends := NewUserRepository(p.db), NewFriendshipRepository(p.db)
-	dee := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "hash", CreatedAt: time.Now()}
+	dee := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "hash", Name: "Dee",
+		Visibility: social.VisibilityPrivate, Language: domain.LanguageFrench, CreatedAt: time.Now()}
 	if err := users.Create(ctx, dee); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +309,8 @@ func TestUserLinkTakesOverPerson(t *testing.T) {
 	}
 	if got, _ := users.GetBySubject(ctx, issuer, person.Subject); got == nil || got.ID != dee.ID || got.PasswordHash != "" || !got.ImportOwed ||
 		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) ||
-		got.BannedAt == nil || !got.BannedAt.Equal(banned) || got.BanReason != "spam" {
+		got.BannedAt == nil || !got.BannedAt.Equal(banned) || got.BanReason != "spam" ||
+		got.Name != "Dee at kipitid" || got.Visibility != social.VisibilityFriends || got.Language != "" {
 		t.Errorf("linked = %+v", got)
 	}
 

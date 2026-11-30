@@ -30,9 +30,9 @@ type UserModel struct {
 	// KipitidBanned and SessionsRevokedAt are kipitid's ban and last sign-out everywhere of the person.
 	KipitidBanned     bool `gorm:"not null;default:false"`
 	SessionsRevokedAt *time.Time
-	// ImportOwedAt and ProfileOwedAt are set while kipitid has yet to take the account's friendships, its profile.
-	ImportOwedAt, ProfileOwedAt *time.Time
-	CreatedAt                   time.Time `gorm:"not null"`
+	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships.
+	ImportOwedAt *time.Time
+	CreatedAt    time.Time `gorm:"not null"`
 }
 
 func (UserModel) TableName() string { return "users" }
@@ -55,7 +55,6 @@ func (m UserModel) toDomain() *domain.User {
 		KipitidBanned:     m.KipitidBanned,
 		SessionsRevokedAt: m.SessionsRevokedAt,
 		ImportOwed:        m.ImportOwedAt != nil,
-		ProfileOwed:       m.ProfileOwedAt != nil,
 		CreatedAt:         m.CreatedAt,
 	}
 }
