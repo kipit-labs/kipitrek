@@ -62,15 +62,16 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 
 // keepHikes caps, at their visibility, the hikes of the users who match who (a condition on u), and their part in
 // the hikes they are tagged on, when v, kipitid's about to replace it, is wider: they show to no one new. A cap only
-// narrows (domain.Hike.Visibility).
+// narrows (domain.Hike.Visibility). A user owing their profile has only what came before the mark capped: since,
+// their visibility here was kipitid's already.
 func keepHikes(tx *gorm.DB, who string, v social.Visibility, args map[string]any) error {
 	args["kipitid"] = string(v)
 	wider := "array_position(" + visibilities + ", u.visibility) < array_position(" + visibilities + ", CAST(@kipitid AS text))"
 	for _, q := range []string{
 		`UPDATE hikes h SET visibility = ` + stricter("h.visibility", "u.visibility") + ` FROM users u
-			WHERE h.user_id = u.id AND ` + who + ` AND ` + wider,
+			WHERE h.user_id = u.id AND h.created_at <= COALESCE(u.profile_owed_at, h.created_at) AND ` + who + ` AND ` + wider,
 		`UPDATE hike_participants hp SET visibility = ` + stricter("hp.visibility", "u.visibility") + ` FROM users u
-			WHERE hp.user_id = u.id AND ` + who + ` AND ` + wider,
+			WHERE hp.user_id = u.id AND hp.created_at <= COALESCE(u.profile_owed_at, hp.created_at) AND ` + who + ` AND ` + wider,
 	} {
 		if err := tx.Exec(q, args).Error; err != nil {
 			return err
