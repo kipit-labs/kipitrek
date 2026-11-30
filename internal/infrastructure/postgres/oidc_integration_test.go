@@ -132,7 +132,7 @@ func TestSessionOIDC(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	authAt := now.Add(-time.Minute)
 	if err := sessions.Create(ctx, &domain.Session{TokenHash: uuid.NewString(), UserID: u.ID, ExpiresAt: now.Add(time.Hour), CreatedAt: now,
-		IDToken: "eyJ", AuthAt: &authAt, Admin: true}); err != nil {
+		IDToken: "eyJ", AuthAt: &authAt, Admin: true, SID: "sid-1"}); err != nil {
 		t.Fatal(err)
 	}
 	local := &domain.Session{TokenHash: uuid.NewString(), UserID: u.ID, ExpiresAt: now.Add(time.Hour), CreatedAt: now}
@@ -149,10 +149,10 @@ func TestSessionOIDC(t *testing.T) {
 			t.Fatal(err)
 		}
 		if s.TokenHash == local.TokenHash {
-			if got.IDToken != "" || got.AuthAt != nil || got.Admin {
+			if got.IDToken != "" || got.AuthAt != nil || got.Admin || got.SID != "" {
 				t.Errorf("local session = %+v", got)
 			}
-		} else if got.IDToken != "eyJ" || got.AuthAt == nil || !got.AuthAt.Equal(authAt) || !got.Admin {
+		} else if got.IDToken != "eyJ" || got.AuthAt == nil || !got.AuthAt.Equal(authAt) || !got.Admin || got.SID != "sid-1" {
 			t.Errorf("provider session = %+v", got)
 		}
 	}

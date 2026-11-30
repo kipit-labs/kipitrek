@@ -20,7 +20,7 @@ func newOIDCEnv(t *testing.T, localOff bool) *testEnv {
 	t.Helper()
 	e := newTestEnv(t)
 	svc, err := NewService(e.users, e.sessions, e.verifications, e.resets, plainHasher{}, e.mailer, time.Hour, "https://app.test/", true,
-		OIDC{Issuer: issuer, LocalOff: localOff})
+		OIDC{Issuer: issuer, ClientID: "kipitrek", LocalOff: localOff})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,16 +28,20 @@ func newOIDCEnv(t *testing.T, localOff bool) *testEnv {
 	return e
 }
 
-var ana = Identity{Subject: "sub-ana", Email: " Ana@Example.com", Name: "Ana", IDToken: "id-token-1"}
+var ana = Identity{Subject: "sub-ana", Email: " Ana@Example.com", Name: "Ana", IDToken: "id-token-1", SID: "sid-1"}
 
 // The first sign-in makes the user, keyed by issuer and subject; the next ones find them, whatever the email says
-// now. The provider's groups set admin each time, and the session keeps the ID token for signing out.
+// now. The provider's groups set admin each time, and the session keeps the ID token for signing out, and the
+// provider's session for being signed out from it.
 func TestSignInOIDC(t *testing.T) {
 	ctx := context.Background()
 	e := newOIDCEnv(t, false)
-	token, _, err := e.svc.SignInOIDC(ctx, ana)
+	token, sess, err := e.svc.SignInOIDC(ctx, ana)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if sess.IDToken != ana.IDToken || sess.SID != ana.SID {
+		t.Errorf("session = %+v", sess)
 	}
 	u, err := e.svc.Authenticate(ctx, token)
 	if err != nil || u.Email != "ana@example.com" || u.Name != "Ana" || u.Subject != "sub-ana" || u.Issuer != issuer ||
@@ -190,7 +194,8 @@ func TestAuthenticateOIDCAdmin(t *testing.T) {
 func TestLocalLoginOff(t *testing.T) {
 	ctx := context.Background()
 	e := newOIDCEnv(t, true)
-	if open, err := e.svc.RegistrationOpen(ctx); err != nil || open || e.svc.LocalLogin() || e.svc.OIDCIssuer() != issuer {
+	if open, err := e.svc.RegistrationOpen(ctx); err != nil || open || e.svc.LocalLogin() || e.svc.OIDCIssuer() != issuer ||
+		e.svc.OIDCClientID() != "kipitrek" {
 		t.Fatalf("open = %v, %v; local %v", open, err, e.svc.LocalLogin())
 	}
 	if _, _, err := e.svc.SignInOIDC(ctx, Identity{Subject: "s", Email: "admin@example.com", Admin: true}); err != nil {

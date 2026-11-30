@@ -22,6 +22,8 @@ type Config struct {
 	// sign in too.
 	OIDC       string `json:"oidc,omitempty"`
 	LocalLogin bool   `json:"localLogin"`
+	// OIDCClientID is the app's client at the provider: kipitid's account page, opened ?from=it, links back here.
+	OIDCClientID string `json:"oidcClientId,omitempty"`
 	// Kipitid: the provider is kipitid, which keeps the people, friendships and profiles, and where accounts are
 	// deleted (deleting one here leaves kipitrek only).
 	Kipitid bool `json:"kipitid,omitempty"`

@@ -124,8 +124,8 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*domain.User,
 	if err != nil {
 		return nil, err
 	}
-	// Banning revokes sessions; this covers a ban racing a sign-in.
-	if u.BannedAt != nil {
+	// Banning, here or at kipitid, revokes sessions; this covers a ban racing a sign-in or the sync.
+	if u.BannedAt != nil || u.KipitidBanned {
 		return nil, domain.ErrUnauthorized
 	}
 	// A password's session holds only while passwords sign the account in: not once the provider does, nor with local

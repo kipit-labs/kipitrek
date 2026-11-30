@@ -56,11 +56,17 @@ func person(k *clienttest.Kipitid, name string) kipitid.User {
 // join signs u in to kipitrek at kipitid, in a new browser.
 func (a *testApp) join(t *testing.T, k *clienttest.Kipitid, u kipitid.User) *client {
 	t.Helper()
+	return a.joinFrom(t, k, u, "", time.Now().Add(time.Second))
+}
+
+// joinFrom signs u in to kipitrek, in a new browser, from their kipitid session sid that last checked who they are
+// at authTime. A second ahead of now is now for the app: auth_time is in seconds, and a sign-in in the same second as
+// a sign-out everywhere would read as before it.
+func (a *testApp) joinFrom(t *testing.T, k *clienttest.Kipitid, u kipitid.User, sid string, authTime time.Time) *client {
+	t.Helper()
 	b := a.browser(t)
 	b.email = strings.ToLower(u.Name) + "-" + uuid.NewString() + "@test.local"
-	// A second ahead, which the app takes as now: auth_time is in seconds, and a sign-in in the same second as a
-	// sign-out everywhere would read as before it.
-	k.SignIn(&clienttest.User{Subject: u.Subject, Email: b.email, Name: u.Name, AuthTime: time.Now().Add(time.Second)})
+	k.SignIn(&clienttest.User{Subject: u.Subject, Email: b.email, Name: u.Name, AuthTime: authTime, SID: sid})
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/" {
 		t.Fatalf("%s signed in to %s", u.Name, at)
 	}
@@ -322,6 +328,37 @@ func TestAPIKipitidSessions(t *testing.T) {
 	again := a.join(t, k, anaAt)
 	a.sync(t)
 	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+
+	// The ban is kept, refused at sign-in; lifted, Bo signs in again.
+	if u, err := postgres.NewUserRepository(a.db).GetBySubject(context.Background(), k.URL, boAt.Subject); err != nil || !u.KipitidBanned {
+		t.Errorf("ban not kept: %+v, %v", u, err)
+	}
+	k.SignIn(&clienttest.User{Subject: boAt.Subject, Email: bo.email, Name: "Bo", AuthTime: time.Now().Add(time.Second)})
+	if at := a.browser(t).visit(kipitid.StartPath); at.String() != appURL+"/login?error=banned" {
+		t.Errorf("banned sign-in landed on %s", at)
+	}
+	boAt.Banned = false
+	k.SetUser(boAt)
+	a.sync(t)
+	a.join(t, k, boAt).do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+}
+
+// Signing out of one kipitid session ends only the sessions signed in from it here, and those from before kipitrek
+// kept which one (none recorded): the person's other kipitid sessions stay signed in, and sign in again.
+func TestAPIKipitidSignOutOneSession(t *testing.T) {
+	a, k := connected(t)
+	anaAt := person(k, "Ana")
+	a.sync(t) // the sign-out comes as a change: a snapshot doesn't say which session ended, and ends them all
+	signedIn := time.Now().Add(-time.Minute)
+	laptop, phone, old := a.joinFrom(t, k, anaAt, "s1", signedIn), a.joinFrom(t, k, anaAt, "s2", signedIn),
+		a.joinFrom(t, k, anaAt, "", signedIn)
+
+	k.SignOut(anaAt.Subject, "s1")
+	a.sync(t)
+	laptop.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	old.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	phone.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	a.joinFrom(t, k, anaAt, "s2", signedIn).do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
 }
 
 // A user deleted at kipitid goes with their data, even when the app only learns it from a snapshot (kipitid was

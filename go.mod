@@ -8,7 +8,7 @@ require (
 	github.com/go-chi/httprate v0.16.0
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/google/uuid v1.6.0
-	github.com/kipit-labs/kipitid/client v0.3.1
+	github.com/kipit-labs/kipitid/client v0.4.0
 	github.com/kipit-labs/kipitid/social v0.2.0
 	github.com/tkrajina/gpxgo v1.5.1
 	github.com/twpayne/go-geom v1.7.0

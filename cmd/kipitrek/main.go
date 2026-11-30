@@ -155,7 +155,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Ma
 		cfg.SessionTTL,
 		cfg.AppURL,
 		cfg.RegistrationEnabled,
-		auth.OIDC{Issuer: cfg.OIDCIssuer, LocalOff: cfg.LocalLoginOff},
+		auth.OIDC{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, LocalOff: cfg.LocalLoginOff},
 	)
 	if err != nil {
 		return nil, err

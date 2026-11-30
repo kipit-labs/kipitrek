@@ -27,6 +27,9 @@ type Session struct {
 	AuthAt *time.Time
 	// Admin is what the provider said at this sign-in: an account it signs in is admin only in sessions that say so.
 	Admin bool
+	// SID is the provider's session this one was signed in from: signing out of it there ends this one. "" when it
+	// didn't say, and for any other.
+	SID string
 }
 
 type SessionRepository interface {
