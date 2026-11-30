@@ -33,10 +33,13 @@ type SocialHandler struct {
 // HikeItemPattern is where kudos and comments on a hike are served.
 const HikeItemPattern = "/api/hikes/{id}"
 
-// NewSocialHandler mounts the shared routes; hike resolves /api/hikes/{id}
-// for kudos and comments. svc is the social.Service, or kipitid's client.Friends
-// when connected.
-func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike socialhttp.ItemFunc, users Users) *SocialHandler {
+// HikeItem resolves /api/hikes/{id} for kudos and comments: not found unless
+// viewer may see the hike.
+type HikeItem func(ctx context.Context, viewer uuid.UUID, id string) (social.Item, error)
+
+// NewSocialHandler mounts the shared routes. svc is the social.Service, or
+// kipitid's client.Friends when connected.
+func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike HikeItem, users Users) *SocialHandler {
 	o := socialhttp.Options{
 		CurrentUser: func(r *http.Request) (string, bool) {
 			u := middleware.UserFrom(r.Context())
@@ -49,7 +52,9 @@ func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike soci
 	}
 	mux := http.NewServeMux()
 	socialhttp.Mount(mux, svc, o)
-	socialhttp.MountItems(mux, HikeItemPattern, in, hike, o)
+	socialhttp.MountItems(mux, HikeItemPattern, in, func(ctx context.Context, id string) (social.Item, error) {
+		return hike(ctx, middleware.ViewerID(ctx), id)
+	}, o)
 	return &SocialHandler{mux: mux, svc: svc, users: users}
 }
 

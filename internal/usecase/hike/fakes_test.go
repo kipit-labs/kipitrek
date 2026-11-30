@@ -14,6 +14,15 @@ import (
 type fakeRepo struct {
 	hikes []*domain.Hike
 	tags  map[uuid.UUID][]uuid.UUID // hike id -> tagged users
+	// public are the users whose visibility is public; everyone else's is private.
+	public map[uuid.UUID]bool
+}
+
+func (f *fakeRepo) person(id uuid.UUID) domain.User {
+	if f.public[id] {
+		return domain.User{ID: id, Visibility: social.VisibilityPublic}
+	}
+	return domain.User{ID: id, Visibility: social.VisibilityPrivate}
 }
 
 func (f *fakeRepo) Create(_ context.Context, h *domain.Hike) error {
@@ -21,10 +30,12 @@ func (f *fakeRepo) Create(_ context.Context, h *domain.Hike) error {
 	return nil
 }
 
-func (f *fakeRepo) ListByUser(_ context.Context, userID uuid.UUID) ([]domain.Hike, error) {
+// ListByUser applies shown to owned hikes only: the fakes cap nothing through participants.
+func (f *fakeRepo) ListByUser(_ context.Context, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
 	var out []domain.Hike
 	for _, h := range f.hikes {
-		if h.UserID == userID || slices.Contains(f.tags[h.ID], userID) {
+		owned := h.UserID == userID && (h.Visibility == "" || slices.Contains(shown, h.Visibility))
+		if owned || slices.Contains(f.tags[h.ID], userID) {
 			out = append(out, *h)
 		}
 	}
@@ -43,6 +54,8 @@ func (f *fakeRepo) GetByID(_ context.Context, userID, id uuid.UUID) (*domain.Hik
 func (f *fakeRepo) Find(_ context.Context, id uuid.UUID) (*domain.Hike, error) {
 	for _, h := range f.hikes {
 		if h.ID == id {
+			owner := f.person(h.UserID)
+			h.Owner = &owner
 			return h, nil
 		}
 	}
@@ -107,14 +120,14 @@ func (f *fakeRepo) GetRawGPX(ctx context.Context, userID, id uuid.UUID) ([]byte,
 	return h.RawGPX, nil
 }
 
-func (f *fakeRepo) ListTracks(context.Context, uuid.UUID, float64) ([]domain.HikeTrack, error) {
+func (f *fakeRepo) ListTracks(context.Context, uuid.UUID, []social.Visibility, float64) ([]domain.HikeTrack, error) {
 	return nil, nil
 }
 
 func (f *fakeRepo) ListParticipants(_ context.Context, id uuid.UUID) ([]domain.User, error) {
 	var out []domain.User
 	for _, u := range f.tags[id] {
-		out = append(out, domain.User{ID: u})
+		out = append(out, f.person(u))
 	}
 	return out, nil
 }
@@ -202,25 +215,20 @@ func (f *fakeRepo) ListTiles(_ context.Context, userID uuid.UUID) (map[uuid.UUID
 	return out, nil
 }
 
-// ownerOnly lets users see their own hikes, plus those of anyone in shared.
-// Everyone in friends is friends with everyone else in it.
+// ownerOnly lets users see their own hikes, plus those of anyone in shared,
+// the users the fakeRepo has public. Everyone in friends is friends with
+// everyone else in it.
 type ownerOnly struct{ shared, friends map[uuid.UUID]bool }
 
 func (a ownerOnly) CanView(_ context.Context, viewer, owner string) (bool, error) {
 	return viewer == owner || a.shared[uuid.MustParse(owner)], nil
 }
 
-func (a ownerOnly) CanViewItem(ctx context.Context, viewer string, it social.Item) (bool, error) {
-	for _, u := range append([]string{it.OwnerID}, it.Participants...) {
-		if ok, _ := a.CanView(ctx, viewer, u); ok {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 func (a ownerOnly) Relation(_ context.Context, x, y string) (social.Relation, error) {
-	if a.friends[uuid.MustParse(x)] && a.friends[uuid.MustParse(y)] {
+	if x == y {
+		return social.RelationSelf, nil
+	}
+	if x != "" && a.friends[uuid.MustParse(x)] && a.friends[uuid.MustParse(y)] {
 		return social.RelationFriends, nil
 	}
 	return social.RelationNone, nil

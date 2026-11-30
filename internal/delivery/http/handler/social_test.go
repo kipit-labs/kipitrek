@@ -31,7 +31,7 @@ func newSocialWith(t *testing.T, users Users) (h *SocialHandler, hikeID string, 
 	owner := fake.AddPerson("Ana", social.VisibilityPublic)
 	svc := social.NewService(fake, time.Now)
 	hikeID = uuid.NewString()
-	item := func(_ context.Context, id string) (social.Item, error) {
+	item := func(_ context.Context, _ uuid.UUID, id string) (social.Item, error) {
 		if id != hikeID {
 			return social.Item{}, domain.ErrNotFound
 		}

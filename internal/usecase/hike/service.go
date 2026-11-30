@@ -22,7 +22,6 @@ const TrackTolerance = 0.00005
 // hikes and who is friends with whom. A viewer of "" is signed out.
 type Access interface {
 	CanView(ctx context.Context, viewerID, ownerID string) (bool, error)
-	CanViewItem(ctx context.Context, viewerID string, it social.Item) (bool, error)
 	Relation(ctx context.Context, viewerID, otherID string) (social.Relation, error)
 }
 
@@ -157,34 +156,51 @@ func (s *Service) MarkDone(ctx context.Context, userID, id uuid.UUID, data []byt
 }
 
 // Get returns a hike with its participants. Tagging a friend shares the hike
-// with them, so it is visible to whoever can see its owner or a participant.
+// with them, so it is visible to whoever can see its owner or a participant,
+// each as far as the hike shows through them (domain.Hike.Visibility).
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, error) {
 	h, err := s.find(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	ok, err := s.access.CanViewItem(ctx, socialID(viewer), socialItem(h))
-	if err != nil {
-		return nil, err
+	people := append([]domain.User{{ID: h.UserID, Visibility: capped(h.Visibility, h.Owner.Visibility)}}, h.Participants...)
+	for _, p := range people {
+		rel, err := s.access.Relation(ctx, socialID(viewer), p.ID.String())
+		if err != nil {
+			return nil, err
+		}
+		if social.CanView(p.Visibility, rel) {
+			return h, nil
+		}
 	}
-	if !ok {
-		return nil, domain.ErrNotFound
-	}
-	return h, nil
+	return nil, domain.ErrNotFound
 }
 
-// Item is the hike as the social rules see it, for kudos and comments; a
-// malformed id is not found.
-func (s *Service) Item(ctx context.Context, id string) (social.Item, error) {
+// capped is v, or c, a cap, when it is narrower.
+func capped(c, v social.Visibility) social.Visibility {
+	if c != "" && slices.Index(social.Visibilities, c) < slices.Index(social.Visibilities, v) {
+		return c
+	}
+	return v
+}
+
+// Item is the hike as the social rules see it, for kudos and comments, if
+// viewer may see it; a malformed id is not found. The social rules, which know
+// no caps, then see it through the same people, as far as their visibility goes.
+func (s *Service) Item(ctx context.Context, viewer uuid.UUID, id string) (social.Item, error) {
 	uid, err := uuid.Parse(id)
 	if err != nil {
 		return social.Item{}, domain.ErrNotFound
 	}
-	h, err := s.find(ctx, uid)
+	h, err := s.Get(ctx, viewer, uid)
 	if err != nil {
 		return social.Item{}, err
 	}
-	return socialItem(h), nil
+	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String()}
+	for _, u := range h.Participants {
+		it.Participants = append(it.Participants, u.ID.String())
+	}
+	return it, nil
 }
 
 func (s *Service) find(ctx context.Context, id uuid.UUID) (*domain.Hike, error) {
@@ -196,15 +212,6 @@ func (s *Service) find(ctx context.Context, id uuid.UUID) (*domain.Hike, error) 
 		return nil, err
 	}
 	return h, nil
-}
-
-// socialItem is the hike as the social rules see it: with no visibility of its own, it follows its owner's.
-func socialItem(h *domain.Hike) social.Item {
-	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String(), Visibility: h.Visibility}
-	for _, u := range h.Participants {
-		it.Participants = append(it.Participants, u.ID.String())
-	}
-	return it
 }
 
 // Tag adds one of the owner's friends to a hike, so it shows on their profile too.
@@ -377,7 +384,7 @@ func (s *Service) Export(ctx context.Context, userID uuid.UUID, ids []uuid.UUID,
 			only[id] = true
 		}
 	}
-	hikes, err := s.hikes.ListByUser(ctx, userID)
+	hikes, err := s.hikes.ListByUser(ctx, userID, social.Visibilities)
 	if err != nil {
 		return err
 	}

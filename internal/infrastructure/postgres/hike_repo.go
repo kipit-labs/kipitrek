@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -36,6 +37,16 @@ func withDetails(db *gorm.DB) *gorm.DB {
 
 // ownedOrTagged matches the hikes of a user, including those they are tagged on.
 const ownedOrTagged = "user_id = ? OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = ?)"
+
+// shownThrough matches the hikes a user owns or is tagged on that show through them to a viewer who sees shown of
+// theirs: with no cap through the user (domain.Hike.Visibility), or one of shown.
+func shownThrough(userID uuid.UUID, shown []social.Visibility) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		return db.Where(`(hikes.user_id = @user AND (hikes.visibility IS NULL OR hikes.visibility IN @shown))
+			OR hikes.id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user AND (visibility IS NULL OR visibility IN @shown))`,
+			map[string]any{"user": userID, "shown": shown})
+	}
+}
 
 func (r *HikeRepository) Create(ctx context.Context, h *domain.Hike) error {
 	g, err := segmentsToGeom(h.Segments)
@@ -95,12 +106,11 @@ func createBestEfforts(tx *gorm.DB, id uuid.UUID, efforts []domain.BestEffort) e
 	return tx.Create(&ms).Error
 }
 
-func (r *HikeRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.Hike, error) {
+func (r *HikeRepository) ListByUser(ctx context.Context, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
 	var ms []HikeModel
 	err := r.db.WithContext(ctx).
-		Scopes(withOwner, withDetails).
+		Scopes(withOwner, withDetails, shownThrough(userID, shown)).
 		Omit("geom", "gpx_raw").
-		Where(ownedOrTagged, userID, userID).
 		Order(hikeOrder).
 		Find(&ms).Error
 	if err != nil {
@@ -133,7 +143,8 @@ func (r *HikeRepository) loadParticipants(ctx context.Context, hikes []domain.Hi
 	}
 	err := r.db.WithContext(ctx).
 		Table("users").
-		Select("p.hike_id, users.id, users.email, users.name, users.visibility, users.created_at").
+		// Each as far as the hike shows through them.
+		Select("p.hike_id, users.id, users.email, users.name, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
 		Where("p.hike_id IN ?", ids).
 		Order("p.created_at").
@@ -258,7 +269,7 @@ func (r *HikeRepository) DeleteMany(ctx context.Context, userID uuid.UUID, ids [
 func (r *HikeRepository) ListParticipants(ctx context.Context, hikeID uuid.UUID) ([]domain.User, error) {
 	var ms []UserModel
 	err := r.db.WithContext(ctx).
-		Select("users.id, users.email, users.name, users.visibility, users.created_at").
+		Select("users.id, users.email, users.name, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
 		Where("p.hike_id = ?", hikeID).
 		Order("p.created_at").
@@ -304,14 +315,16 @@ WHERE h1.id = @hike
         ST_Transform(ST_Force2D(ST_Simplify(h2.geom, 0.0001)), 3857)
       ) * cos(radians((h1.min_lat + h1.max_lat) / 2)) <= @max`
 
-// feedHikes selects the done hikes friends share (their own visibility, or else
-// their owner's), and those the user was tagged on, excluding the user's own.
+// feedHikes selects the done hikes of friends who share their hikes, but those
+// capped private (domain.Hike.Visibility), and those the user was tagged on,
+// excluding the user's own.
 const feedHikes = `NOT planned AND user_id <> @user AND (
   user_id IN (
     SELECT u.id FROM friendships f
     JOIN users u ON u.id = CASE WHEN f.requester_id = @user THEN f.addressee_id ELSE f.requester_id END
     WHERE f.accepted_at IS NOT NULL AND @user IN (f.requester_id, f.addressee_id)
-      AND COALESCE(hikes.visibility, u.visibility) IN ('friends', 'public'))
+      AND u.visibility IN ('friends', 'public'))
+    AND COALESCE(hikes.visibility, 'public') <> 'private'
   OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user))`
 
 const feedSortKey = "COALESCE(started_at, created_at)"

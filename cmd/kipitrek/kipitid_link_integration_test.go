@@ -281,3 +281,66 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 		t.Errorf("Dee sees %v, %v of her own", list, tracks)
 	}
 }
+
+// A hike kept at a link only narrows who sees it. Dee shows to her friends here and to everyone at kipitid, and
+// tagged Bo, who is private, on a hike before linking: it stays her friends' through her (Cy's), and Bo's tag shows
+// it to no friend of his (Vi). When she narrows to private at kipitid later, her friends lose it too.
+func TestAPIKipitidKeptHikesOnlyNarrow(t *testing.T) {
+	a, k := connected(t)
+	ctx := context.Background()
+	boAt, cyAt, viAt := person(k, "Bo"), person(k, "Cy"), person(k, "Vi")
+	boAt.Visibility = social.VisibilityPrivate
+	k.SetUser(boAt)
+	deeAt := person(k, "Dee")
+	deeAt.Visibility = social.VisibilityPublic
+	k.SetUser(deeAt)
+	for _, f := range [][2]string{{boAt.Subject, viAt.Subject}, {cyAt.Subject, deeAt.Subject}} {
+		if err := k.Befriend(f[0], f[1], true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bo, cy, vi := a.join(t, k, boAt), a.join(t, k, cyAt), a.join(t, k, viAt)
+
+	dee := a.signUp(t)
+	dee.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "friends"}, nil, http.StatusOK)
+	friends := postgres.NewFriendshipRepository(a.db)
+	if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: dee.id, AddresseeID: bo.id, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := friends.AcceptFriendship(ctx, dee.id, bo.id, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	old := dee.upload("track.gpx", "")
+	dee.do(http.MethodPut, "/api/hikes/"+old.ID+"/participants/"+bo.id, nil, nil, http.StatusNoContent)
+	a.sync(t)
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
+
+	hike := "/api/hikes/" + old.ID
+	for _, c := range []*client{vi, a.visitor(t)} {
+		c.do(http.MethodGet, hike, nil, nil, http.StatusNotFound)
+	}
+	vi.do(http.MethodPut, hike+"/kudos", nil, nil, http.StatusNotFound)
+	cy.do(http.MethodGet, hike, nil, nil, http.StatusOK)
+	cy.do(http.MethodPut, hike+"/kudos", nil, nil, http.StatusNoContent)
+	if list, tracks, feed := seesHikes(cy, dee.id); !slices.Equal(list, []string{old.ID}) ||
+		!slices.Equal(tracks, []string{old.ID}) || !slices.Equal(feed, []string{old.ID}) {
+		t.Errorf("Cy sees %v, %v, %v; want %s", list, tracks, feed, old.ID)
+	}
+
+	deeAt.Visibility = social.VisibilityPrivate
+	k.SetUser(deeAt)
+	a.sync(t)
+	for _, path := range []string{hike, hike + "/gpx", hike + "/comments", "/api/users/" + dee.id + "/hikes"} {
+		cy.do(http.MethodGet, path, nil, nil, http.StatusNotFound)
+	}
+	cy.do(http.MethodDelete, hike+"/kudos", nil, nil, http.StatusNotFound)
+	var page struct{ Hikes []hikeJSON }
+	if cy.do(http.MethodGet, "/api/feed", nil, &page, http.StatusOK); len(page.Hikes) != 0 {
+		t.Errorf("Cy's feed: %+v", page.Hikes)
+	}
+}

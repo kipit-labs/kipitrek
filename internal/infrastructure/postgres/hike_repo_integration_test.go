@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/social"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
@@ -71,7 +72,7 @@ func TestHikeRepository(t *testing.T) {
 		t.Errorf("bob tiles before tag = %+v", got)
 	}
 
-	tracks, err := hikes.ListTracks(ctx, alice, 0)
+	tracks, err := hikes.ListTracks(ctx, alice, social.Visibilities, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestHikeRepository(t *testing.T) {
 	if _, err := hikes.GetTrack(ctx, uuid.New(), 0); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("missing track err = %v", err)
 	}
-	if list, _ := hikes.ListByUser(ctx, bob); len(list) != 0 {
+	if list, _ := hikes.ListByUser(ctx, bob, social.Visibilities); len(list) != 0 {
 		t.Errorf("bob sees %d hikes", len(list))
 	}
 
@@ -101,13 +102,13 @@ func TestHikeRepository(t *testing.T) {
 	if ps, err := hikes.ListParticipants(ctx, h.ID); err != nil || len(ps) != 1 || ps[0].ID != bob || ps[0].PasswordHash != "" {
 		t.Errorf("participants = %+v, %v", ps, err)
 	}
-	if list, _ := hikes.ListByUser(ctx, bob); len(list) != 1 || list[0].Owner == nil || list[0].Owner.ID != alice || list[0].Owner.PasswordHash != "" {
+	if list, _ := hikes.ListByUser(ctx, bob, social.Visibilities); len(list) != 1 || list[0].Owner == nil || list[0].Owner.ID != alice || list[0].Owner.PasswordHash != "" {
 		t.Errorf("bob's list after tag = %+v", list)
 	}
-	if list, _ := hikes.ListByUser(ctx, alice); len(list) != 1 || len(list[0].Participants) != 1 || list[0].Participants[0].ID != bob || list[0].Participants[0].PasswordHash != "" {
+	if list, _ := hikes.ListByUser(ctx, alice, social.Visibilities); len(list) != 1 || len(list[0].Participants) != 1 || list[0].Participants[0].ID != bob || list[0].Participants[0].PasswordHash != "" {
 		t.Errorf("alice's list participants = %+v", list)
 	}
-	if tracks, _ := hikes.ListTracks(ctx, bob, 0); len(tracks) != 1 {
+	if tracks, _ := hikes.ListTracks(ctx, bob, social.Visibilities, 0); len(tracks) != 1 {
 		t.Errorf("bob's tracks have %d hikes after tag", len(tracks))
 	}
 	if got, _ := hikes.ListTiles(ctx, bob); len(got[h.ID]) != 2 {
@@ -116,7 +117,7 @@ func TestHikeRepository(t *testing.T) {
 	if err := hikes.RemoveParticipant(ctx, h.ID, bob); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := hikes.ListByUser(ctx, bob); len(list) != 0 {
+	if list, _ := hikes.ListByUser(ctx, bob, social.Visibilities); len(list) != 0 {
 		t.Errorf("bob sees %d hikes after untag", len(list))
 	}
 	if _, err := hikes.GetByID(ctx, bob, h.ID); !errors.Is(err, domain.ErrNotFound) {
@@ -137,7 +138,7 @@ func TestHikeRepository(t *testing.T) {
 		got.MinEleM != nil || got.MaxEleM == nil || *got.MaxEleM != maxEle || got.MovingS == nil || *got.MovingS != moving {
 		t.Errorf("after save derived = %+v", got)
 	}
-	if list, _ := hikes.ListByUser(ctx, alice); len(list) != 1 || !slices.Equal(list[0].BestEfforts, efforts) {
+	if list, _ := hikes.ListByUser(ctx, alice, social.Visibilities); len(list) != 1 || !slices.Equal(list[0].BestEfforts, efforts) {
 		t.Errorf("listed best efforts = %+v", list)
 	}
 	outdated := func(version int) bool {
@@ -175,7 +176,7 @@ func TestHikeRepository(t *testing.T) {
 	if got, _ := hikes.Find(ctx, h.ID); got == nil || got.Name != "Renamed" || !slices.Equal(got.Labels, labels) {
 		t.Errorf("after label update = %+v", got)
 	}
-	if list, _ := hikes.ListByUser(ctx, alice); len(list) != 1 || !slices.Equal(list[0].Labels, labels) {
+	if list, _ := hikes.ListByUser(ctx, alice, social.Visibilities); len(list) != 1 || !slices.Equal(list[0].Labels, labels) {
 		t.Errorf("list labels = %+v", list)
 	}
 	if got, err := hikes.ListLabels(ctx, alice); err != nil || !slices.Equal(got, labels) {
