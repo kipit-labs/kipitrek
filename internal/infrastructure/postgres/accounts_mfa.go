@@ -201,6 +201,10 @@ func (a *Accounts) DeletePasskey(ctx context.Context, userID, id string) (accoun
 	}
 	var rows []passkeyRow
 	err = a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// One factor change at a time: two last passkeys deleted at once each see the other, and leave the codes.
+		if _, err := lockUser(tx, user); err != nil {
+			return err
+		}
 		if err := tx.Raw("DELETE FROM passkeys WHERE user_id = ? AND id = ? RETURNING *", user, p).Scan(&rows).Error; err != nil {
 			return err
 		}
