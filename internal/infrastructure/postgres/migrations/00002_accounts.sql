@@ -4,6 +4,18 @@
 -- sign-outs, admins and reset links carry over; an invite from before stays what it was, an account with a reset link.
 -- Sessions don't (their shape changed): everyone signs in again.
 
+-- 1.8.0 refused to sign in an account until its email was verified (with email on); the module never checks, so a
+-- sign-up made with someone else's email would come alive. Those that never verified and hold nothing of their own go:
+-- their owner signs up again.
+DELETE FROM users u WHERE u.email_verified_at IS NULL AND NOT u.is_admin AND u.subject IS NULL
+    AND EXISTS (SELECT 1 FROM email_verifications v WHERE v.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM password_resets r WHERE r.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM hikes h WHERE h.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM hike_participants p WHERE p.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM hike_kudos k WHERE k.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM hike_comments c WHERE c.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM friendships f WHERE u.id IN (f.requester_id, f.addressee_id));
+
 -- Admins are the 'admin' group.
 CREATE TABLE user_groups (
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -70,7 +82,8 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_user_id ON sessions (user_id);
 CREATE INDEX sessions_expires_at ON sessions (expires_at);
 
--- Accounts sign in without their email verified: a sign-up with email on is verified before its account exists.
+-- The other accounts sign in without their email verified: a sign-up with email on is verified before its account
+-- exists.
 DROP TABLE email_verifications;
 
 -- A key on a device or in a password manager. credential is go-webauthn's record of it (JSON); synced is a key the

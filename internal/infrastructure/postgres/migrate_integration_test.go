@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"maps"
 	"slices"
 	"testing"
@@ -24,14 +25,17 @@ const (
 	oldPerson = "00000000-0000-0000-0000-00000000000c"
 	oldBanned = "00000000-0000-0000-0000-00000000000d"
 	oldInvite = "00000000-0000-0000-0000-00000000000e"
-	oldHike   = "00000000-0000-0000-0000-0000000000f1"
+	// oldUnverified signed up with an email it never verified and holds nothing: it can't come alive.
+	oldUnverified = "00000000-0000-0000-0000-00000000000f"
+	oldHike       = "00000000-0000-0000-0000-0000000000f1"
 )
 
 var oldAt = time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
 
 // fill18 writes what a kipitrek 1.8.0 database holds: an admin with a reset link and a session, an account linked to
 // kipitid still owing it the link and signed out there, a person of kipitid's not on kipitrek, a banned account with
-// its email to verify, an invite, and the admin's hike with the others on it.
+// its email to verify (which gave kudos: it stays), an invite, an unverified sign-up holding nothing, and the admin's
+// hike with the others on it.
 func fill18(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	for _, q := range []string{
@@ -46,6 +50,10 @@ func fill18(t *testing.T, db *gorm.DB) {
 			VALUES ('` + oldBanned + `', 'banned@example.com', 'Banned', 'hash-banned', '2026-03-03 10:00Z', 'spam', '2026-03-01 10:00Z')`,
 		`INSERT INTO users (id, email, name, password_hash, invited_at, created_at)
 			VALUES ('` + oldInvite + `', 'invited@example.com', '', '', '2026-03-01 10:00Z', '2026-03-01 10:00Z')`,
+		`INSERT INTO users (id, email, name, password_hash, created_at)
+			VALUES ('` + oldUnverified + `', 'victim@example.com', 'Squatter', 'hash-squatter', '2026-03-01 10:00Z')`,
+		`INSERT INTO email_verifications (user_id, token_hash, expires_at, created_at)
+			VALUES ('` + oldUnverified + `', 'verify-squatter', now() + interval '1 day', now())`,
 		`INSERT INTO password_resets (user_id, token_hash, expires_at, created_at) VALUES
 			('` + oldAdmin + `', '` + accounts.HashToken("reset") + `', now() + interval '1 hour', now()),
 			('` + oldInvite + `', '` + accounts.HashToken("invite") + `', now() + interval '7 days', now())`,
@@ -143,6 +151,9 @@ func checkMigrated(t *testing.T, db *gorm.DB) {
 	}
 	if r, err := a.FindReset(ctx, accounts.HashToken("invite")); err != nil || r.UserID != oldInvite {
 		t.Errorf("the invite's link = %+v, %v", r, err)
+	}
+	if _, err := a.GetUser(ctx, oldUnverified); !errors.Is(err, accounts.ErrNotFound) {
+		t.Errorf("the unverified sign-up holding nothing: %v, want it gone", err)
 	}
 	var sessions int64
 	if err := db.Raw("SELECT count(*) FROM sessions").Scan(&sessions).Error; err != nil || sessions != 0 {
