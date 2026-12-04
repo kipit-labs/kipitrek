@@ -3,6 +3,7 @@ package http
 import (
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"time"
@@ -123,7 +124,7 @@ func newRouter(d Deps) (*api, http.Handler) {
 	root.HandleFunc("GET /robots.txt", robotsHandler(d.AppURL))
 	root.HandleFunc("GET /sitemap.xml", sitemapHandler(d.AppURL))
 	if d.Static != nil {
-		root.Handle("/{$}", middleware.WithUser(a.user, rootHandler(d.Static, d.AppURL)))
+		root.Handle("/{$}", withClient(middleware.WithUser(a.user, rootHandler(d.Static, d.AppURL))))
 		if d.HikeMeta != nil {
 			root.HandleFunc("GET /hikes/{id}", hikePageHandler(d.Static, d.AppURL, d.HikeMeta))
 		}
@@ -135,4 +136,19 @@ func newRouter(d Deps) (*api, http.Handler) {
 	}
 	return a, accountshttp.RealIP(accountshttp.Proxies{Header: d.RealIPHeader, Trusted: d.TrustedProxies,
 		HeaderSetting: "REAL_IP_HEADER", TrustedSetting: "TRUSTED_PROXIES"}, d.Log)(h)
+}
+
+// withClient records the client on the request, as Protect does for /api: a session read outside it keeps its IP.
+// RealIP already made RemoteAddr the client's.
+func withClient(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		if ip, err := netip.ParseAddr(host); err == nil {
+			r = r.WithContext(accounts.WithClient(r.Context(), accounts.Client{UserAgent: r.UserAgent(), IP: ip.String()}))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
