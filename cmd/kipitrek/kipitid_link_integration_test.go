@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/client/clienttest"
 	"github.com/kipit-labs/kipitid/social"
@@ -59,25 +59,30 @@ func TestAPIKipitidLink(t *testing.T) {
 		t.Fatalf("Dee landed on %s", at)
 	}
 	down.Store(true)
-	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusServiceUnavailable); code != kipitid.ErrUnavailable.Code {
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusBadRequest); code != accounts.CodeProviderUnavailable {
 		t.Errorf("kipitid down: %q", code)
 	}
 	// Linked: the password is no use any more, and no session starts until kipitid holds her friendships.
-	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	dee.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
+	b.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	again := a.browser(t)
-	if at := again.visit(kipitid.StartPath); at.String() != appURL+"/login?error="+kipitid.ErrUnavailable.Code {
+	if at := again.visit(kipitid.StartPath); at.String() != appURL+"/login?external_error="+accounts.CodeProviderUnavailable {
 		t.Errorf("signing in again while kipitid is down landed on %s", at)
 	}
-	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	again.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	// Meanwhile Cy unfriends her in another app: the retry mustn't bring it back.
 	unfriend(t, k, cy.Subject, deeAt.Subject)
 	a.sync(t)
 	down.Store(false)
-	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
-	var me meJSON
-	b.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
-	if me.ID != dee.id || !me.AtProvider {
-		t.Fatalf("linked as %+v", me)
+	// The link is made: trying again is signing in again at kipitid, not the link step.
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusBadRequest); code != accounts.CodeLinkExpired {
+		t.Errorf("the link step again: %q", code)
+	}
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/" {
+		t.Fatalf("signing in again landed on %s", at)
+	}
+	if st := b.state(); st.User == nil || st.User.ID != dee.id || !st.AtProvider {
+		t.Fatalf("linked as %+v", st)
 	}
 	got := b.connections()
 	if len(got.Friends) != 0 || !slices.Equal(ids(got.Outgoing), []string{bo.id}) {
@@ -87,10 +92,9 @@ func TestAPIKipitidLink(t *testing.T) {
 		t.Errorf("kipitid has %q, want %q", got, want)
 	}
 	again.visit(kipitid.StartPath)
-	var profile struct{ Visibility string }
-	again.do(http.MethodGet, "/api/auth/me", nil, &profile, http.StatusOK)
+	profile := again.me()
 	// Her profile is kipitid's from the link on: kipitrek sends none.
-	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityFriends || profile.Visibility != "friends" {
+	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityFriends || profile.Visibility != social.VisibilityFriends {
 		t.Errorf("kipitid has %+v, kipitrek %+v", u, profile)
 	}
 }
@@ -125,35 +129,39 @@ func TestAPIKipitidBanHeldLink(t *testing.T) {
 	deeAt.Banned = true
 	k.SetUser(deeAt)
 	a.sync(t)
-	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != "banned" {
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != accounts.CodeBanned {
 		t.Errorf("banned while held: %q", code)
 	}
-	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
-	dee.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK) // not linked: her password still signs her in
+	b.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
+	dee.do(http.MethodGet, "/api/me", nil, nil, http.StatusOK) // not linked: her password still signs her in
 	if s := a.subject(t, dee.id); s != "" {
 		t.Errorf("linked to %q", s)
 	}
 }
 
-// A ban an admin here put on a person of kipitid's world holds once they link an account from before.
+// A ban an admin here put on a person of kipitid's world holds for the account from before with their email: their
+// sign-in at kipitid is refused before any link step, and links nothing.
 func TestAPIKipitidBannedPersonLinks(t *testing.T) {
 	a, k := connected(t)
 	dee := a.signUp(t)
 	deeAt := person(k, "Dee")
 	a.sync(t)
 	at := time.Now()
-	if err := postgres.NewUserRepository(a.db).SetBan(context.Background(), uuid.MustParse(a.userID(t, k, deeAt)), &at, "spam"); err != nil {
+	if err := postgres.NewAccounts(a.db).SetBan(context.Background(), a.userID(t, k, deeAt), &at, "spam"); err != nil {
 		t.Fatal(err)
 	}
 	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
 	b := a.browser(t)
-	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/login?external_error="+accounts.CodeBanned {
 		t.Fatalf("Dee landed on %s", at)
 	}
-	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusForbidden); code != "banned" {
-		t.Errorf("banned here: %q", code)
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusBadRequest); code != accounts.CodeLinkExpired {
+		t.Errorf("the link step: %q", code)
 	}
-	b.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	b.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
+	if s := a.subject(t, dee.id); s != "" {
+		t.Errorf("linked to %q", s)
+	}
 }
 
 // A friendship from before with an account made here, which kipitid doesn't hold, can still be ended, from either
@@ -198,7 +206,7 @@ func TestAPIKipitidGoneRefusesToStart(t *testing.T) {
 	}
 	closeDB(t, db)
 	idp := clienttest.New(t, "kipitrek", oidcSecret)
-	cfg := &config.Config{SessionTTL: time.Hour, AppURL: appURL}
+	cfg := &config.Config{AppURL: appURL}
 	withOIDC(idp, false)(cfg)
 	if _, err := wire(ctx, cfg, db, &inbox{last: map[string]string{}}); err != nil {
 		t.Fatalf("never connected: %v", err)
@@ -259,10 +267,8 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
 		t.Fatalf("Dee landed on %s", at)
 	}
-	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
-	var me struct{ ID, Visibility string }
-	b.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
-	if me.ID != dee.id || me.Visibility != "friends" {
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
+	if me := b.me(); me.ID != dee.id || me.Visibility != social.VisibilityFriends {
 		t.Fatalf("linked as %+v", me)
 	}
 
@@ -318,7 +324,7 @@ func TestAPIKipitidKeptHikesOnlyNarrow(t *testing.T) {
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
 		t.Fatalf("Dee landed on %s", at)
 	}
-	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusNoContent)
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
 
 	hike := "/api/hikes/" + old.ID
 	for _, c := range []*client{vi, a.visitor(t)} {
