@@ -5,13 +5,13 @@ go 1.26.3
 require (
 	github.com/fogleman/gg v1.3.0
 	github.com/go-chi/chi/v5 v5.3.2
-	github.com/go-chi/httprate v0.16.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/google/uuid v1.6.0
-	github.com/kipit-labs/kipitid/accounts v0.1.1
+	github.com/kipit-labs/kipitid/accounts v0.1.2
 	github.com/kipit-labs/kipitid/client v0.5.0
 	github.com/kipit-labs/kipitid/social v0.2.0
+	github.com/pressly/goose/v3 v3.28.0
 	github.com/tkrajina/gpxgo v1.5.1
 	github.com/twpayne/go-geom v1.7.0
 	golang.org/x/crypto v0.57.0
@@ -34,14 +34,11 @@ require (
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
-	github.com/klauspost/cpuid/v2 v2.2.10 // indirect
 	github.com/mfridman/interpolate v0.0.2 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
-	github.com/pressly/goose/v3 v3.28.0 // indirect
 	github.com/sethvargo/go-retry v0.4.0 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
-	github.com/zeebo/xxh3 v1.0.2 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/net v0.58.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect

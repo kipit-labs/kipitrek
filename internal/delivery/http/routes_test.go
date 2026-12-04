@@ -72,6 +72,12 @@ var routeAccess = map[string]access{
 	"PUT /api/social/friends/{id}":                 user,
 	"DELETE /api/social/friends/{id}":              user,
 	"/api/":                                        user, // no such route: signed out, it doesn't say so
+
+	// The accounts module's (moduleAccess declares the rest), pinned: an admin ends a member's sessions or deletes them.
+	"DELETE /api/admin/users/{id}":                admin,
+	"GET /api/admin/users/{id}/sessions":          admin,
+	"DELETE /api/admin/users/{id}/sessions":       admin,
+	"DELETE /api/admin/users/{id}/sessions/{sid}": admin,
 }
 
 // moduleAccess is who may call a route of the accounts module, as it declares it.
@@ -171,7 +177,7 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 			method, pattern = http.MethodGet, r+"nothing-here"
 		}
 		path := strings.NewReplacer("{id}", uuid.NewString(), "{commentId}", uuid.NewString(), "{userId}", uuid.NewString(),
-			"{group}", "admin").Replace(pattern)
+			"{group}", "admin", "{sid}", uuid.NewString()).Replace(pattern)
 
 		call := func(session string) int {
 			req := httptest.NewRequest(method, path, nil)
