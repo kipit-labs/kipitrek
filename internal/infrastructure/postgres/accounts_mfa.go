@@ -105,12 +105,12 @@ func (a *Accounts) UseRecoveryCode(ctx context.Context, userID, hash string) err
 }
 
 func (a *Accounts) CountRecoveryCodes(ctx context.Context, userID string) (int, error) {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return 0, nil
 	}
 	var n int64
-	err = a.db.WithContext(ctx).Table("recovery_codes").Where("user_id = ?", user).Count(&n).Error
+	err := a.db.WithContext(ctx).Table("recovery_codes").Where("user_id = ?", user).Count(&n).Error
 	return int(n), err
 }
 
@@ -159,8 +159,8 @@ func (a *Accounts) CreatePasskey(ctx context.Context, p accounts.Passkey) (accou
 }
 
 func (a *Accounts) ListPasskeys(ctx context.Context, userID string) ([]accounts.Passkey, error) {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return []accounts.Passkey{}, nil
 	}
 	return a.passkeys(ctx, "SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at, id", user)

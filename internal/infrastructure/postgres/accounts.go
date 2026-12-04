@@ -71,6 +71,12 @@ func uid(id string) (uuid.UUID, error) {
 	return u, nil
 }
 
+// parsed is uid for a lookup that finds nothing, rather than fails, on an id no row has.
+func parsed(id string) (uuid.UUID, bool) {
+	u, err := uuid.Parse(id)
+	return u, err == nil
+}
+
 // accountRow is a users row as the module reads it, with its groups and whether it has a second factor.
 type accountRow struct {
 	ID                uuid.UUID  `gorm:"column:id"`

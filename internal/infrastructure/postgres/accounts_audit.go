@@ -27,14 +27,20 @@ func (a *Accounts) Record(ctx context.Context, e accounts.AuditEvent) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, e.At, string(e.Kind), e.Email, e.Actor, e.IP, e.Net, e.UserAgent, e.Detail).Error
 }
 
+// cursorID is the event id a page cursor names; false for one this store never gave, before which there is nothing.
+func cursorID(before string) (int64, bool) {
+	id, err := strconv.ParseInt(before, 10, 64)
+	return id, err == nil
+}
+
 // likeEscape makes text match itself in a LIKE pattern.
 var likeEscape = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 
 func (a *Accounts) ListAudit(ctx context.Context, f accounts.AuditFilter, before string, limit int) ([]accounts.AuditEvent, error) {
 	q := a.db.WithContext(ctx).Table("audit_events").Order("id DESC").Limit(limit)
 	if before != "" {
-		id, err := strconv.ParseInt(before, 10, 64)
-		if err != nil {
+		id, ok := cursorID(before)
+		if !ok {
 			return []accounts.AuditEvent{}, nil
 		}
 		q = q.Where("id < ?", id)

@@ -125,8 +125,8 @@ func (a *Accounts) GetIdentity(ctx context.Context, issuer, subject string) (acc
 }
 
 func (a *Accounts) ListIdentities(ctx context.Context, userID string) ([]accounts.ExternalIdentity, error) {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return []accounts.ExternalIdentity{}, nil
 	}
 	return a.identities(ctx, "SELECT * FROM identities WHERE user_id = ? ORDER BY created_at, id", user)
