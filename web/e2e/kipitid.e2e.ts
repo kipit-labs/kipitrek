@@ -74,7 +74,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await expect(ana.page.getByText(/^Leaving removes your hikes, .* Your kipitid account and your friends stay\.$/)).toBeVisible()
   await ana.page.getByRole('button', { name: 'Leave kipitrek' }).click()
   const leave = ana.page.getByRole('dialog', { name: 'Leave kipitrek?' })
-  await expect(leave.getByText(/To delete your account from every app, delete it at kipitid\./)).toBeVisible()
+  await expect(leave.getByText(/Your localhost:\d+ account stays: delete it there to leave every app\./)).toBeVisible()
   await expect(leave.getByLabel('Password')).toHaveCount(0)
   await leave.getByRole('button', { name: 'Leave kipitrek for good' }).click()
   await expect(ana.page).toHaveURL(/\/login$/)
