@@ -50,9 +50,6 @@ type UserRepository interface {
 	UpdateProfile(ctx context.Context, u User) error
 	// ListIdentities are the user's identities at the sign-in provider.
 	ListIdentities(ctx context.Context, userID string) ([]accounts.ExternalIdentity, error)
-	// LeaveUser deletes the user's data, as deleting the account does, but keeps them a person of kipitid's world (not
-	// Joined), with their identity and friendships: those are kipitid's.
-	LeaveUser(ctx context.Context, id string) error
 }
 
 // AccountRepository is the store whole: the accounts module's Repo and kipitrek's own of the accounts.

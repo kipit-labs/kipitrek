@@ -74,23 +74,3 @@ func (p Profile) apply(me *domain.User) error {
 	}
 	return nil
 }
-
-// Repo is the store as the accounts module's repository. Connected to kipitid, deleting an account linked to it
-// leaves kipitrek instead: the person stays, as kipitid's, with their friendships, not on kipitrek anymore.
-type Repo struct {
-	domain.AccountRepository
-	Connected bool
-}
-
-func (r Repo) DeleteUser(ctx context.Context, id string) error {
-	if r.Connected {
-		ids, err := r.ListIdentities(ctx, id)
-		if err != nil {
-			return err
-		}
-		if len(ids) > 0 {
-			return r.LeaveUser(ctx, id)
-		}
-	}
-	return r.AccountRepository.DeleteUser(ctx, id)
-}

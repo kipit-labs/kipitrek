@@ -205,7 +205,11 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 			log.Info("connected to kipitid: people, friends and profiles are its")
 		}
 	}
-	a.accounts = accounts.New[domain.User](account.Repo{AccountRepository: accountsRepo, Connected: a.puller != nil}, opts)
+	repo := accountsRepo
+	if a.puller != nil {
+		repo = accountsRepo.Connected()
+	}
+	a.accounts = accounts.New[domain.User](repo, opts)
 	if err := a.accounts.InitAuth(ctx); err != nil {
 		return nil, err
 	}

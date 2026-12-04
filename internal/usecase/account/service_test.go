@@ -16,12 +16,12 @@ import (
 type fakeUsers struct {
 	domain.AccountRepository
 	users map[string]*domain.User
-	// linked are the users with an identity at kipitid; left those who left kipitrek, deleted those deleted.
-	linked, left, deleted map[string]bool
+	// linked are the users with an identity at kipitid.
+	linked map[string]bool
 }
 
 func newFake(ids ...string) *fakeUsers {
-	f := &fakeUsers{users: map[string]*domain.User{}, linked: map[string]bool{}, left: map[string]bool{}, deleted: map[string]bool{}}
+	f := &fakeUsers{users: map[string]*domain.User{}, linked: map[string]bool{}}
 	for _, id := range ids {
 		u := &domain.User{}
 		u.ID, u.Email = id, id+"@b.c"
@@ -51,9 +51,6 @@ func (f *fakeUsers) ListIdentities(_ context.Context, id string) ([]accounts.Ext
 	}
 	return nil, nil
 }
-
-func (f *fakeUsers) DeleteUser(_ context.Context, id string) error { f.deleted[id] = true; return nil }
-func (f *fakeUsers) LeaveUser(_ context.Context, id string) error  { f.left[id] = true; return nil }
 
 func ptr[T any](v T) *T { return &v }
 
@@ -136,25 +133,5 @@ func TestProfileAtKipitid(t *testing.T) {
 	}
 	if u, err := NewService(users, false).UpdateMe(ctx, *users.users["ana"], Profile{Name: ptr("Ana K")}); err != nil || u.Name != "Ana K" {
 		t.Errorf("disconnected: %+v, %v", u, err)
-	}
-}
-
-// Connected, deleting an account linked to kipitid leaves kipitrek: the person stays kipitid's. Any other is deleted.
-func TestRepoDeleteUser(t *testing.T) {
-	ctx := context.Background()
-	users := newFake("ana", "local")
-	users.linked["ana"] = true
-	for _, c := range []struct {
-		connected bool
-		id        string
-		leaves    bool
-	}{{true, "ana", true}, {true, "local", false}, {false, "ana", false}} {
-		users.left, users.deleted = map[string]bool{}, map[string]bool{}
-		if err := (Repo{AccountRepository: users, Connected: c.connected}).DeleteUser(ctx, c.id); err != nil {
-			t.Fatal(err)
-		}
-		if users.left[c.id] != c.leaves || users.deleted[c.id] == c.leaves {
-			t.Errorf("connected %v, %s: left %v, deleted %v", c.connected, c.id, users.left, users.deleted)
-		}
 	}
 }

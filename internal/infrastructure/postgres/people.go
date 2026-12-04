@@ -262,45 +262,44 @@ func (a *Accounts) SettleLink(ctx context.Context, userID string) error {
 }
 
 // LeaveUser deletes the user's data, as DeleteUser does, but keeps them a person of kipitid's world, not on kipitrek,
-// with their identities and the friendships kipitid holds.
+// with their identities and the friendships kipitid holds. ErrConflict for the last admin, as DeleteUser.
 func (a *Accounts) LeaveUser(ctx context.Context, userID string) error {
-	id, err := uid(userID)
-	if err != nil {
+	return a.remove(ctx, userID, true)
+}
+
+// leaveTx is LeaveUser in tx, with the user's row locked.
+func leaveTx(tx *gorm.DB, id uuid.UUID) error {
+	var u UserModel
+	if err := tx.First(&u, "id = ?", id).Error; err != nil {
+		return mapErr(err)
+	}
+	var is []identityRow
+	if err := tx.Raw("SELECT * FROM identities WHERE user_id = ?", id).Scan(&is).Error; err != nil {
 		return err
 	}
-	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var u UserModel
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&u, "id = ?", id).Error; err != nil {
-			return mapErr(err)
-		}
-		var is []identityRow
-		if err := tx.Raw("SELECT * FROM identities WHERE user_id = ?", id).Scan(&is).Error; err != nil {
+	// The friendships kipitid holds: with accounts made here, not linked, they go with the account.
+	var fs []FriendshipModel
+	if err := tx.Raw(`SELECT f.* FROM friendships f WHERE (f.requester_id = @id OR f.addressee_id = @id)
+		AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = `+fmt.Sprintf(other, "f", "@id")+`)`,
+		map[string]any{"id": id}).Scan(&fs).Error; err != nil {
+		return err
+	}
+	// Deleting the row takes everything tied to it, tables added later included; the person comes back as new.
+	if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
+		return err
+	}
+	person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, CreatedAt: time.Now()}
+	if err := tx.Create(&person).Error; err != nil {
+		return err
+	}
+	for _, i := range is {
+		if err := tx.Exec(`INSERT INTO identities (id, user_id, issuer, subject, email, created_at, last_used_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, i.ID, i.UserID, i.Issuer, i.Subject, i.Email, i.CreatedAt, i.LastUsedAt).Error; err != nil {
 			return err
 		}
-		// The friendships kipitid holds: with accounts made here, not linked, they go with the account.
-		var fs []FriendshipModel
-		if err := tx.Raw(`SELECT f.* FROM friendships f WHERE (f.requester_id = @id OR f.addressee_id = @id)
-			AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = `+fmt.Sprintf(other, "f", "@id")+`)`,
-			map[string]any{"id": id}).Scan(&fs).Error; err != nil {
-			return err
-		}
-		// Deleting the row takes everything tied to it, tables added later included; the person comes back as new.
-		if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
-			return err
-		}
-		person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, CreatedAt: time.Now()}
-		if err := tx.Create(&person).Error; err != nil {
-			return err
-		}
-		for _, i := range is {
-			if err := tx.Exec(`INSERT INTO identities (id, user_id, issuer, subject, email, created_at, last_used_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?)`, i.ID, i.UserID, i.Issuer, i.Subject, i.Email, i.CreatedAt, i.LastUsedAt).Error; err != nil {
-				return err
-			}
-		}
-		if len(fs) == 0 {
-			return nil
-		}
-		return tx.Omit(clause.Associations).Create(&fs).Error
-	})
+	}
+	if len(fs) == 0 {
+		return nil
+	}
+	return tx.Omit(clause.Associations).Create(&fs).Error
 }

@@ -427,6 +427,36 @@ func TestUserLeave(t *testing.T) {
 	}
 }
 
+// Connected, deleting an account linked to kipitid leaves kipitrek: the person stays, kipitid's. An account made here
+// is deleted; so is a linked one when kipitrek isn't connected.
+func TestConnectedDeleteUser(t *testing.T) {
+	ctx := context.Background()
+	p, _ := people(t)
+	for _, c := range []struct {
+		store  *Accounts
+		linked bool
+		stays  bool
+	}{{NewAccounts(p.db).Connected(), true, true}, {NewAccounts(p.db).Connected(), false, false}, {NewAccounts(p.db), true, false}} {
+		var id string
+		if c.linked {
+			ana := p.person(t, "Ana")
+			if err := c.store.JoinUser(ctx, ana.ID, uuid.NewString()+"@test.local"); err != nil {
+				t.Fatal(err)
+			}
+			id = ana.ID
+		} else {
+			id = newAccount(t, p.db, domain.User{Account: accounts.Account{Email: uuid.NewString() + "@test.local"}}).ID
+		}
+		if err := c.store.DeleteUser(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.store.GetUser(ctx, id)
+		if stays := err == nil && !got.Joined(); stays != c.stays || (!c.stays && !errors.Is(err, accounts.ErrNotFound)) {
+			t.Errorf("leaves %v, linked %v: %+v, %v", c.store.leaves, c.linked, got, err)
+		}
+	}
+}
+
 // The people kipitid's sync made users for aren't accounts: they don't count, nor are listed. In a transaction
 // rolled back, so the shared database's accounts stay.
 func TestPeopleAreNotAccounts(t *testing.T) {
