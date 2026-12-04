@@ -1,12 +1,20 @@
 package http
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountstest"
+
+	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
 func testRouter(t *testing.T) http.Handler {
@@ -121,5 +129,29 @@ func TestRootLangParamSetsCookie(t *testing.T) {
 func TestLanguageHomeFileRedirectsToRoot(t *testing.T) {
 	if rec := get(testRouter(t), "/home.fr.html", ""); rec.Code != http.StatusMovedPermanently {
 		t.Fatalf("got %d, want a redirect", rec.Code)
+	}
+}
+
+// The root page reads the session like the API does: refreshing it keeps the client's IP.
+func TestRootKeepsTheSessionsIP(t *testing.T) {
+	ctx := context.Background()
+	store := accountstest.NewFake[domain.User](accountOf, time.Now)
+	u, err := store.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "ana@example.com"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := store.CreateSession(ctx, accounts.Session{ID: uuid.NewString(), TokenHash: accounts.HashToken("good"), UserID: u.ID,
+		CreatedAt: old, LastUsedAt: old, ExpiresAt: time.Now().Add(time.Hour), IP: "192.0.2.9"}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewRouter(Deps{Accounts: accounts.New[domain.User](store, accounts.Options[domain.User]{Account: accountOf,
+		Hasher: accountstest.Hasher{}, Mailer: &accountstest.Mailer{}, Name: "kipitrek"}),
+		Static: fstest.MapFS{"index.html": {Data: []byte("app")}, "home.html": {Data: []byte("home")}}})
+	if body := get(h, "/", "good").Body.String(); body != "app" {
+		t.Fatalf("got %q, want the app", body)
+	}
+	if s, err := store.GetSession(ctx, accounts.HashToken("good")); err != nil || s.IP != "192.0.2.1" {
+		t.Errorf("session after the root page: %+v, %v; want the client's IP, 192.0.2.1", s, err)
 	}
 }
