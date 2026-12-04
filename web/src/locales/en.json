@@ -101,7 +101,10 @@
     "no_files": "No files were sent.",
     "file_too_large": "The file is larger than {{max}} MB.",
     "rate_limited": "Too many attempts. Try again in {{minutes}} min.",
-    "kipitid_refused": "kipitid refused the change. Try again later."
+    "kipitid_refused": "kipitid refused the change. Try again later.",
+    "oidc_unavailable": "The sign-in provider can't be reached. Try again later.",
+    "oidc_expired": "This sign-in expired or was started in another browser. Start again.",
+    "oidc_refused": "The sign-in provider refused the sign-in."
   },
   "admin": {
     "hikeCount_one": "{{count}} hike",
