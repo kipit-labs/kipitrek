@@ -8,12 +8,15 @@ export const connectedURL = `http://localhost:${port + 1}`
 const kipitidPort = port - 5399
 export const kipitidURL = `http://localhost:${kipitidPort}`
 export const databaseURL = process.env.DATABASE_URL ?? 'postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable'
+// The first admin's, on a database with no account yet (e2e/global-setup.ts).
+export const SETUP_TOKEN = 'e2e-setup-token'
 
 // UI tests drive the real app (Go binary, embedded build, PostGIS) in a real browser: WebKit at phone size, as on
 // the iPhone, and Chromium at desktop size. Run them with `make e2e`, which builds bin/kipitrek first.
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0, // a flaky test is a bug to fix, not to retry
@@ -56,6 +59,7 @@ function app(port: number, providerPort: number) {
       OIDC_CLIENT_SECRET: 'e2e-oidc-secret-0123456789abcdef',
       // Turns on authenticator apps (TOTP), which admins need for the admin pages.
       SECRET_KEY: 'e2e-secret-key-0123456789abcdef',
+      SETUP_TOKEN,
     },
   }
 }

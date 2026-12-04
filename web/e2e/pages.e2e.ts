@@ -182,7 +182,7 @@ test('every admin page opens', async ({ page, account, admin: _ }) => {
   await renders(page, h1(page, 'People'))
   // The shared database may hold many people: this one, found by email.
   await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(account.email)
-  await page.getByRole('button', { name: 'Trail Admin' }).click()
+  await page.getByRole('button', { name: 'Trail Admin', exact: true }).click()
   await renders(page, page.getByRole('dialog', { name: 'Trail Admin' }))
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Invite someone' }).click()
