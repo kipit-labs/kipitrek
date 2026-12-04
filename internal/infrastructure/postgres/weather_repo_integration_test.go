@@ -23,11 +23,11 @@ func TestWeatherRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", CreatedAt: time.Now()}
-	if err := NewUserRepository(db).Create(ctx, u); err != nil {
+	u := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), PasswordHash: "x", CreatedAt: time.Now()}
+	if err := db.Create(u).Error; err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })

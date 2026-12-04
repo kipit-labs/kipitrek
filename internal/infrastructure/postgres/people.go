@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"gorm.io/gorm"
@@ -24,9 +25,14 @@ type People struct {
 
 func NewPeople(db *gorm.DB, issuer string) *People { return &People{db: db, issuer: issuer} }
 
+// of is the condition that column holds the user id of issuer @issuer's subject @subject.
+func of(column string) string {
+	return column + " IN (SELECT user_id FROM identities WHERE issuer = @issuer AND subject = @subject)"
+}
+
 // UpsertUser makes or updates the user of u.Subject; a visibility kipitrek doesn't know is private, and a language
 // it doesn't know (or none) leaves the user's as it was, none for a new one. The first profile of an account that owed kipitid its
-// own (ProfileOwedAt) keeps the hikes that followed it at the account's visibility when kipitid's is wider.
+// own (profile_owed_at) keeps the hikes that followed it at the account's visibility when kipitid's is wider.
 func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	lang := domain.Language(u.Language)
 	if !lang.Valid() {
@@ -36,27 +42,28 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	if !vis.Valid() {
 		vis = social.VisibilityPrivate
 	}
-	m := UserModel{ID: uuid.New(), Name: u.Name, Visibility: string(vis), Language: string(lang), Issuer: &p.issuer,
-		Subject: &u.Subject, KipitidBanned: u.Banned, CreatedAt: time.Now()}
+	args := map[string]any{"issuer": p.issuer, "subject": u.Subject, "name": u.Name, "visibility": string(vis),
+		"language": string(lang), "banned": u.Banned}
 	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Locked first: a link, or a hike or tag added meanwhile, waits for the caps (foreign keys lock it too).
-		if err := tx.Exec("SELECT 1 FROM users WHERE issuer = ? AND subject = ? FOR UPDATE", p.issuer, u.Subject).Error; err != nil {
+		var ids []uuid.UUID
+		if err := tx.Raw("SELECT id FROM users WHERE "+of("id")+" FOR UPDATE", args).Scan(&ids).Error; err != nil {
 			return err
 		}
-		if err := keepHikes(tx, "u.issuer = @issuer AND u.subject = @subject AND u.profile_owed_at IS NOT NULL", vis,
-			map[string]any{"issuer": p.issuer, "subject": u.Subject}); err != nil {
+		if len(ids) == 0 {
+			id := uuid.New()
+			if err := tx.Create(&UserModel{ID: id, Name: u.Name, Visibility: string(vis), Language: string(lang),
+				KipitidBanned: u.Banned, CreatedAt: time.Now()}).Error; err != nil {
+				return err
+			}
+			_, err := insertIdentity(tx, accounts.ExternalIdentity{UserID: id.String(), Issuer: p.issuer, Subject: u.Subject})
 			return err
 		}
-		return tx.Clauses(clause.OnConflict{
-			Columns: []clause.Column{{Name: "issuer"}, {Name: "subject"}},
-			DoUpdates: clause.Set{
-				{Column: clause.Column{Name: "name"}, Value: gorm.Expr("excluded.name")},
-				{Column: clause.Column{Name: "visibility"}, Value: gorm.Expr("excluded.visibility")},
-				{Column: clause.Column{Name: "language"}, Value: gorm.Expr("COALESCE(NULLIF(excluded.language, ''), users.language)")},
-				{Column: clause.Column{Name: "kipitid_banned"}, Value: gorm.Expr("excluded.kipitid_banned")},
-				{Column: clause.Column{Name: "profile_owed_at"}, Value: gorm.Expr("NULL")},
-			},
-		}).Create(&m).Error
+		if err := keepHikes(tx, of("u.id")+" AND u.profile_owed_at IS NOT NULL", vis, args); err != nil {
+			return err
+		}
+		return tx.Exec(`UPDATE users SET name = @name, visibility = @visibility, language = COALESCE(NULLIF(@language, ''), language),
+			kipitid_banned = @banned, profile_owed_at = NULL WHERE `+of("id"), args).Error
 	})
 }
 
@@ -85,56 +92,65 @@ func keepHikes(tx *gorm.DB, who string, v social.Visibility, args map[string]any
 // people (UpsertUser).
 func (p *People) OweProfiles(ctx context.Context) error {
 	return p.db.WithContext(ctx).Exec(`UPDATE users SET profile_owed_at = COALESCE(profile_owed_at, ?)
-		WHERE issuer = ? AND email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`,
-		time.Now(), p.issuer, p.issuer).Error
+		WHERE id IN (SELECT user_id FROM identities WHERE issuer = ?) AND email IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`, time.Now(), p.issuer, p.issuer).Error
 }
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
 func (p *People) DeleteUser(ctx context.Context, subject string) error {
-	return p.db.WithContext(ctx).Delete(&UserModel{}, "issuer = ? AND subject = ?", p.issuer, subject).Error
+	return p.db.WithContext(ctx).Exec("DELETE FROM users WHERE "+of("id"), map[string]any{"issuer": p.issuer, "subject": subject}).Error
 }
 
-// RevokeSessions ends the sessions made before before, or from a sign-in at kipitid before it (one held in the link
-// step). With a sid, only those signed in from that kipitid session, and those that recorded none (from before sids
-// were kept, or local ones). With "", all of them, and before is kept for the sign-ins to come
-// (domain.User.SessionsRevokedAt): a sid's isn't, or it would refuse the person's other kipitid sessions.
+// RevokeSessions ends the sessions made before before; a session from a sign-in at kipitid is dated when kipitid
+// signed in, so one held in the link step past the sign-out starts after it. With a sid, only those signed in from
+// that kipitid session, and those that recorded none (from before sids were kept, or local ones). With "", all of
+// them, and before is kept for the sign-ins to come (domain.User.SessionsRevokedAt): a sid's isn't, or it would
+// refuse the person's other kipitid sessions.
 func (p *People) RevokeSessions(ctx context.Context, subject, sid string, before time.Time) error {
 	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		args := map[string]any{"at": before, "issuer": p.issuer, "subject": subject, "sid": sid}
 		if sid == "" {
 			if err := tx.Exec(`UPDATE users SET sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, @at), @at)
-				WHERE issuer = @issuer AND subject = @subject`, args).Error; err != nil {
+				WHERE `+of("id"), args).Error; err != nil {
 				return err
 			}
 		}
-		return tx.Exec(`DELETE FROM sessions WHERE (created_at < @at OR auth_at < @at) AND (@sid = '' OR sid IN (@sid, ''))
-			AND user_id IN (SELECT id FROM users WHERE issuer = @issuer AND subject = @subject)`, args).Error
+		return tx.Exec(`DELETE FROM sessions WHERE created_at < @at AND (@sid = '' OR sid IN (@sid, ''))
+			AND `+of("user_id"), args).Error
 	})
 }
 
 func (p *People) UserID(ctx context.Context, subject string) (string, error) {
-	var m UserModel
-	if err := p.db.WithContext(ctx).Select("id").First(&m, "issuer = ? AND subject = ?", p.issuer, subject).Error; err != nil {
-		return "", mapErr(err)
+	var ids []uuid.UUID
+	if err := p.db.WithContext(ctx).Raw("SELECT user_id FROM identities WHERE issuer = ? AND subject = ?", p.issuer, subject).
+		Scan(&ids).Error; err != nil {
+		return "", err
 	}
-	return m.ID.String(), nil
+	if len(ids) == 0 {
+		return "", errNotFound
+	}
+	return ids[0].String(), nil
 }
 
 func (p *People) Subject(ctx context.Context, userID string) (string, error) {
-	ids, err := parseIDs(userID)
+	id, err := uid(userID)
 	if err != nil {
 		return "", err
 	}
-	var m UserModel
-	if err := p.db.WithContext(ctx).Select("subject").First(&m, "id = ? AND issuer = ?", ids[0], p.issuer).Error; err != nil {
-		return "", mapErr(err)
+	var subjects []string
+	if err := p.db.WithContext(ctx).Raw("SELECT subject FROM identities WHERE user_id = ? AND issuer = ?", id, p.issuer).
+		Scan(&subjects).Error; err != nil {
+		return "", err
 	}
-	return deref(m.Subject), nil
+	if len(subjects) == 0 {
+		return "", errNotFound
+	}
+	return subjects[0], nil
 }
 
 func (p *People) Subjects(ctx context.Context) ([]string, error) {
 	var out []string
-	err := p.db.WithContext(ctx).Model(&UserModel{}).Where("issuer = ?", p.issuer).Order("subject").Pluck("subject", &out).Error
+	err := p.db.WithContext(ctx).Raw("SELECT subject FROM identities WHERE issuer = ? ORDER BY subject", p.issuer).Scan(&out).Error
 	return out, err
 }
 
@@ -151,74 +167,48 @@ func (p *People) SetCursor(ctx context.Context, c client.Cursor) error {
 	return p.db.WithContext(ctx).Save(&KipitidCursorModel{Issuer: p.issuer, Epoch: c.Epoch, Seq: c.Seq}).Error
 }
 
-func (r *UserRepository) Join(ctx context.Context, id uuid.UUID, email string, at time.Time) error {
-	res := r.db.WithContext(ctx).Model(&UserModel{}).Where("id = ? AND email IS NULL", id).
-		Updates(map[string]any{"email": email, "created_at": at})
-	if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
-		return domain.ErrEmailTaken
+// HandOver links i to account i.UserID in place of the person kipitid's sync made for i, who never signed in here, if
+// any: their friendships and tags move onto the account and their profile, kipitid's as last pulled, becomes the
+// account's, the hikes from before kept at the account's visibility when it is wider, in this transaction. The
+// account then owes kipitid the link, and its profile: kipitid's may have changed since it was pulled, or not be
+// pulled yet, and its next one caps again (People.UpsertUser). ErrConflict when the account is linked already or i is
+// an account's.
+func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) error {
+	id, err := uid(i.UserID)
+	if err != nil {
+		return err
 	}
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		if _, err := r.GetByID(ctx, id); err != nil {
-			return err
-		}
-		return domain.ErrConflict
-	}
-	return nil
-}
-
-// LinkSubject only links an account without a subject, in the write itself, so two links racing can't both win.
-func (r *UserRepository) LinkSubject(ctx context.Context, id uuid.UUID, issuer, subject string, owes bool) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The account first, as UpsertUser: a hike or tag added meanwhile waits for the caps.
-		if err := tx.Exec("SELECT 1 FROM users WHERE id = ? FOR UPDATE", id).Error; err != nil {
+		if _, err := lockUser(tx, id); err != nil {
 			return err
 		}
-		var person UserModel
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "visibility").
-			First(&person, "issuer = ? AND subject = ? AND email IS NULL", issuer, subject).Error
-		set := map[string]any{"issuer": issuer, "subject": subject, "password_hash": ""}
-		switch {
-		case err == nil:
-			// The person's profile, kipitid's as last pulled, replaces the account's.
-			if err := keepHikes(tx, "u.id = @id", social.Visibility(person.Visibility), map[string]any{"id": id}); err != nil {
-				return err
-			}
-			if err := takeOver(tx, person.ID, id); err != nil {
-				return err
-			}
-		case !errors.Is(err, gorm.ErrRecordNotFound):
+		var people []UserModel
+		if err := tx.Raw(`SELECT * FROM users WHERE email IS NULL AND `+of("id")+` FOR UPDATE`,
+			map[string]any{"issuer": i.Issuer, "subject": i.Subject}).Scan(&people).Error; err != nil {
 			return err
 		}
-		if owes {
-			// kipitid's profile may have changed since it was pulled, or not be pulled yet: its next one caps again.
-			set["import_owed_at"], set["profile_owed_at"] = time.Now(), time.Now()
-		}
-		res := tx.Model(&UserModel{}).Where("id = ? AND subject IS NULL", id).Updates(set)
-		if errors.Is(res.Error, gorm.ErrDuplicatedKey) {
-			return domain.ErrConflict
-		}
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			if err := tx.Select("id").First(&UserModel{}, "id = ?", id).Error; err != nil {
-				return mapErr(err)
+		if len(people) > 0 {
+			if err := keepHikes(tx, "u.id = @id", social.Visibility(people[0].Visibility), map[string]any{"id": id}); err != nil {
+				return err
 			}
-			return domain.ErrConflict
+			if err := takeOver(tx, people[0].ID, id); err != nil {
+				return err
+			}
 		}
-		return nil
+		if _, err := linkFirst(tx, i); err != nil {
+			return err
+		}
+		return owe(tx, i.UserID)
 	})
 }
 
 // other is the other side of friendship f from user u's.
 const other = "(CASE WHEN %[1]s.requester_id = %[2]s THEN %[1]s.addressee_id ELSE %[1]s.requester_id END)"
 
-// takeOver moves the friendships and tags of the person from to the account to, and deletes from. Where both have a
-// friendship with someone, the account's stays unless the person's is accepted: kipitid merges the account's in
-// next (Linked), accepted winning, so the copy then matches it.
+// takeOver moves the friendships and tags of the person from to the account to, and deletes from (and its identity).
+// Where both have a friendship with someone, the account's stays unless the person's is accepted: kipitid merges the
+// account's in next (Linked), accepted winning, so the copy then matches it.
 func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 	args := map[string]any{"from": from, "to": to}
 	for _, q := range []string{
@@ -250,32 +240,47 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 	return nil
 }
 
-func (r *UserRepository) Settled(ctx context.Context, id uuid.UUID) error {
-	return r.update(ctx, id, map[string]any{"import_owed_at": nil})
-}
-
-func (r *UserRepository) ListOwed(ctx context.Context) ([]domain.User, error) {
-	var ms []UserModel
-	if err := r.db.WithContext(ctx).Find(&ms, "import_owed_at IS NOT NULL").Error; err != nil {
+func (a *Accounts) OwedLinks(ctx context.Context) ([]string, error) {
+	var ids []uuid.UUID
+	if err := a.db.WithContext(ctx).Raw("SELECT id FROM users WHERE import_owed_at IS NOT NULL AND email IS NOT NULL ORDER BY id").
+		Scan(&ids).Error; err != nil {
 		return nil, err
 	}
-	out := make([]domain.User, len(ms))
-	for i, m := range ms {
-		out[i] = *m.toDomain()
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
 	}
 	return out, nil
 }
 
-func (r *UserRepository) Leave(ctx context.Context, id uuid.UUID, at time.Time) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+func (a *Accounts) SettleLink(ctx context.Context, userID string) error {
+	id, err := uid(userID)
+	if err != nil {
+		return err
+	}
+	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET import_owed_at = NULL WHERE id = ?", id))
+}
+
+// LeaveUser deletes the user's data, as DeleteUser does, but keeps them a person of kipitid's world, not on kipitrek,
+// with their identities and the friendships kipitid holds.
+func (a *Accounts) LeaveUser(ctx context.Context, userID string) error {
+	id, err := uid(userID)
+	if err != nil {
+		return err
+	}
+	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var u UserModel
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&u, "id = ?", id).Error; err != nil {
 			return mapErr(err)
 		}
+		var is []identityRow
+		if err := tx.Raw("SELECT * FROM identities WHERE user_id = ?", id).Scan(&is).Error; err != nil {
+			return err
+		}
 		// The friendships kipitid holds: with accounts made here, not linked, they go with the account.
 		var fs []FriendshipModel
-		if err := tx.Raw(`SELECT f.* FROM friendships f JOIN users o ON o.id = `+fmt.Sprintf(other, "f", "@id")+`
-			WHERE (f.requester_id = @id OR f.addressee_id = @id) AND o.subject IS NOT NULL`,
+		if err := tx.Raw(`SELECT f.* FROM friendships f WHERE (f.requester_id = @id OR f.addressee_id = @id)
+			AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = `+fmt.Sprintf(other, "f", "@id")+`)`,
 			map[string]any{"id": id}).Scan(&fs).Error; err != nil {
 			return err
 		}
@@ -283,10 +288,15 @@ func (r *UserRepository) Leave(ctx context.Context, id uuid.UUID, at time.Time) 
 		if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
 			return err
 		}
-		person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, Issuer: u.Issuer,
-			Subject: u.Subject, CreatedAt: at}
+		person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, CreatedAt: time.Now()}
 		if err := tx.Create(&person).Error; err != nil {
 			return err
+		}
+		for _, i := range is {
+			if err := tx.Exec(`INSERT INTO identities (id, user_id, issuer, subject, email, created_at, last_used_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?)`, i.ID, i.UserID, i.Issuer, i.Subject, i.Email, i.CreatedAt, i.LastUsedAt).Error; err != nil {
+				return err
+			}
 		}
 		if len(fs) == 0 {
 			return nil

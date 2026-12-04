@@ -21,8 +21,3 @@ type TrackParser interface {
 	// timestamps and sensor data.
 	Route(data []byte) ([]byte, error)
 }
-
-type PasswordHasher interface {
-	Hash(password string) (string, error)
-	Compare(hash, password string) error
-}

@@ -18,16 +18,10 @@ type UserModel struct {
 	PasswordHash string  `gorm:"not null"`
 	Visibility   string  `gorm:"not null;default:private"`
 	Language     string  `gorm:"not null;default:''"`
-	// EmailVerifiedAt is nil until the email verification link is followed.
+	// EmailVerifiedAt is nil until the email is verified.
 	EmailVerifiedAt *time.Time
-	IsAdmin         bool `gorm:"not null;default:false"`
 	BannedAt        *time.Time
 	BanReason       string `gorm:"not null;default:''"`
-	InvitedAt       *time.Time
-	// Issuer and Subject are who the user is at the OpenID Connect provider, unique together; NULL for an account
-	// made here (any number of them).
-	Issuer  *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
-	Subject *string `gorm:"uniqueIndex:idx_users_issuer_subject"`
 	// KipitidBanned and SessionsRevokedAt are kipitid's ban and last sign-out everywhere of the person.
 	KipitidBanned     bool `gorm:"not null;default:false"`
 	SessionsRevokedAt *time.Time
@@ -40,26 +34,11 @@ type UserModel struct {
 
 func (UserModel) TableName() string { return "users" }
 
+// toDomain is the user as hikes show them: who they are, not their account.
 func (m UserModel) toDomain() *domain.User {
-	return &domain.User{
-		ID:                m.ID,
-		Email:             deref(m.Email),
-		Name:              m.Name,
-		PasswordHash:      m.PasswordHash,
-		Visibility:        social.Visibility(m.Visibility),
-		Language:          domain.Language(m.Language),
-		EmailVerifiedAt:   m.EmailVerifiedAt,
-		IsAdmin:           m.IsAdmin,
-		BannedAt:          m.BannedAt,
-		BanReason:         m.BanReason,
-		InvitedAt:         m.InvitedAt,
-		Issuer:            deref(m.Issuer),
-		Subject:           deref(m.Subject),
-		KipitidBanned:     m.KipitidBanned,
-		SessionsRevokedAt: m.SessionsRevokedAt,
-		ImportOwed:        m.ImportOwedAt != nil,
-		CreatedAt:         m.CreatedAt,
-	}
+	u := &domain.User{Visibility: social.Visibility(m.Visibility)}
+	u.ID, u.Email, u.Name, u.CreatedAt = m.ID.String(), deref(m.Email), m.Name, m.CreatedAt
+	return u
 }
 
 // orNull stores "" as NULL, so accounts made here don't collide in the unique index.
@@ -115,78 +94,6 @@ func (m FriendshipModel) toSocial() social.Friendship {
 		Accepted:    m.AcceptedAt != nil,
 		CreatedAt:   m.CreatedAt,
 	}
-}
-
-type SessionModel struct {
-	TokenHash string    `gorm:"primaryKey"`
-	ID        uuid.UUID `gorm:"type:uuid;not null;default:gen_random_uuid();uniqueIndex"`
-	UserID    uuid.UUID `gorm:"type:uuid;not null;index"`
-	User      UserModel `gorm:"constraint:OnDelete:CASCADE"`
-	UserAgent string    `gorm:"not null;default:''"`
-	IP        string    `gorm:"not null;default:''"`
-	ExpiresAt time.Time `gorm:"not null;index"`
-	// LastUsedAt is nil on sessions from before it was tracked.
-	LastUsedAt *time.Time
-	CreatedAt  time.Time `gorm:"not null"`
-	// IDToken, AuthAt, Admin and SID are what the provider said at a sign-in there; empty for any other. Sessions
-	// from before SID was kept have none.
-	IDToken string `gorm:"not null;default:''"`
-	AuthAt  *time.Time
-	Admin   bool   `gorm:"not null;default:false"`
-	SID     string `gorm:"column:sid;not null;default:''"`
-}
-
-func (SessionModel) TableName() string { return "sessions" }
-
-func (m SessionModel) toDomain() *domain.Session {
-	lastUsed := m.CreatedAt
-	if m.LastUsedAt != nil {
-		lastUsed = *m.LastUsedAt
-	}
-	return &domain.Session{
-		ID:         m.ID,
-		TokenHash:  m.TokenHash,
-		UserID:     m.UserID,
-		UserAgent:  m.UserAgent,
-		IP:         m.IP,
-		ExpiresAt:  m.ExpiresAt,
-		LastUsedAt: lastUsed,
-		CreatedAt:  m.CreatedAt,
-		IDToken:    m.IDToken,
-		AuthAt:     m.AuthAt,
-		Admin:      m.Admin,
-		SID:        m.SID,
-	}
-}
-
-// EmailVerificationModel is a pending verification link, one per user.
-type EmailVerificationModel struct {
-	UserID    uuid.UUID `gorm:"type:uuid;primaryKey"`
-	User      UserModel `gorm:"constraint:OnDelete:CASCADE"`
-	TokenHash string    `gorm:"not null;uniqueIndex"`
-	ExpiresAt time.Time `gorm:"not null;index"`
-	CreatedAt time.Time `gorm:"not null"`
-}
-
-func (EmailVerificationModel) TableName() string { return "email_verifications" }
-
-func (m EmailVerificationModel) toDomain() *domain.EmailVerification {
-	return &domain.EmailVerification{TokenHash: m.TokenHash, UserID: m.UserID, ExpiresAt: m.ExpiresAt, CreatedAt: m.CreatedAt}
-}
-
-// PasswordResetModel is a pending password reset link, one per user.
-type PasswordResetModel struct {
-	UserID    uuid.UUID `gorm:"type:uuid;primaryKey"`
-	User      UserModel `gorm:"constraint:OnDelete:CASCADE"`
-	TokenHash string    `gorm:"not null;uniqueIndex"`
-	ExpiresAt time.Time `gorm:"not null;index"`
-	CreatedAt time.Time `gorm:"not null"`
-}
-
-func (PasswordResetModel) TableName() string { return "password_resets" }
-
-func (m PasswordResetModel) toDomain() *domain.PasswordReset {
-	return &domain.PasswordReset{TokenHash: m.TokenHash, UserID: m.UserID, ExpiresAt: m.ExpiresAt, CreatedAt: m.CreatedAt}
 }
 
 type HikeModel struct {
