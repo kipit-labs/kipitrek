@@ -291,7 +291,12 @@ func (a *Accounts) SetGroup(ctx context.Context, id, group string, member bool) 
 	if err != nil {
 		return err
 	}
+	// The user's row, then the admins': the order DeleteUser takes them in too, so neither waits on the other.
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		banned, err := lockUser(tx, u)
+		if err != nil {
+			return err
+		}
 		if !member && group == accounts.GroupAdmin {
 			admins, err := lockAdmins(tx)
 			if err != nil {
@@ -300,10 +305,6 @@ func (a *Accounts) SetGroup(ctx context.Context, id, group string, member bool) 
 			if len(admins) == 1 && admins[0] == u {
 				return errConflict
 			}
-		}
-		banned, err := lockUser(tx, u)
-		if err != nil {
-			return err
 		}
 		if !member {
 			return tx.Exec("DELETE FROM user_groups WHERE user_id = ? AND name = ?", u, group).Error
@@ -348,6 +349,9 @@ func (a *Accounts) DeleteUser(ctx context.Context, id string) error {
 		return err
 	}
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if _, err := lockUser(tx, u); err != nil {
+			return err
+		}
 		admins, err := lockAdmins(tx)
 		if err != nil {
 			return err
