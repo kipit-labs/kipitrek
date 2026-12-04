@@ -576,18 +576,9 @@
     "account": {
       "deleteDescription": "Supprimer votre compte efface définitivement vos randonnées, identifications, amis, bravos et commentaires. C'est irréversible.",
       "deleteConfirmDescription": "Ceci supprime définitivement toutes vos randonnées et itinéraires prévus, avec leurs fichiers GPX, vos identifications sur les randonnées de vos amis, vos amis et demandes d'ami, vos bravos et commentaires, et ceux sur vos randonnées. Téléchargez d'abord vos randonnées si vous voulez les garder. Saisissez votre mot de passe pour confirmer.",
-      "deleteConfirmHome": "Ceci supprime définitivement toutes vos randonnées et itinéraires prévus, avec leurs fichiers GPX, vos identifications sur les randonnées de vos amis, vos amis et demandes d'ami, vos bravos et commentaires, et ceux sur vos randonnées. Téléchargez d'abord vos randonnées si vous voulez les garder. Il faudra peut-être vous reconnecter à {{name}} d'abord.",
-      "deleteForever": "Supprimer mon compte pour toujours"
-    }
-  },
-  "accountsLeave": {
-    "account": {
-      "deleteTitle": "Quitter kipitrek",
-      "deleteDescription": "Quitter kipitrek efface définitivement vos randonnées, identifications, bravos et commentaires de kipitrek. Votre compte kipitid et vos amis restent.",
-      "deleteAccount": "Quitter kipitrek",
-      "deleteConfirmTitle": "Quitter kipitrek ?",
-      "deleteConfirmHome": "Ceci supprime définitivement de kipitrek toutes vos randonnées et itinéraires prévus, avec leurs fichiers GPX, vos identifications sur les randonnées de vos amis, vos bravos et commentaires, et ceux sur vos randonnées. Votre compte kipitid et vos amis restent. Pour supprimer votre compte de toutes les applis, supprimez-le sur kipitid. Il faudra peut-être vous reconnecter à {{name}} d'abord.",
-      "deleteForever": "Quitter kipitrek définitivement"
+      "deleteForever": "Supprimer mon compte pour toujours",
+      "leaveDescription": "Quitter kipitrek efface définitivement vos randonnées, identifications, bravos et commentaires de kipitrek. Votre compte {{name}} reste.",
+      "leaveConfirmHome": "Ceci supprime définitivement de kipitrek toutes vos randonnées et itinéraires prévus, avec leurs fichiers GPX, vos identifications sur les randonnées de vos amis, vos bravos et commentaires, et ceux sur vos randonnées. Votre compte {{name}} reste : supprimez-le là-bas pour quitter toutes les applis. Il faudra peut-être vous reconnecter à {{name}} d'abord."
     }
   }
 }
