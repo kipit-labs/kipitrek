@@ -26,7 +26,6 @@ import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { displayName } from './displayName'
-import { LeaveWording } from './LeaveWording'
 import { settingsSections } from './settingsSections'
 import { useKipitidAccount } from './useKipitidAccount'
 import { themes } from './themes'
@@ -72,14 +71,8 @@ export function SettingsPage() {
               {current.value === 'account' && (
                 <>
                   <ExportCard />
-                  {/* Connected to kipitid, an account it signs in only leaves kipitrek. */}
-                  {state?.kipitid && atProvider ? (
-                    <LeaveWording>
-                      <DeleteAccount />
-                    </LeaveWording>
-                  ) : (
-                    <DeleteAccount />
-                  )}
+                  {/* An account the provider signs in only leaves kipitrek: the package says so (leave*). */}
+                  <DeleteAccount />
                 </>
               )}
             </div>
