@@ -11,7 +11,7 @@ import {
 } from '@kipit-labs/kipitidy/breadcrumb'
 import { Separator } from '@kipit-labs/kipitidy/separator'
 import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
-import { useMe } from '@/features/auth/useAuth'
+import { useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 /** A step in the breadcrumb; the last one is the current page and needs no link. */

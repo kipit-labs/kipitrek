@@ -10,7 +10,7 @@ import { PersonRow } from '@kipit-labs/kipitidy/person-row'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { ConnectionsList, FriendButton, PersonLink, useProfile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
-import { useMe } from '@/features/auth/useAuth'
+import { useMe } from '@/lib/auth'
 import { PageHeader } from '@/features/layout/PageHeader'
 import { ApiError } from '@/lib/api'
 

@@ -16,8 +16,8 @@ import {
 } from '@kipit-labs/kipitidy/dropdown-menu'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@kipit-labs/kipitidy/sidebar'
-import type { User } from '@/features/auth/api'
-import { useLogout, useMe } from '@/features/auth/useAuth'
+import { isAdmin, useErrorToast, useSignOut } from '@kipit-labs/accounts'
+import { useMe, type User } from '@/lib/auth'
 
 import { displayName } from './displayName'
 import { LanguageSwitcher } from './LanguageSwitcher'
@@ -30,7 +30,7 @@ const itemClass = 'gap-2 px-2 py-2'
 export function NavUser() {
   const { t } = useTranslation()
   const me = useMe()
-  const logout = useLogout()
+  const logout = useSignOut(useErrorToast()())
   const { isMobile, setOpenMobile } = useSidebar()
   // kipitid's accounts pick their language on its account page.
   const languageHere = !useKipitidAccount()
@@ -89,7 +89,7 @@ export function NavUser() {
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              {user.isAdmin && (
+              {isAdmin(user) && (
                 <DropdownMenuItem asChild className={itemClass}>
                   <Link to="/admin" onClick={() => setOpenMobile(false)}>
                     <Shield />

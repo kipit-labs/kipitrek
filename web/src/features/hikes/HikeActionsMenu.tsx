@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@kipit-labs/kipitidy/dropdown-menu'
-import { useMe } from '@/features/auth/useAuth'
+import { useMe } from '@/lib/auth'
 import { MarkDoneDialog } from '@/features/hike-detail/MarkDoneDialog'
 import { cn } from '@/lib/utils'
 

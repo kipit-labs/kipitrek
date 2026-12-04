@@ -1,41 +1,42 @@
 import { Download, ExternalLink } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useState, type ComponentType, type FormEvent } from 'react'
+import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, NavLink, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import {
+  AtProvider,
+  DeleteAccount,
+  PasswordSection,
+  ProfileSection,
+  SecondFactors,
+  Sessions,
+  useAtProvider,
+  useErrorToast,
+  useUpdateMe,
+} from '@kipit-labs/accounts'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
-import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { VisibilityPicker } from '@kipit-labs/social'
-import { providerHost, type User, type Visibility } from '@/features/auth/api'
-import { useChangePassword, useConfig, useMe, useRequestPasswordReset } from '@/features/auth/useAuth'
 import { PageHeader } from '@/features/layout/PageHeader'
-import { SessionsCard } from '@/features/sessions/SessionsCard'
-import { isLanguage } from '@/i18n'
-import { languageOptions } from '@/i18n/languages'
-import { ApiError } from '@/lib/api'
-import { errorMessage } from '@/lib/errors'
+import { useAuthState, useMe, type User } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { MAX_NAME_LENGTH } from './api'
-import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { displayName } from './displayName'
+import { LeaveWording } from './LeaveWording'
 import { settingsSections } from './settingsSections'
-import { useUpdateAccount } from './useAccount'
 import { useKipitidAccount } from './useKipitidAccount'
-import { useSetLanguage } from './useLanguage'
 import { themes } from './themes'
 
 export function SettingsPage() {
   const { t } = useTranslation()
   const { section = 'profile' } = useParams()
   const me = useMe()
-  // Known before the profile shows: kipitid's accounts edit it there.
-  const config = useConfig()
+  const state = useAuthState().data
+  const atProvider = useAtProvider()
   const kipitidAccount = useKipitidAccount()
   const current = settingsSections.find((s) => s.value === section)
   if (!current) return <Navigate to="/settings" replace />
@@ -49,35 +50,36 @@ export function SettingsPage() {
       </PageHeader>
       <div className="flex min-h-0 flex-1 flex-col">
         <main className="flex-1 overflow-y-auto">
-          {me.data && !config.isPending && (
+          {me.data && (
             <div className="mx-auto max-w-2xl space-y-4 p-4">
               <h1 className="sr-only">{t(`settings.sections.${current.value}`)}</h1>
               {current.value === 'profile' &&
                 (kipitidAccount ? (
                   <ProfileAtKipitidCard user={me.data} account={kipitidAccount} />
                 ) : (
-                  <>
-                    {/* Keyed so the form resets if the saved name changes elsewhere. */}
-                    <DetailsCard key={me.data.name} user={me.data} />
-                    <VisibilityCard user={me.data} />
-                  </>
+                  <ProfileSection>
+                    <ProfileSettings user={me.data} />
+                  </ProfileSection>
                 ))}
               {current.value === 'security' && (
                 <>
-                  {me.data.atProvider ? <PasswordAtProviderCard /> : <PasswordCard user={me.data} />}
-                  <SessionsCard />
+                  {!state?.passwordsOff && !state?.localOff && !atProvider && <PasswordSection />}
+                  {atProvider ? <AtProvider /> : <SecondFactors />}
+                  <Sessions />
                 </>
               )}
-              {current.value === 'preferences' && (
-                <>
-                  <ThemeCard />
-                  {!kipitidAccount && <LanguageCard />}
-                </>
-              )}
+              {current.value === 'preferences' && <ThemeCard />}
               {current.value === 'account' && (
                 <>
                   <ExportCard />
-                  <DangerZoneCard user={me.data} />
+                  {/* Connected to kipitid, an account it signs in only leaves kipitrek. */}
+                  {state?.kipitid && atProvider ? (
+                    <LeaveWording>
+                      <DeleteAccount />
+                    </LeaveWording>
+                  ) : (
+                    <DeleteAccount />
+                  )}
                 </>
               )}
             </div>
@@ -85,6 +87,28 @@ export function SettingsPage() {
         </main>
       </div>
     </div>
+  )
+}
+
+/** kipitrek's own settings, under the name and language: who sees the hikes. */
+function ProfileSettings({ user }: { user: User }) {
+  const { t } = useTranslation()
+  const update = useUpdateMe<User>(useErrorToast()(t('settings.visibilityFailed')))
+  return (
+    <>
+      <VisibilityPicker
+        of="profile"
+        describe="all"
+        legend={t('settings.visibilityLabel')}
+        value={user.visibility}
+        onChange={(visibility) =>
+          visibility !== user.visibility &&
+          update.mutate({ visibility }, { onSuccess: () => toast.success(t('settings.visibilityUpdated')) })
+        }
+        disabled={update.isPending}
+      />
+      <p className="text-muted-foreground text-sm">{t('settings.memberSince', { date: formatDate(user.createdAt) })}</p>
+    </>
   )
 }
 
@@ -114,54 +138,6 @@ function SectionNav() {
         ))}
       </div>
     </nav>
-  )
-}
-
-function DetailsCard({ user }: { user: User }) {
-  const { t } = useTranslation()
-  const [name, setName] = useState(user.name)
-  const update = useUpdateAccount()
-  const trimmed = name.trim()
-  const dirty = trimmed !== user.name
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!dirty) return
-    update.mutate(
-      { name: trimmed },
-      {
-        onSuccess: () => toast.success(t('settings.profileSaved')),
-        onError: (err) => toast.error(errorMessage(err, t('settings.profileSaveFailed'))),
-      },
-    )
-  }
-
-  return (
-    <Card>
-      <form onSubmit={onSubmit} className="contents">
-        <CardHeader>
-          <CardTitle>{t('settings.profile')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="mx-auto size-28" />
-          <FloatingInput
-            label={t('settings.displayName')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={user.email.split('@')[0]}
-            maxLength={MAX_NAME_LENGTH}
-            description={t('settings.displayNameHint', { name: user.email.split('@')[0] })}
-          />
-          <FloatingInput label={t('common.email')} value={user.email} disabled />
-          <p className="text-muted-foreground text-sm">{t('settings.memberSince', { date: formatDate(user.createdAt) })}</p>
-        </CardContent>
-        <CardFooter className="justify-end">
-          <Button type="submit" disabled={!dirty || update.isPending}>
-            {update.isPending ? t('common.saving') : t('common.save')}
-          </Button>
-        </CardFooter>
-      </form>
-    </Card>
   )
 }
 
@@ -198,156 +174,6 @@ function ProfileAtKipitidCard({ user, account }: { user: User; account: string }
   )
 }
 
-/** An account that signs in at the provider has its password, and its sign-in methods, there. */
-function PasswordAtProviderCard() {
-  const { t } = useTranslation()
-  const issuer = useConfig().data?.oidc
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('settings.password')}</CardTitle>
-        <CardDescription>{t('settings.passwordAtProvider')}</CardDescription>
-      </CardHeader>
-      {issuer && (
-        <CardFooter className="justify-end">
-          <Button asChild variant="outline">
-            <a href={issuer}>
-              <ExternalLink />
-              {t('settings.manageAtProvider', { provider: providerHost(issuer) })}
-            </a>
-          </Button>
-        </CardFooter>
-      )}
-    </Card>
-  )
-}
-
-function PasswordCard({ user }: { user: User }) {
-  const { t } = useTranslation()
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [password, setPassword] = useState('')
-  const change = useChangePassword()
-  const sendReset = useRequestPasswordReset()
-  const emailEnabled = useConfig().data?.emailEnabled
-  const error = change.error instanceof ApiError ? change.error : null
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    change.mutate(
-      { currentPassword, password },
-      {
-        onSuccess: () => {
-          setCurrentPassword('')
-          setPassword('')
-          toast.success(t('settings.passwordChanged'), { description: t('settings.passwordChangedDescription') })
-        },
-      },
-    )
-  }
-
-  function onForgot() {
-    sendReset.mutate(user.email, {
-      onSuccess: () => toast.success(t('settings.resetSent', { email: user.email })),
-      onError: (err) => toast.error(errorMessage(err, t('settings.resetFailed'))),
-    })
-  }
-
-  return (
-    <Card>
-      <form onSubmit={onSubmit} className="contents">
-        <CardHeader>
-          <CardTitle>{t('settings.password')}</CardTitle>
-          <CardDescription>{t('settings.passwordHint')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Lets password managers tie the new password to this account. */}
-          <input type="email" autoComplete="username" value={user.email} readOnly hidden />
-          <FloatingInput
-            label={t('settings.currentPassword')}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            aria-invalid={error?.field === 'currentPassword' || undefined}
-          />
-          <FloatingInput
-            label={t('settings.newPassword')}
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={error?.field === 'password' || undefined}
-            description={t('settings.passwordRule')}
-          />
-          {change.error && (
-            <p role="alert" className="text-destructive text-sm">
-              {errorMessage(change.error, t('settings.passwordChangeFailed'))}
-            </p>
-          )}
-        </CardContent>
-        <CardFooter className="flex-wrap justify-between gap-2">
-          {emailEnabled !== false ? (
-            <Button type="button" variant="link" className="px-0" disabled={sendReset.isPending} onClick={onForgot}>
-              {t('settings.forgotCurrent')}
-            </Button>
-          ) : (
-            <span className="text-muted-foreground text-sm">{t('settings.forgotNoEmail')}</span>
-          )}
-          <Button type="submit" disabled={!currentPassword || !password || change.isPending}>
-            {change.isPending ? t('settings.changing') : t('settings.changePassword')}
-          </Button>
-        </CardFooter>
-      </form>
-    </Card>
-  )
-}
-
-function VisibilityCard({ user }: { user: User }) {
-  const { t } = useTranslation()
-  const update = useUpdateAccount()
-
-  function select(visibility: Visibility) {
-    if (visibility === user.visibility || update.isPending) return
-    update.mutate(
-      { visibility },
-      {
-        onSuccess: () => toast.success(t('settings.visibilityUpdated')),
-        onError: (err) => toast.error(errorMessage(err, t('settings.visibilityFailed'))),
-      },
-    )
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('settings.visibilityTitle')}</CardTitle>
-        <CardDescription>{t('settings.visibilityDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <VisibilityPicker
-          of="profile"
-          describe="all"
-          legend={t('settings.visibilityLabel')}
-          value={user.visibility}
-          onChange={select}
-          disabled={update.isPending}
-        />
-      </CardContent>
-      <CardFooter className="justify-end">
-        <Button asChild variant="outline">
-          <Link to={`/u/${user.id}`}>
-            <ExternalLink />
-            {t('settings.viewProfile')}
-          </Link>
-        </Button>
-      </CardFooter>
-    </Card>
-  )
-}
-
 function ExportCard() {
   const { t } = useTranslation()
   return (
@@ -363,21 +189,6 @@ function ExportCard() {
             {t('settings.exportButton')}
           </a>
         </Button>
-      </CardFooter>
-    </Card>
-  )
-}
-
-function DangerZoneCard({ user }: { user: User }) {
-  const { t } = useTranslation()
-  return (
-    <Card className="ring-destructive/40">
-      <CardHeader>
-        <CardTitle className="text-destructive">{t('settings.dangerZone')}</CardTitle>
-        <CardDescription>{t('settings.dangerDescription')}</CardDescription>
-      </CardHeader>
-      <CardFooter className="justify-end">
-        <DeleteAccountDialog user={user} />
       </CardFooter>
     </Card>
   )
@@ -400,35 +211,6 @@ function ThemeCard() {
       </CardHeader>
       <CardContent>
         <OptionCards label={t('settings.theme')} options={themeOptions} value={theme ?? 'system'} onChange={setTheme} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function LanguageCard() {
-  const { t, i18n } = useTranslation()
-  const setLanguage = useSetLanguage()
-  const languageCards: Option<string>[] = languageOptions.map(({ value, label, flag: Flag }) => ({
-    value,
-    label,
-    // Named in the current language too, unless that is the same word.
-    description: t(`language.${value}`) === label ? '' : t(`language.${value}`),
-    icon: ({ className }) => <Flag className={cn(className, 'h-3 w-4.5 rounded-[2px] shadow-[0_0_0_0.5px_rgb(0_0_0/0.2)]')} />,
-  }))
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('settings.language')}</CardTitle>
-        <CardDescription>{t('settings.languageDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <OptionCards
-          label={t('settings.language')}
-          options={languageCards}
-          value={i18n.language}
-          onChange={(v) => isLanguage(v) && setLanguage(v)}
-        />
       </CardContent>
     </Card>
   )

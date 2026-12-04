@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
+import { accountsNamespace, accountsResources } from '@kipit-labs/accounts'
 import { socialNamespace, socialResources } from '@kipit-labs/social'
 import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
@@ -41,8 +42,8 @@ function initialLanguage(): Language {
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: en, [socialNamespace]: socialResources.en },
-    fr: { translation: fr, [socialNamespace]: socialResources.fr },
+    en: { translation: en, [socialNamespace]: socialResources.en, [accountsNamespace]: accountsResources.en },
+    fr: { translation: fr, [socialNamespace]: socialResources.fr, [accountsNamespace]: accountsResources.fr },
   },
   lng: initialLanguage(),
   fallbackLng: 'en',
@@ -55,6 +56,9 @@ void i18n.use(initReactI18next).init({
 // kipitrek's wording over the shared social strings: hikes where they say posts.
 i18n.addResourceBundle('en', socialNamespace, en.social, true, true)
 i18n.addResourceBundle('fr', socialNamespace, fr.social, true, true)
+// And over the accounts package's: what deleting an account takes with it here.
+i18n.addResourceBundle('en', accountsNamespace, en.accounts, true, true)
+i18n.addResourceBundle('fr', accountsNamespace, fr.accounts, true, true)
 
 function applyLanguage(lng: string) {
   if (typeof document !== 'undefined') document.documentElement.lang = lng
