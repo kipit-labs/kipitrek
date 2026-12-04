@@ -16,7 +16,7 @@ const test = base.extend<{ member: (name: string) => Promise<Member> }>({
       const page = await visitor(connectedURL)
       const email = `e2e-${crypto.randomUUID()}@test.local`
       await page.goto('/login')
-      await page.getByRole('link', { name: /^Sign in with localhost:\d+$/ }).click()
+      await page.getByRole('link', { name: /^Continue with localhost:\d+$/ }).click()
       await page.getByLabel('Email').fill(email)
       await page.getByLabel('Name').fill(name)
       await page.getByRole('button', { name: 'Sign in' }).click()
@@ -24,7 +24,7 @@ const test = base.extend<{ member: (name: string) => Promise<Member> }>({
       // Leaving the map before it loaded cuts off its worker's import, an error in WebKit.
       await page.waitForLoadState('networkidle')
       subjects.push(`sub-${email}`)
-      const { id } = await (await page.request.get('/api/auth/me')).json()
+      const { id } = await (await page.request.get('/api/me')).json()
       return { page, id, email }
     })
     // kipitid answers once the app pulled the deletion: the user and their data are gone by then.
@@ -57,7 +57,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await ana.page.goto('/settings')
   await expect(ana.page.getByRole('link', { name: 'Profile and account' })).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
   await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
-  await expect(ana.page.getByLabel('Display name')).toHaveCount(0)
+  await expect(ana.page.getByLabel('Name')).toHaveCount(0)
   await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toHaveCount(0)
   await ana.page.goto('/settings/preferences')
   await expect(ana.page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
@@ -71,11 +71,12 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
 
   // She leaves kipitrek: her kipitid account and her friends stay, and Bo sees her as not on kipitrek.
   await ana.page.goto('/settings/account')
+  await expect(ana.page.getByText(/^Leaving removes your hikes, .* Your kipitid account and your friends stay\.$/)).toBeVisible()
   await ana.page.getByRole('button', { name: 'Leave kipitrek' }).click()
-  await expect(ana.page.getByText(/^Your kipitid account and your friends stay\./)).toBeVisible()
-  await ana.page.getByRole('button', { name: 'Continue' }).click()
-  await ana.page.getByLabel('Your email').fill(ana.email)
-  await ana.page.getByRole('button', { name: 'Leave kipitrek for good' }).click()
+  const leave = ana.page.getByRole('dialog', { name: 'Leave kipitrek?' })
+  await expect(leave.getByText(/To delete your account from every app, delete it at kipitid\./)).toBeVisible()
+  await expect(leave.getByLabel('Password')).toHaveCount(0)
+  await leave.getByRole('button', { name: 'Leave kipitrek for good' }).click()
   await expect(ana.page).toHaveURL(/\/login$/)
 
   await bo.page.goto(`/u/${ana.id}`)

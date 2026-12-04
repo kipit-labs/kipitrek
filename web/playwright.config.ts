@@ -54,6 +54,8 @@ function app(port: number, providerPort: number) {
       OIDC_ISSUER: `http://localhost:${providerPort}`,
       OIDC_CLIENT_ID: 'kipitrek',
       OIDC_CLIENT_SECRET: 'e2e-oidc-secret-0123456789abcdef',
+      // Turns on authenticator apps (TOTP), which admins need for the admin pages.
+      SECRET_KEY: 'e2e-secret-key-0123456789abcdef',
     },
   }
 }

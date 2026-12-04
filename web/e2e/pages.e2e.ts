@@ -3,6 +3,7 @@ import postgres from 'postgres'
 
 import { databaseURL } from '../playwright.config'
 import { test as base, expect, importGPX, PASSWORD } from './fixtures'
+import { totp } from './totp'
 
 // Every page and every tab, opened once with data in it. The app has no error boundary: a component that throws
 // while rendering blanks the page and reports an uncaught error, which fails only a test that opens that page. The
@@ -45,10 +46,10 @@ const test = base.extend<{ friend: { page: Page; id: string }; admin: void }>({
   friend: async ({ page, account, visitor }, use) => {
     const friend = await visitor()
     const email = `e2e-${crypto.randomUUID()}@test.local`
-    for (const step of ['register', 'login']) {
-      expect((await friend.request.post(`/api/auth/${step}`, { data: { email, password: PASSWORD } })).ok()).toBeTruthy()
-    }
-    const { id } = await (await friend.request.get('/api/auth/me')).json()
+    // Without email, sign-up signs in at once.
+    const signedUp = await friend.request.post('/api/auth/register', { data: { email, name: '', password: PASSWORD } })
+    expect(signedUp.ok()).toBeTruthy()
+    const { id } = await signedUp.json()
     expect((await friend.request.put(`/api/social/friends/${account.id}`)).ok()).toBeTruthy()
     expect((await page.request.put(`/api/social/friends/${id}`)).ok()).toBeTruthy()
 
@@ -56,13 +57,29 @@ const test = base.extend<{ friend: { page: Page; id: string }; admin: void }>({
 
     await friend.request.delete('/api/me', { data: { password: PASSWORD } })
   },
-  /** Makes account an admin, straight in the database: only an admin can make one. */
-  admin: async ({ account }, use) => {
+  /**
+   * Makes account an admin named Trail Admin, straight in the database (only an admin can make one), with the
+   * authenticator app admin pages need: adding it passes it for the session.
+   */
+  admin: async ({ account, page }, use) => {
     const sql = postgres(databaseURL)
-    await sql`UPDATE users SET is_admin = true WHERE id = ${account.id}`
+    await sql`INSERT INTO user_groups (user_id, name) VALUES (${account.id}, 'admin')`
+    expect((await page.request.patch('/api/me', { data: { name: 'Trail Admin' } })).ok()).toBeTruthy()
+    const setup = await page.request.post('/api/me/totp', { data: { password: PASSWORD } })
+    expect(setup.ok()).toBeTruthy()
+    const { secret } = await setup.json()
+    const on = await page.request.put('/api/me/totp', { data: { code: totp(secret) } })
+    expect(on.ok()).toBeTruthy()
+    const { recoveryCodes } = await on.json()
+    // Should the session not count as having passed it, a recovery code does: the app's code is used for 30 s.
+    const { adminAccess } = await (await page.request.get('/api/auth/state')).json()
+    if (adminAccess) expect((await page.request.post('/api/me/mfa', { data: { code: recoveryCodes[0] } })).ok()).toBeTruthy()
+
     await use()
-    // Demoted again, or the account could be the last admin, which can't be deleted.
-    await sql`UPDATE users SET is_admin = false WHERE id = ${account.id}`
+
+    // A plain account again, which the account fixture signs in to with its password and deletes.
+    await page.request.delete('/api/me/totp', { data: { password: PASSWORD } })
+    await sql`DELETE FROM user_groups WHERE user_id = ${account.id} AND name = 'admin'`
     await sql.end()
   },
 })
@@ -146,11 +163,13 @@ test('every shared and signed-out page opens', async ({ page, account, visitor }
   await renders(anon, h1(anon, hike.name))
 
   for (const [path, text] of [
-    ['/login', 'Welcome back'],
-    ['/register', 'Create an account'],
-    ['/forgot-password', 'Ask an admin'], // no mail server: an admin hands out the link
-    ['/reset-password?token=nope', 'Choose a new password'],
-    ['/verify?token=nope', 'Could not confirm your email'],
+    ['/login', 'Welcome back to kipitrek.'],
+    ['/register', 'Create your account'],
+    // No mail server: an admin hands out the link.
+    ['/forgot-password', 'This server sends no email: ask an admin for a link to choose a new password.'],
+    ['/reset-password#token=nope', 'Choose a new password'],
+    ['/verify-email#token=nope', 'Confirm your email'],
+    ['/invite#token=nope', "This invite doesn't work"],
     ['/link-account', 'Sign in again'], // nothing to link: oidc.e2e.ts opens it with an account to link
   ]) {
     await anon.goto(path)
@@ -160,7 +179,12 @@ test('every shared and signed-out page opens', async ({ page, account, visitor }
 
 test('every admin page opens', async ({ page, account, admin: _ }) => {
   await page.goto('/admin')
-  await renders(page, h1(page, 'Admin'))
-  await page.goto(`/admin/users/${account.id}`)
-  await renders(page, h1(page, account.email.split('@')[0]))
+  await renders(page, h1(page, 'People'))
+  // The shared database may hold many people: this one, found by email.
+  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(account.email)
+  await page.getByRole('button', { name: 'Trail Admin' }).click()
+  await renders(page, page.getByRole('dialog', { name: 'Trail Admin' }))
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Invite someone' }).click()
+  await renders(page, h1(page, 'Invites'))
 })

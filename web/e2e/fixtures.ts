@@ -91,7 +91,7 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
     await page.getByLabel('Password').fill(PASSWORD)
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page.getByRole('region', { name: 'Map' })).toBeVisible()
-    const me = await (await page.request.get('/api/auth/me')).json()
+    const me = await (await page.request.get('/api/me')).json()
 
     await use({ email, id: me.id })
 
