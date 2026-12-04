@@ -80,7 +80,7 @@ func upload(t *testing.T, target string, parts ...part) (*[]string, int, []dto.U
 	imported := &[]string{}
 	body, ct := multipartBody(t, parts...)
 	h := NewHikeHandler(importService{imported: imported}, nil, nil, maxSize)
-	rec := call(h.Upload, http.MethodPost, "/hikes", target, body, &domain.User{ID: uuid.New()}, "Content-Type", ct)
+	rec := call(h.Upload, http.MethodPost, "/hikes", target, body, userOf(uuid.New()), "Content-Type", ct)
 	var out struct{ Results []dto.UploadResult }
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return imported, rec.Code, out.Results, rec.Body.String()
@@ -145,14 +145,14 @@ func TestUploadRejections(t *testing.T) {
 	}
 
 	h := NewHikeHandler(importService{imported: &[]string{}}, nil, nil, maxSize)
-	rec := call(h.Upload, http.MethodPost, "/hikes", "/hikes", jsonBody(`{}`), &domain.User{ID: uuid.New()}, "Content-Type", "application/json")
+	rec := call(h.Upload, http.MethodPost, "/hikes", "/hikes", jsonBody(`{}`), userOf(uuid.New()), "Content-Type", "application/json")
 	wantError(t, rec, http.StatusBadRequest, "invalid_body")
 }
 
 func TestMarkDone(t *testing.T) {
 	id := uuid.New()
 	target := "/hikes/" + id.String() + "/done"
-	u := &domain.User{ID: uuid.New()}
+	u := userOf(uuid.New())
 
 	imported := &[]string{}
 	h := NewHikeHandler(importService{imported: imported}, nil, nil, maxSize)
@@ -180,13 +180,13 @@ func TestMarkDone(t *testing.T) {
 
 func TestHikeUpdateNeedsAField(t *testing.T) {
 	h := NewHikeHandler(importService{}, nil, nil, maxSize)
-	rec := call(h.Update, http.MethodPatch, "/hikes/{id}", "/hikes/"+uuid.NewString(), jsonBody(`{}`), &domain.User{ID: uuid.New()})
+	rec := call(h.Update, http.MethodPatch, "/hikes/{id}", "/hikes/"+uuid.NewString(), jsonBody(`{}`), userOf(uuid.New()))
 	wantError(t, rec, http.StatusBadRequest, "invalid_body")
 }
 
 func TestDeleteManyRejectsBadIDs(t *testing.T) {
 	h := NewHikeHandler(importService{}, nil, nil, maxSize)
-	rec := call(h.DeleteMany, http.MethodPost, "/", "/", jsonBody(`{"ids":["`+uuid.NewString()+`","nope"]}`), &domain.User{ID: uuid.New()})
+	rec := call(h.DeleteMany, http.MethodPost, "/", "/", jsonBody(`{"ids":["`+uuid.NewString()+`","nope"]}`), userOf(uuid.New()))
 	if e := wantError(t, rec, http.StatusBadRequest, "invalid_body"); e.Field != "ids" {
 		t.Errorf("field %q", e.Field)
 	}

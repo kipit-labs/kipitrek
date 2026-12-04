@@ -43,10 +43,10 @@ func newSocialWith(t *testing.T, users Users) (h *SocialHandler, hikeID string, 
 // The shared routes answer with kipitrek's error JSON, codes and statuses.
 func TestSocialErrors(t *testing.T) {
 	h, hikeID := newSocial(t)
-	me := &domain.User{ID: uuid.New()}
+	me := userOf(uuid.New())
 	comments := "/api/hikes/" + hikeID + "/comments"
 
-	rec := call(h.ServeHTTP, http.MethodPut, "/api/social/friends/{id}", "/api/social/friends/"+me.ID.String(), nil, me)
+	rec := call(h.ServeHTTP, http.MethodPut, "/api/social/friends/{id}", "/api/social/friends/"+me.ID, nil, me)
 	if e := wantError(t, rec, http.StatusBadRequest, "self_friend"); e.Field != "user" {
 		t.Errorf("field %q", e.Field)
 	}
@@ -75,42 +75,43 @@ func TestSocialErrors(t *testing.T) {
 // Kudos and comments mount under kipitrek's hike route.
 func TestSocialCommentOnAHike(t *testing.T) {
 	h, hikeID := newSocial(t)
-	me := &domain.User{ID: uuid.New()}
+	me := userOf(uuid.New())
 	rec := call(h.ServeHTTP, http.MethodPost, "/api/hikes/{id}/comments", "/api/hikes/"+hikeID+"/comments", jsonBody(`{"body":" nice "}`), me)
 	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"body":"nice"`) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 }
 
-type users map[uuid.UUID]*domain.User
+type users map[string]*domain.User
 
-func (u users) Get(_ context.Context, id uuid.UUID) (*domain.User, error) {
+func (u users) Get(_ context.Context, id string) (domain.User, error) {
 	if v, ok := u[id]; ok {
-		return v, nil
+		return *v, nil
 	}
-	return nil, domain.ErrNotFound
+	return domain.User{}, domain.ErrNotFound
 }
 
 // The user card is found like the shared profile: by anyone signed in,
 // signed out only when their hikes show.
 func TestUserCard(t *testing.T) {
 	since := time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
-	bo := &domain.User{ID: uuid.New(), Name: "Bo", Email: "bo@test.local", CreatedAt: since}
+	bo := userOf(uuid.New())
+	bo.Name, bo.Email, bo.CreatedAt = "Bo", "bo@test.local", since
 	h, _, fake := newSocialWith(t, users{bo.ID: bo})
-	fake.AddPersonWithID(bo.ID.String(), "Bo", social.VisibilityFriends)
-	me := &domain.User{ID: uuid.New()}
-	target := "/users/" + bo.ID.String()
+	fake.AddPersonWithID(bo.ID, "Bo", social.VisibilityFriends)
+	me := userOf(uuid.New())
+	target := "/users/" + bo.ID
 
 	rec := call(h.User, http.MethodGet, "/users/{id}", target, nil, me)
 	var card dto.PublicUser
 	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if card.ID != bo.ID.String() || !card.CreatedAt.Equal(since) || strings.Contains(rec.Body.String(), "bo@test.local") {
+	if card.ID != bo.ID || !card.CreatedAt.Equal(since) || strings.Contains(rec.Body.String(), "bo@test.local") {
 		t.Errorf("card %s", rec.Body)
 	}
 	wantError(t, call(h.User, http.MethodGet, "/users/{id}", target, nil, nil), http.StatusNotFound, "not_found")
-	fake.SetVisibility(bo.ID.String(), social.VisibilityPublic)
+	fake.SetVisibility(bo.ID, social.VisibilityPublic)
 	if rec := call(h.User, http.MethodGet, "/users/{id}", target, nil, nil); rec.Code != http.StatusOK {
 		t.Errorf("public, signed out: status %d", rec.Code)
 	}

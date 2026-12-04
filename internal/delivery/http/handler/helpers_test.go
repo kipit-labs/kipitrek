@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
@@ -19,17 +18,10 @@ import (
 // call serves one request to fn mounted at pattern, signed in as u when u is
 // not nil, and returns the recorded response.
 func call(fn http.HandlerFunc, method, pattern, target string, body io.Reader, u *domain.User, header ...string) *httptest.ResponseRecorder {
-	r := chi.NewRouter()
-	var h http.Handler = fn
-	if u != nil {
-		h = middleware.RequireAuth(fakeAuth{u})(h)
-	}
-	r.Method(method, pattern, h)
+	r := http.NewServeMux()
+	r.Handle(method+" "+pattern, signedIn(u, fn))
 
 	req := httptest.NewRequest(method, target, body)
-	if u != nil {
-		req.AddCookie(&http.Cookie{Name: middleware.SessionCookie, Value: "token"})
-	}
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
 	}
@@ -56,15 +48,19 @@ func wantError(t *testing.T, rec *httptest.ResponseRecorder, status int, code st
 	return e
 }
 
-func sessionCookie(rec *httptest.ResponseRecorder) *http.Cookie {
-	for _, c := range rec.Result().Cookies() {
-		if c.Name == middleware.SessionCookie {
-			return c
+// signedIn serves h with u signed in, or a visitor for nil.
+func signedIn(u *domain.User, h http.Handler) http.Handler {
+	return middleware.WithUser(func(*http.Request) (domain.User, bool) {
+		if u == nil {
+			return domain.User{}, false
 		}
-	}
-	return nil
+		return *u, true
+	}, h)
 }
 
-type fakeAuth struct{ user *domain.User }
-
-func (a fakeAuth) Authenticate(context.Context, string) (*domain.User, error) { return a.user, nil }
+// userOf is a user with id, and nothing else.
+func userOf(id uuid.UUID) *domain.User {
+	u := &domain.User{}
+	u.ID = id.String()
+	return u
+}

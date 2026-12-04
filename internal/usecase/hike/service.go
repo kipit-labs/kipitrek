@@ -163,9 +163,10 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, 
 	if err != nil {
 		return nil, err
 	}
-	people := append([]domain.User{{ID: h.UserID, Visibility: capped(h.Visibility, h.Owner.Visibility)}}, h.Participants...)
+	people := append([]domain.User{{Visibility: capped(h.Visibility, h.Owner.Visibility)}}, h.Participants...)
+	people[0].ID = h.UserID.String()
 	for _, p := range people {
-		rel, err := s.access.Relation(ctx, socialID(viewer), p.ID.String())
+		rel, err := s.access.Relation(ctx, socialID(viewer), p.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -198,7 +199,7 @@ func (s *Service) Item(ctx context.Context, viewer uuid.UUID, id string) (social
 	}
 	it := social.Item{ID: h.ID.String(), OwnerID: h.UserID.String()}
 	for _, u := range h.Participants {
-		it.Participants = append(it.Participants, u.ID.String())
+		it.Participants = append(it.Participants, u.ID)
 	}
 	return it, nil
 }

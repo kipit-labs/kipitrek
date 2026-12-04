@@ -9,82 +9,6 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
-type Credentials struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type Register struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	// Language is what the verification email is written in, and the
-	// account's language from then on.
-	Language string `json:"language"`
-}
-
-type VerifyEmail struct {
-	Token string `json:"token"`
-}
-
-type ForgotPassword struct {
-	Email string `json:"email"`
-}
-
-type ResetPassword struct {
-	Token    string `json:"token"`
-	Password string `json:"password"`
-}
-
-type ChangePassword struct {
-	CurrentPassword string `json:"currentPassword"`
-	Password        string `json:"password"`
-}
-
-type DeleteAccount struct {
-	Password string `json:"password"`
-}
-
-// LinkAccount is the password of the account made here a provider's sign-in links to.
-type LinkAccount struct {
-	Password string `json:"password"`
-}
-
-// PendingLink is the provider's sign-in waiting in this browser to be linked to the account with Email.
-type PendingLink struct {
-	Email string `json:"email"`
-}
-
-// Redirect is where the page sends the browser next (the provider's sign-out).
-type Redirect struct {
-	Redirect string `json:"redirect"`
-}
-
-type User struct {
-	ID         string `json:"id"`
-	Email      string `json:"email"`
-	Name       string `json:"name"`
-	Visibility string `json:"visibility"`
-	// Language is empty until the user picks one.
-	Language string `json:"language"`
-	IsAdmin  bool   `json:"isAdmin"`
-	// AtProvider: the account signs in at the provider, which keeps its password.
-	AtProvider bool      `json:"atProvider,omitempty"`
-	CreatedAt  time.Time `json:"createdAt"`
-}
-
-func NewUser(u *domain.User) User {
-	return User{
-		ID:         u.ID.String(),
-		Email:      u.Email,
-		Name:       u.Name,
-		Visibility: string(u.Visibility),
-		Language:   string(u.Language),
-		IsAdmin:    u.IsAdmin,
-		AtProvider: u.Subject != "",
-		CreatedAt:  u.CreatedAt,
-	}
-}
-
 // PublicUser is what other users get to see of someone: never their email.
 type PublicUser struct {
 	ID   string `json:"id"`
@@ -96,7 +20,7 @@ type PublicUser struct {
 
 func NewPublicUser(u *domain.User) PublicUser {
 	return PublicUser{
-		ID:        u.ID.String(),
+		ID:        u.ID,
 		Name:      u.Name,
 		Joined:    u.Joined(),
 		CreatedAt: u.CreatedAt,
@@ -109,13 +33,6 @@ func NewPublicUsers(us []domain.User) []PublicUser {
 		out[i] = NewPublicUser(&us[i])
 	}
 	return out
-}
-
-// UpdateAccount is a partial update; nil fields are left unchanged.
-type UpdateAccount struct {
-	Name       *string `json:"name"`
-	Visibility *string `json:"visibility"`
-	Language   *string `json:"language"`
 }
 
 type Error struct {

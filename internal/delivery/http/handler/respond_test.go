@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/client"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
@@ -22,15 +25,18 @@ func TestWriteErrorMapsDomainErrors(t *testing.T) {
 		code   string
 	}{
 		{&domain.ValidationError{Field: "name", Message: "too long", Code: "name_too_long"}, http.StatusBadRequest, "name_too_long"},
-		{&domain.BannedError{Reason: "spam"}, http.StatusForbidden, "banned"},
-		{domain.ErrEmailDisabled, http.StatusServiceUnavailable, "email_disabled"},
-		{domain.ErrRegistrationClosed, http.StatusForbidden, "registration_closed"},
+		{accounts.Banned("spam"), http.StatusForbidden, "banned"},
+		{accounts.ErrEmailDisabled, http.StatusBadRequest, "email_disabled"},
+		{accounts.ErrRegistrationClosed, http.StatusForbidden, "registration_closed"},
+		{accounts.ErrWrongCredentials, http.StatusUnauthorized, "invalid_credentials"},
+		{accounts.ErrEmailTaken, http.StatusConflict, "email_taken"},
+		{accounts.ErrLocked, http.StatusTooManyRequests, accounts.CodeAccountLocked},
+		{accountshttp.ErrBody, http.StatusBadRequest, accountshttp.CodeInvalidBody},
+		{accounts.ErrNotFound, http.StatusNotFound, "not_found"},
+		{accounts.ErrConflict, http.StatusConflict, "conflict"},
+		{fmt.Errorf("%w: bad", accounts.ErrInvalid), http.StatusBadRequest, accountshttp.CodeInvalid},
 		{domain.ErrNotFound, http.StatusNotFound, "not_found"},
-		{domain.ErrInvalidCredentials, http.StatusUnauthorized, "invalid_credentials"},
-		{domain.ErrEmailNotVerified, http.StatusForbidden, "email_not_verified"},
-		{domain.ErrInvalidToken, http.StatusBadRequest, "invalid_token"},
 		{domain.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
-		{domain.ErrEmailTaken, http.StatusConflict, "email_taken"},
 		{domain.ErrConflict, http.StatusConflict, "conflict"},
 		{domain.ErrInvalidGPX, http.StatusBadRequest, "invalid_gpx"},
 		{fmt.Errorf("%w: dial tcp: refused", client.ErrUnavailable), http.StatusServiceUnavailable, "oidc_unavailable"},
@@ -53,20 +59,21 @@ func TestWriteErrorMapsDomainErrors(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	writeError(rec, httptest.NewRequest(http.MethodGet, "/", nil), &domain.BannedError{Reason: "spam"})
-	if e := wantError(t, rec, http.StatusForbidden, "banned"); e.Reason != "spam" {
-		t.Errorf("ban reason %q, want spam", e.Reason)
+	writeError(rec, httptest.NewRequest(http.MethodGet, "/", nil), accounts.Banned("spam"))
+	if e := wantError(t, rec, http.StatusForbidden, "banned"); e.Params["reason"] != "spam" {
+		t.Errorf("ban reason %v, want spam", e.Params)
 	}
 }
 
 func TestDecodeJSONRejectsBadBodies(t *testing.T) {
 	for name, body := range map[string]string{
-		"malformed":     `{"email":`,
-		"unknown field": `{"email":"a@b.c","password":"x","admin":true}`,
-		"too large":     `{"email":"` + strings.Repeat("a", 1<<20) + `"}`,
+		"malformed":     `{"ids":`,
+		"unknown field": `{"ids":[],"all":true}`,
+		"too large":     `{"ids":["` + strings.Repeat("a", 1<<20) + `"]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			rec := call(NewAuthHandler(authService{}, false).Login, http.MethodPost, "/", "/", jsonBody(body), nil)
+			h := NewHikeHandler(newReadService(), nil, nil, 1)
+			rec := call(h.DeleteMany, http.MethodPost, "/", "/", jsonBody(body), userOf(uuid.New()))
 			wantError(t, rec, http.StatusBadRequest, "invalid_body")
 		})
 	}

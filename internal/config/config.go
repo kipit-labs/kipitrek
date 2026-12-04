@@ -8,14 +8,12 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type Config struct {
 	Port         string
 	DatabaseURL  string
 	CookieSecure bool
-	SessionTTL   time.Duration
 	MaxUploadMB  int64
 	// RegistrationEnabled lets anyone create an account. When false, only
 	// the first account can sign up and admins invite the others.
@@ -38,6 +36,12 @@ type Config struct {
 	OIDCIssuer, OIDCClientID, OIDCClientSecret string
 	// LocalLoginOff (LOCAL_LOGIN=false) stops passwords signing in: the provider is the only way in.
 	LocalLoginOff bool
+	// SetupToken replaces the random token the first admin signs up with (printed in the log at start); empty keeps it
+	// random.
+	SetupToken string
+	// SecretKey seals the authenticator apps' keys and signs the known-device cookies; empty turns authenticator apps
+	// off.
+	SecretKey string
 }
 
 type SMTP struct {
@@ -52,7 +56,6 @@ func Load() (*Config, error) {
 	c := &Config{
 		Port:                getenv("PORT", "8080"),
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
-		SessionTTL:          30 * 24 * time.Hour,
 		MaxUploadMB:         20,
 		RegistrationEnabled: true,
 	}
@@ -129,6 +132,7 @@ func Load() (*Config, error) {
 	if c.LocalLoginOff && c.OIDCIssuer == "" {
 		return nil, fmt.Errorf("LOCAL_LOGIN=false needs OIDC_ISSUER: no one could sign in")
 	}
+	c.SetupToken, c.SecretKey = strings.TrimSpace(os.Getenv("SETUP_TOKEN")), strings.TrimSpace(os.Getenv("SECRET_KEY"))
 	if v := os.Getenv("MAX_UPLOAD_MB"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {

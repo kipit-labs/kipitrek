@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -17,7 +16,7 @@ import (
 // Users finds the account behind a profile, for what kipitrek shows on top
 // of the shared one.
 type Users interface {
-	Get(ctx context.Context, id uuid.UUID) (*domain.User, error)
+	Get(ctx context.Context, id string) (domain.User, error)
 }
 
 // SocialHandler serves the social routes every kipit-labs app shares
@@ -46,7 +45,7 @@ func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike Hike
 			if u == nil {
 				return "", false
 			}
-			return u.ID.String(), true
+			return u.ID, true
 		},
 		WriteError: writeError,
 	}
@@ -65,22 +64,17 @@ func (h *SocialHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mu
 // User is the user card with since when they hike here, which the shared
 // profile lacks; found for whoever finds their profile.
 func (h *SocialHandler) User(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+	id := r.PathValue("id")
 	if _, err := h.svc.Profile(r.Context(), socialID(middleware.ViewerID(r.Context())), id); err != nil {
 		writeError(w, r, err)
 		return
 	}
-	uid, err := uuid.Parse(id)
-	if err != nil {
-		writeError(w, r, domain.ErrNotFound)
-		return
-	}
-	u, err := h.users.Get(r.Context(), uid)
+	u, err := h.users.Get(r.Context(), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, dto.NewPublicUser(u))
+	writeJSON(w, http.StatusOK, dto.NewPublicUser(&u))
 }
 
 // socialID is a user id as the social rules take it: "" for uuid.Nil, the
