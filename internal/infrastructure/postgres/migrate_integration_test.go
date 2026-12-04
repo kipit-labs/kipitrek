@@ -27,6 +27,7 @@ const (
 	oldInvite = "00000000-0000-0000-0000-00000000000e"
 	// oldUnverified signed up with an email it never verified and holds nothing: it can't come alive.
 	oldUnverified = "00000000-0000-0000-0000-00000000000f"
+	newPasskey    = "00000000-0000-0000-0000-000000000010"
 	oldHike       = "00000000-0000-0000-0000-0000000000f1"
 )
 
@@ -96,11 +97,27 @@ func TestMigrateFrom18(t *testing.T) {
 		t.Errorf("users columns = %v", got)
 	}
 
+	// An account made since with a passkey only, that hikes and asked for a reset link, wasn't an invite.
+	for _, q := range []string{
+		`INSERT INTO users (id, email, name, password_hash, created_at) VALUES ('` + newPasskey + `', 'passkey@example.com', '', '', now())`,
+		`INSERT INTO password_resets (user_id, token_hash, expires_at, created_at) VALUES ('` + newPasskey + `', 'reset-passkey', now() + interval '1 hour', now())`,
+		`INSERT INTO hikes (id, user_id, name, distance_m, elevation_gain_m, duration_s, min_lon, min_lat, max_lon, max_lat, geom, created_at)
+			VALUES (gen_random_uuid(), '` + newPasskey + `', 'Loop', 1000, 100, 3600, 6, 45, 6.01, 45.01,
+			ST_GeomFromEWKT('SRID=4326;MULTILINESTRING Z ((6 45 1000, 6.01 45.01 1100))'), now())`,
+	} {
+		if err := db.Exec(q).Error; err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+
 	if err := migrateAccounts(ctx, db, 1); err != nil {
 		t.Fatal(err)
 	}
 	checkDown(t, db)
 	checkOwnRows(t, db)
+	if err := db.Exec("DELETE FROM users WHERE id = ?", newPasskey).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
@@ -188,7 +205,8 @@ func checkDown(t *testing.T, db *gorm.DB) {
 		}
 		got[r.ID] = s
 	}
-	want := map[string]string{oldAdmin: "admin ", oldLinked: "s-linked ", oldPerson: "s-person ", oldBanned: "", oldInvite: "invited"}
+	want := map[string]string{oldAdmin: "admin ", oldLinked: "s-linked ", oldPerson: "s-person ", oldBanned: "", oldInvite: "invited",
+		newPasskey: ""}
 	if !maps.Equal(got, want) {
 		t.Errorf("down: users = %v", got)
 	}

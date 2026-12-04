@@ -194,10 +194,12 @@ CREATE INDEX idx_sessions_user_id ON sessions (user_id);
 
 DROP TABLE usernames;
 ALTER TABLE users DROP COLUMN username, DROP COLUMN totp_step, DROP COLUMN totp_secret;
--- An account with no password, no identity and a reset link was an invite.
+-- An account with no password, no identity, no hikes and a reset link was an invite (one with hikes signs in with a
+-- passkey, which goes: its reset link is its way back).
 ALTER TABLE users ADD COLUMN invited_at timestamptz;
 UPDATE users SET invited_at = created_at WHERE password_hash = '' AND email IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM identities WHERE identities.user_id = users.id)
+    AND NOT EXISTS (SELECT 1 FROM hikes WHERE hikes.user_id = users.id)
     AND EXISTS (SELECT 1 FROM password_resets WHERE password_resets.user_id = users.id);
 
 ALTER TABLE users ADD COLUMN issuer text, ADD COLUMN subject text;
