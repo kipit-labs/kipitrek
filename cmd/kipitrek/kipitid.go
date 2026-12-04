@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 )
 
@@ -44,12 +44,26 @@ func neverKipitid(ctx context.Context, people *postgres.People, issuer string) e
 	return fmt.Errorf("%s was kipitid and isn't any more", issuer)
 }
 
-// linker sends the friendships of an account just linked to kipitid, through the puller, which pulls them back.
-type linker struct{ p *kipitid.Puller }
+// kipitidWorld is kipitid's world as the accounts module's accounts.Kipitid: the puller, and the store's people the
+// sync made, handed over to the accounts linked here.
+type kipitidWorld struct {
+	p *kipitid.Puller
+	*postgres.Accounts
+}
 
-func (k linker) Linked(ctx context.Context, id uuid.UUID) error {
-	_, err := k.p.Linked(ctx, id.String())
-	return err
+// Linked pushes the account's friendships to kipitid, then pulls: the client pulls only when the push merged
+// something, and kipitid's profile must reach the account while its link is still owed. The store's hand over
+// already moved the friendships of the person the sync had made onto the account.
+func (k kipitidWorld) Linked(ctx context.Context, userID string) error {
+	if _, err := k.p.Linked(ctx, userID); err != nil {
+		return err
+	}
+	return k.p.Sync(ctx)
+}
+
+// Synced is kipitid's last sign-out everywhere and ban, as the sync wrote them on u.
+func (kipitidWorld) Synced(u domain.User) (*time.Time, bool) {
+	return u.SessionsRevokedAt, u.KipitidBanned
 }
 
 // kipitidFriends is kipitid's friend actions, except ending a friendship from before with an account made here and not

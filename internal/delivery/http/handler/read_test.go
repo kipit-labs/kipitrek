@@ -75,7 +75,7 @@ func newReadService() readService {
 func TestGetAddsInteractions(t *testing.T) {
 	s := newReadService()
 	h := NewHikeHandler(s, counts{s.hike.ID.String(): {Kudos: 3, Comments: 1, Kudoed: true}}, nil, 1)
-	rec := call(h.Get, http.MethodGet, "/hikes/{id}", "/hikes/"+s.hike.ID.String(), nil, &domain.User{ID: s.hike.UserID})
+	rec := call(h.Get, http.MethodGet, "/hikes/{id}", "/hikes/"+s.hike.ID.String(), nil, userOf(s.hike.UserID))
 	var out dto.Hike
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
@@ -100,7 +100,7 @@ func TestAnonymousViewerIsNil(t *testing.T) {
 func TestGPXDownload(t *testing.T) {
 	s := newReadService()
 	h := NewHikeHandler(s, nil, nil, 1)
-	rec := call(h.GPX, http.MethodGet, "/hikes/{id}/gpx", "/hikes/"+s.hike.ID.String()+"/gpx", nil, &domain.User{ID: s.hike.UserID})
+	rec := call(h.GPX, http.MethodGet, "/hikes/{id}/gpx", "/hikes/"+s.hike.ID.String()+"/gpx", nil, userOf(s.hike.UserID))
 	if rec.Code != http.StatusOK || rec.Body.String() != "<gpx/>" {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
@@ -114,14 +114,14 @@ func TestGPXDownload(t *testing.T) {
 		}
 	}
 
-	rec = call(h.GPX, http.MethodGet, "/hikes/{id}/gpx", "/hikes/"+s.hike.ID.String()+"/gpx", nil, &domain.User{ID: uuid.New()})
+	rec = call(h.GPX, http.MethodGet, "/hikes/{id}/gpx", "/hikes/"+s.hike.ID.String()+"/gpx", nil, userOf(uuid.New()))
 	wantError(t, rec, http.StatusNotFound, "not_found")
 }
 
 func TestCard(t *testing.T) {
 	s := newReadService()
 	target := "/hikes/" + s.hike.ID.String() + "/card.png"
-	owner := &domain.User{ID: s.hike.UserID}
+	owner := userOf(s.hike.UserID)
 
 	rec := call(NewHikeHandler(s, nil, nil, 1).Card, http.MethodGet, "/hikes/{id}/card.png", target, nil, owner)
 	wantError(t, rec, http.StatusNotFound, "not_found")
@@ -140,7 +140,7 @@ func TestCard(t *testing.T) {
 func TestFeedPaging(t *testing.T) {
 	s := newReadService()
 	h := NewHikeHandler(s, counts{}, nil, 1)
-	u := &domain.User{ID: uuid.New()}
+	u := userOf(uuid.New())
 
 	rec := call(h.Feed, http.MethodGet, "/feed", "/feed", nil, u)
 	var page dto.Feed
@@ -160,7 +160,7 @@ func TestFeedPaging(t *testing.T) {
 
 // The web app maps over labels, so none is [] rather than null.
 func TestLabelsNeverNull(t *testing.T) {
-	rec := call(NewHikeHandler(newReadService(), nil, nil, 1).Labels, http.MethodGet, "/", "/", nil, &domain.User{ID: uuid.New()})
+	rec := call(NewHikeHandler(newReadService(), nil, nil, 1).Labels, http.MethodGet, "/", "/", nil, userOf(uuid.New()))
 	if rec.Body.String() != "[]\n" {
 		t.Errorf("body %q", rec.Body)
 	}
@@ -175,12 +175,12 @@ func TestExportAbortsMidStream(t *testing.T) {
 			t.Errorf("recovered %v, want http.ErrAbortHandler", r)
 		}
 	}()
-	call(NewHikeHandler(svc, nil, nil, 1).Export, http.MethodGet, "/", "/", nil, &domain.User{ID: uuid.New()})
+	call(NewHikeHandler(svc, nil, nil, 1).Export, http.MethodGet, "/", "/", nil, userOf(uuid.New()))
 	t.Error("export finished without aborting")
 }
 
 func TestTagNeedsAValidUser(t *testing.T) {
 	rec := call(NewHikeHandler(newReadService(), nil, nil, 1).Tag, http.MethodPut, "/hikes/{id}/participants/{userId}",
-		"/hikes/"+uuid.NewString()+"/participants/nope", nil, &domain.User{ID: uuid.New()})
+		"/hikes/"+uuid.NewString()+"/participants/nope", nil, userOf(uuid.New()))
 	wantError(t, rec, http.StatusNotFound, "not_found")
 }

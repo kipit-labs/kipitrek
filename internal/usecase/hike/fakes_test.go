@@ -19,10 +19,12 @@ type fakeRepo struct {
 }
 
 func (f *fakeRepo) person(id uuid.UUID) domain.User {
+	u := domain.User{Visibility: social.VisibilityPrivate}
 	if f.public[id] {
-		return domain.User{ID: id, Visibility: social.VisibilityPublic}
+		u.Visibility = social.VisibilityPublic
 	}
-	return domain.User{ID: id, Visibility: social.VisibilityPrivate}
+	u.ID = id.String()
+	return u
 }
 
 func (f *fakeRepo) Create(_ context.Context, h *domain.Hike) error {

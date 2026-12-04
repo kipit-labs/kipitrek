@@ -71,7 +71,7 @@ func (h *HikeHandler) ExportSelected(w http.ResponseWriter, r *http.Request) {
 // export streams a zip of the user's hikes, only ids unless nil. Headers are
 // sent with the first file, so errors before it still get a JSON answer.
 func (h *HikeHandler) export(w http.ResponseWriter, r *http.Request, ids []uuid.UUID) {
-	user := middleware.UserFrom(r.Context())
+	user := middleware.ViewerID(r.Context())
 	name := "hikes-" + time.Now().UTC().Format(time.DateOnly) + ".zip"
 	started := false
 	start := func() {
@@ -84,7 +84,7 @@ func (h *HikeHandler) export(w http.ResponseWriter, r *http.Request, ids []uuid.
 
 	zw := zip.NewWriter(w)
 	names := exportNames{}
-	err := h.svc.Export(r.Context(), user.ID, ids, func(hike *domain.Hike, raw []byte) error {
+	err := h.svc.Export(r.Context(), user, ids, func(hike *domain.Hike, raw []byte) error {
 		start()
 		modified := hike.CreatedAt
 		if hike.StartedAt != nil {
@@ -106,7 +106,7 @@ func (h *HikeHandler) export(w http.ResponseWriter, r *http.Request, ids []uuid.
 		err = zw.Close()
 	}
 	if err != nil && r.Context().Err() == nil {
-		slog.Error("export hikes", "user", user.ID, "err", err)
+		slog.Error("export hikes", "user", user, "err", err)
 		// Headers are sent; dropping the connection keeps a truncated zip
 		// from looking like a complete download.
 		panic(http.ErrAbortHandler)

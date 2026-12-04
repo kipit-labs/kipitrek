@@ -4,16 +4,19 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
+	"github.com/kipit-labs/kipitid/accounts/accountstest"
 	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
-	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
@@ -22,27 +25,17 @@ type access int
 const (
 	public access = iota // anyone, signed in or not
 	user                 // signed in
-	admin                // signed in as an admin
+	admin                // signed in as an admin past their second factor
 )
 
-// routeAccess is the security contract of the API: every route declares who
-// may call it. A new route fails TestEveryRouteDeclaresItsAccess until it is
-// listed here.
+// routeAccess is the security contract of kipitrek's own routes: each declares who may call it. A new route fails
+// TestEveryRouteDeclaresItsAccess until it is listed here. The accounts module's routes declare theirs
+// (accountshttp.Public, and /api/admin for admins): moduleAccess.
 var routeAccess = map[string]access{
-	"GET /api/health":                public,
-	"GET /api/config":                public,
-	"POST /api/auth/register":        public,
-	"POST /api/auth/login":           public,
-	"POST /api/auth/logout":          public,
-	"POST /api/auth/verify":          public,
-	"POST /api/auth/password/forgot": public,
-	"POST /api/auth/password/reset":  public,
-	"GET /api/auth/oidc/start":       public,
-	"GET /api/auth/oidc/callback":    public, // the browser's sign-in cookie and the provider's code are the credential
-	"GET /api/auth/oidc/link":        public, // the browser's link cookie is the credential
-	"POST /api/auth/oidc/link":       public, // ...with the account's password
-	"DELETE /api/auth/oidc/link":     public,
-	"POST /api/kipitid/poke":         public, // kipitid saying "pull": it carries nothing, and pulls once a second at most
+	"GET /api/health":             public,
+	"GET /api/auth/oidc/start":    public,
+	"GET /api/auth/oidc/callback": public, // the browser's sign-in cookie and the provider's code are the credential
+	"POST /api/kipitid/poke":      public, // kipitid saying "pull": it carries nothing, and pulls once a second at most
 
 	"GET /api/hikes/{id}":              public,
 	"GET /api/hikes/{id}/profile":      public,
@@ -55,13 +48,6 @@ var routeAccess = map[string]access{
 	"GET /api/users/{id}/hikes":        public,
 	"GET /api/users/{id}/hikes/tracks": public,
 
-	"GET /api/auth/me":                             user,
-	"POST /api/auth/password":                      user,
-	"PATCH /api/me":                                user,
-	"DELETE /api/me":                               user,
-	"GET /api/me/sessions":                         user,
-	"DELETE /api/me/sessions":                      user,
-	"DELETE /api/me/sessions/{id}":                 user,
 	"GET /api/hikes":                               user,
 	"POST /api/hikes":                              user,
 	"GET /api/hikes/tracks":                        user,
@@ -85,64 +71,72 @@ var routeAccess = map[string]access{
 	"GET /api/social/connections":                  user,
 	"PUT /api/social/friends/{id}":                 user,
 	"DELETE /api/social/friends/{id}":              user,
-
-	"GET /api/admin/users":                              admin,
-	"GET /api/admin/users/{id}":                         admin,
-	"GET /api/admin/users/{id}/sessions":                admin,
-	"DELETE /api/admin/users/{id}/sessions":             admin,
-	"DELETE /api/admin/users/{id}/sessions/{sessionId}": admin,
-	"POST /api/admin/users":                             admin,
-	"POST /api/admin/users/{id}/password-link":          admin,
-	"PUT /api/admin/users/{id}/verified":                admin,
-	"DELETE /api/admin/users/{id}/verified":             admin,
-	"DELETE /api/admin/users/{id}/invite":               admin,
-	"PUT /api/admin/users/{id}/ban":                     admin,
-	"DELETE /api/admin/users/{id}/ban":                  admin,
-	"PUT /api/admin/users/{id}/admin":                   admin,
-	"DELETE /api/admin/users/{id}/admin":                admin,
+	"/api/":                                        user, // no such route: signed out, it doesn't say so
 }
 
-// roleAuth signs in "user" as a plain user and "admin" as an admin.
-type roleAuth struct{}
-
-func (roleAuth) Authenticate(_ context.Context, token string) (*domain.User, error) {
-	switch token {
-	case "user":
-		return &domain.User{ID: uuid.New()}, nil
-	case "admin":
-		return &domain.User{ID: uuid.New(), IsAdmin: true}, nil
+// moduleAccess is who may call a route of the accounts module, as it declares it.
+func moduleAccess(route string) access {
+	switch {
+	case accountshttp.Public(route):
+		return public
+	case strings.Contains(route, " /api/admin/"):
+		return admin
 	}
-	return nil, domain.ErrUnauthorized
+	return user
 }
 
-// fullRouter serves every route, the provider's included; the handlers have no services behind them.
-func fullRouter() http.Handler {
-	authH := handler.NewAuthHandler(nil, false)
-	return NewRouter(Deps{Authenticator: roleAuth{}, Auth: authH, Poke: func(http.ResponseWriter, *http.Request) {},
-		OIDC: handler.NewOIDCHandler(nil, authH, client.Config{Issuer: "http://127.0.0.1:1", ClientID: "kipitrek", ClientSecret: "s"})})
-}
+func accountOf(u *domain.User) *accounts.Account { return &u.Account }
 
-func apiRoutes(t *testing.T, h http.Handler) []string {
+// fakeAccounts is the accounts module over its fake store, with a session for each token: the user's groups.
+func fakeAccounts(t *testing.T, home *accounts.Provider, sessions map[string][]string) *accounts.Service[domain.User] {
 	t.Helper()
-	var routes []string
-	err := chi.Walk(h.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		if strings.HasPrefix(route, "/api/") {
-			routes = append(routes, method+" "+route)
+	ctx := context.Background()
+	store := accountstest.NewFake[domain.User](accountOf, time.Now)
+	for token, groups := range sessions {
+		var u domain.User
+		u.Email, u.Groups = token+"@example.com", groups
+		u, err := store.CreateUser(ctx, u)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		now := time.Now()
+		if err := store.CreateSession(ctx, accounts.Session{ID: uuid.NewString(), TokenHash: accounts.HashToken(token),
+			UserID: u.ID, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(time.Hour), AMR: []string{"pwd"}}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return routes
+	return accounts.New[domain.User](store, accounts.Options[domain.User]{Account: accountOf, Hasher: accountstest.Hasher{},
+		Mailer: &accountstest.Mailer{}, Name: "kipitrek", Secrets: accountstest.Secrets{}, Passkeys: &accountstest.WebAuthn{},
+		Home: home})
+}
+
+// fullRouter serves every route, the provider's included: "user" is a plain user's session, "admin" an admin's with
+// no second factor. kipitrek's handlers have no services behind them.
+func fullRouter(t *testing.T) (*api, http.Handler) {
+	t.Helper()
+	issuer := "http://127.0.0.1:1"
+	svc := fakeAccounts(t, &accounts.Provider{Name: "id", Issuer: issuer}, map[string][]string{"user": nil, "admin": {accounts.GroupAdmin}})
+	return newRouter(Deps{Accounts: svc, Poke: func(http.ResponseWriter, *http.Request) {},
+		OIDC: client.Config{Issuer: issuer, ClientID: "kipitrek", ClientSecret: "s", AppURL: "http://localhost"}})
+}
+
+func accessOf(t *testing.T, a *api, route string) (access, bool) {
+	t.Helper()
+	if acc, ok := routeAccess[route]; ok {
+		return acc, true
+	}
+	if slices.Contains(a.module, route) {
+		return moduleAccess(route), true
+	}
+	return 0, false
 }
 
 func TestEveryRouteDeclaresItsAccess(t *testing.T) {
-	routes := apiRoutes(t, fullRouter())
+	a, _ := fullRouter(t)
 	seen := map[string]bool{}
-	for _, r := range routes {
+	for _, r := range a.routes {
 		seen[r] = true
-		if _, ok := routeAccess[r]; !ok {
+		if _, ok := accessOf(t, a, r); !ok {
 			t.Errorf("%s is not in routeAccess: declare who may call it", r)
 		}
 	}
@@ -153,11 +147,11 @@ func TestEveryRouteDeclaresItsAccess(t *testing.T) {
 	}
 }
 
-// Every route the shared social module serves is mounted, behind kipitrek's
-// session middleware.
+// Every route the shared social module serves is mounted, behind the session check.
 func TestSharedSocialRoutesAreMounted(t *testing.T) {
+	a, _ := fullRouter(t)
 	seen := map[string]bool{}
-	for _, r := range apiRoutes(t, fullRouter()) {
+	for _, r := range a.routes {
 		seen[r] = true
 	}
 	for _, r := range append(socialhttp.Routes, socialhttp.ItemRoutes(handler.HikeItemPattern)...) {
@@ -167,25 +161,29 @@ func TestSharedSocialRoutesAreMounted(t *testing.T) {
 	}
 }
 
-// The handlers are nil: a request that got past the middleware would panic
-// into a 500, so only the middleware can answer these.
+// kipitrek's handlers are nil: a request that got past the session check would panic into a 500, so only the check
+// can answer these.
 func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
-	h := fullRouter()
-	for _, r := range apiRoutes(t, h) {
-		method, pattern, _ := strings.Cut(r, " ")
-		path := strings.NewReplacer("{id}", uuid.NewString(), "{commentId}", uuid.NewString(),
-			"{userId}", uuid.NewString(), "{sessionId}", uuid.NewString()).Replace(pattern)
+	a, h := fullRouter(t)
+	for _, r := range a.routes {
+		method, pattern, ok := strings.Cut(r, " ")
+		if !ok {
+			method, pattern = http.MethodGet, r+"nothing-here"
+		}
+		path := strings.NewReplacer("{id}", uuid.NewString(), "{commentId}", uuid.NewString(), "{userId}", uuid.NewString(),
+			"{group}", "admin").Replace(pattern)
 
 		call := func(session string) int {
 			req := httptest.NewRequest(method, path, nil)
 			if session != "" {
-				req.AddCookie(&http.Cookie{Name: middleware.SessionCookie, Value: session})
+				req.AddCookie(&http.Cookie{Name: "kipitrek_session", Value: session})
 			}
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			return rec.Code
 		}
-		switch routeAccess[r] {
+		acc, _ := accessOf(t, a, r)
+		switch acc {
 		case user:
 			for _, s := range []string{"", "expired"} {
 				if got := call(s); got != http.StatusUnauthorized {
@@ -196,15 +194,17 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 			if got := call(""); got != http.StatusUnauthorized {
 				t.Errorf("%s signed out: %d, want 401", r, got)
 			}
-			if got := call("user"); got != http.StatusForbidden {
-				t.Errorf("%s as a plain user: %d, want 403", r, got)
+			for _, s := range []string{"user", "admin"} { // an admin needs their second factor too
+				if got := call(s); got != http.StatusForbidden {
+					t.Errorf("%s as %s: %d, want 403", r, s, got)
+				}
 			}
 		}
 	}
 }
 
 func TestCrossSiteWritesAreRejected(t *testing.T) {
-	h := fullRouter()
+	_, h := fullRouter(t)
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		req := httptest.NewRequest(method, "/api/auth/login", nil)
 		req.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -218,17 +218,18 @@ func TestCrossSiteWritesAreRejected(t *testing.T) {
 
 // Without a provider its routes don't exist.
 func TestOIDCRoutesNeedAProvider(t *testing.T) {
-	for _, r := range apiRoutes(t, NewRouter(Deps{Authenticator: roleAuth{}})) {
+	a, _ := newRouter(Deps{Accounts: fakeAccounts(t, nil, nil)})
+	for _, r := range a.routes {
 		if strings.Contains(r, "/auth/oidc/") {
 			t.Errorf("%s is served without a provider", r)
 		}
 	}
 }
 
-// The provider's callback counts against the browser's IP like a sign-in, and over the limit lands on the sign-in
-// page: forged callbacks can't make the app redeem bogus codes until the provider stops answering it.
+// The provider's callback counts against the browser's network like a sign-in, and over the limit lands on the
+// sign-in page: forged callbacks can't make the app redeem bogus codes until the provider stops answering it.
 func TestOIDCCallbackLimited(t *testing.T) {
-	h := fullRouter()
+	_, h := fullRouter(t)
 	last := 0
 	var loc string
 	for range 11 {
@@ -237,22 +238,7 @@ func TestOIDCCallbackLimited(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		last, loc = rec.Code, rec.Header().Get("Location")
 	}
-	if last != http.StatusFound || !strings.HasPrefix(loc, "/login?error=rate_limited") {
+	if last != http.StatusFound || loc != "/login?external_error="+accountshttp.CodeTooManyAttempts {
 		t.Errorf("11th callback: %d %s", last, loc)
-	}
-}
-
-// Guesses at a held sign-in's password count against the IP like sign-ins.
-func TestOIDCLinkLimited(t *testing.T) {
-	h := fullRouter()
-	last := 0
-	for range 11 {
-		req := httptest.NewRequest(http.MethodPost, "/api/auth/oidc/link", strings.NewReader(`{"password":"x"}`))
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		last = rec.Code
-	}
-	if last != http.StatusTooManyRequests {
-		t.Errorf("11th link: %d", last)
 	}
 }

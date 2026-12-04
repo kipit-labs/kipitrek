@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/social"
 
@@ -82,7 +81,7 @@ func (h *HikeHandler) withInteractions(ctx context.Context, viewer uuid.UUID, hi
 
 // List returns the signed-in user's hikes.
 func (h *HikeHandler) List(w http.ResponseWriter, r *http.Request) {
-	h.list(w, r, middleware.UserFrom(r.Context()).ID)
+	h.list(w, r, middleware.ViewerID(r.Context()))
 }
 
 // UserList returns the hikes of the user in the URL, if the viewer may see them.
@@ -139,7 +138,7 @@ func (h *HikeHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := domain.HikeUpdate{Name: in.Name, Notes: in.Notes, Labels: in.Labels}
-	hike, err := h.svc.Update(r.Context(), middleware.UserFrom(r.Context()).ID, id, u)
+	hike, err := h.svc.Update(r.Context(), middleware.ViewerID(r.Context()), id, u)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -152,7 +151,7 @@ func (h *HikeHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(r.Context(), middleware.UserFrom(r.Context()).ID, id); err != nil {
+	if err := h.svc.Delete(r.Context(), middleware.ViewerID(r.Context()), id); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -182,7 +181,7 @@ func (h *HikeHandler) DeleteMany(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, err := h.svc.DeleteMany(r.Context(), middleware.UserFrom(r.Context()).ID, ids)
+	n, err := h.svc.DeleteMany(r.Context(), middleware.ViewerID(r.Context()), ids)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -205,7 +204,7 @@ func parseIDs(w http.ResponseWriter, raw []string) ([]uuid.UUID, bool) {
 
 // Labels returns the labels the signed-in user has put on their hikes.
 func (h *HikeHandler) Labels(w http.ResponseWriter, r *http.Request) {
-	labels, err := h.svc.Labels(r.Context(), middleware.UserFrom(r.Context()).ID)
+	labels, err := h.svc.Labels(r.Context(), middleware.ViewerID(r.Context()))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -228,7 +227,7 @@ func (h *HikeHandler) Feed(w http.ResponseWriter, r *http.Request) {
 		}
 		after = cur
 	}
-	user := middleware.UserFrom(r.Context()).ID
+	user := middleware.ViewerID(r.Context())
 	hikes, next, err := h.svc.Feed(r.Context(), user, after)
 	if err != nil {
 		writeError(w, r, err)
@@ -274,7 +273,7 @@ func (h *HikeHandler) Similar(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	hikes, err := h.svc.Similar(r.Context(), middleware.UserFrom(r.Context()).ID, id)
+	hikes, err := h.svc.Similar(r.Context(), middleware.ViewerID(r.Context()), id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -288,7 +287,7 @@ func (h *HikeHandler) Similar(w http.ResponseWriter, r *http.Request) {
 
 // Tiles returns the zoom-14 tiles each of the signed-in user's hikes passes through.
 func (h *HikeHandler) Tiles(w http.ResponseWriter, r *http.Request) {
-	user := middleware.UserFrom(r.Context()).ID
+	user := middleware.ViewerID(r.Context())
 	tiles, err := h.svc.Tiles(r.Context(), user, user)
 	if err != nil {
 		writeError(w, r, err)
@@ -299,7 +298,7 @@ func (h *HikeHandler) Tiles(w http.ResponseWriter, r *http.Request) {
 
 // Tracks returns the signed-in user's simplified hike geometries.
 func (h *HikeHandler) Tracks(w http.ResponseWriter, r *http.Request) {
-	h.tracks(w, r, middleware.UserFrom(r.Context()).ID)
+	h.tracks(w, r, middleware.ViewerID(r.Context()))
 }
 
 // UserTracks returns the tracks of the user in the URL, if the viewer may see them.
@@ -337,7 +336,7 @@ func (h *HikeHandler) participant(w http.ResponseWriter, r *http.Request, action
 	if !ok {
 		return
 	}
-	if err := action(r.Context(), middleware.UserFrom(r.Context()).ID, id, user); err != nil {
+	if err := action(r.Context(), middleware.ViewerID(r.Context()), id, user); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -349,7 +348,7 @@ func parseID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 }
 
 func parseParam(w http.ResponseWriter, r *http.Request, name string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(chi.URLParam(r, name))
+	id, err := uuid.Parse(r.PathValue(name))
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, dto.Error{Error: "not found", Code: "not_found"})
 		return uuid.Nil, false

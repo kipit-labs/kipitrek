@@ -9,6 +9,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/kipit-labs/kipitid/accounts"
+
 	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
@@ -26,12 +28,12 @@ func (p publicHikes) Get(_ context.Context, viewer, id uuid.UUID) (*domain.Hike,
 
 func TestHikePageMeta(t *testing.T) {
 	started := time.Date(2026, 9, 20, 7, 0, 0, 0, time.UTC)
-	public := &domain.Hike{ID: uuid.New(), Name: `Lac "Blanc" <3`, DistanceM: 12345, ElevationGainM: 850, StartedAt: &started, Owner: &domain.User{Name: "Ana"}}
+	public := &domain.Hike{ID: uuid.New(), Name: `Lac "Blanc" <3`, DistanceM: 12345, ElevationGainM: 850, StartedAt: &started, Owner: &domain.User{Account: accounts.Account{Name: "Ana"}}}
 	h := NewRouter(Deps{
-		Authenticator: tokenAuth("good"),
-		AppURL:        "https://hikes.example/",
-		Static:        fstest.MapFS{"index.html": {Data: []byte("<html><head><title>kipitrek</title></head><body>app</body></html>")}},
-		HikeMeta:      publicHikes{public.ID: public},
+		Accounts: fakeAccounts(t, nil, nil),
+		AppURL:   "https://hikes.example/",
+		Static:   fstest.MapFS{"index.html": {Data: []byte("<html><head><title>kipitrek</title></head><body>app</body></html>")}},
+		HikeMeta: publicHikes{public.ID: public},
 	})
 
 	rec := get(h, "/hikes/"+public.ID.String(), "")

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -22,12 +25,11 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/ogimage"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/openmeteo"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/overpass"
+	"github.com/kipit-labs/kipitrek/internal/infrastructure/passkeys"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitrek/internal/usecase/account"
-	"github.com/kipit-labs/kipitrek/internal/usecase/admin"
-	"github.com/kipit-labs/kipitrek/internal/usecase/auth"
 	"github.com/kipit-labs/kipitrek/internal/usecase/hike"
 	"github.com/kipit-labs/kipitrek/internal/usecase/summit"
 	"github.com/kipit-labs/kipitrek/internal/usecase/weather"
@@ -59,12 +61,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := migrate(db, cfg); err != nil {
+	if err := postgres.Migrate(ctx, db); err != nil {
 		return err
 	}
 
-	// Without SMTP, accounts sign in unverified and admins hand out links.
-	var mailer domain.Mailer
+	// Without SMTP, sign-ups aren't verified and admins hand out the links.
+	var mailer accounts.Mailer
 	if cfg.SMTP != nil {
 		m, err := smtp.NewMailer(smtp.Config(*cfg.SMTP))
 		if err != nil {
@@ -72,7 +74,7 @@ func run() error {
 		}
 		mailer = m
 	} else {
-		slog.Info("SMTP not configured: emails are not verified and no email is sent")
+		slog.Info("SMTP not configured: sign-ups aren't verified and no email is sent")
 	}
 
 	a, err := wire(ctx, cfg, db, mailer)
@@ -85,13 +87,16 @@ func run() error {
 			return err
 		}
 		go func() {
-			if err := a.auth.SettleOwed(ctx); err != nil {
+			// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
+			if err := a.puller.Sync(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("kipitid's first sync", "err", err)
+			}
+			if err := a.accounts.FinishLinks(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("kipitid didn't take what accounts owe it: pushed at their next sign-in or start", "err", err)
 			}
 			a.puller.Run(ctx, func(err error) { slog.Warn("kipitid sync", "err", err) })
 		}()
 	}
-	go purgeExpired(ctx, a.auth)
 	go refreshDerived(ctx, a.hikes)
 	if a.weather != nil {
 		go fetchWeather(ctx, a.weather)
@@ -122,16 +127,18 @@ func run() error {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	err = srv.Shutdown(shutdownCtx)
+	a.accounts.Wait() // the emails on their way
+	return err
 }
 
 // app is the wired application: the HTTP API and the services background
 // jobs run on.
 type app struct {
-	router  http.Handler
-	auth    *auth.Service
-	hikes   *hike.Service
-	weather *weather.Service // nil when WEATHER_URL is empty
+	router   http.Handler
+	accounts *accounts.Service[domain.User]
+	hikes    *hike.Service
+	weather  *weather.Service // nil when WEATHER_URL is empty
 	// puller keeps the copy of kipitid's people and friendships, people; nil unless the provider is kipitid.
 	puller *kipitid.Puller
 	people *postgres.People
@@ -142,33 +149,29 @@ var providerHTTP *http.Client
 
 // wire builds the application on db. mailer may be nil (no SMTP). With kipitid as the provider, people, friendships
 // and profiles are kipitid's, and the app keeps a copy (a.puller).
-func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Mailer) (*app, error) {
-	users := postgres.NewUserRepository(db)
-	sessions := postgres.NewSessionRepository(db)
-	authSvc, err := auth.NewService(
-		users,
-		sessions,
-		postgres.NewEmailVerificationRepository(db),
-		postgres.NewPasswordResetRepository(db),
-		security.NewBcryptHasher(0),
-		mailer,
-		cfg.SessionTTL,
-		cfg.AppURL,
-		cfg.RegistrationEnabled,
-		auth.OIDC{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, LocalOff: cfg.LocalLoginOff},
-	)
-	if err != nil {
-		return nil, err
+func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.Mailer) (*app, error) {
+	log := slog.Default()
+	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
+		Hasher: security.NewBcryptHasher(0), Mailer: mailer, Log: log, NewID: uuid.NewString, Name: "kipitrek",
+		KeyName: "SECRET_KEY", SetupToken: cfg.SetupToken, SetupTokenName: "SETUP_TOKEN", AppURL: cfg.AppURL,
+		Registration: cfg.RegistrationEnabled, LocalOff: cfg.LocalLoginOff}
+	if v, err := passkeys.New(cfg.AppURL); err != nil {
+		log.Info("passkeys off", "err", err)
+	} else {
+		opts.Passkeys = v
 	}
-	authH := handler.NewAuthHandler(authSvc, cfg.CookieSecure)
-	var oidcH *handler.OIDCHandler
-	if cfg.OIDCIssuer != "" {
-		oidcH = handler.NewOIDCHandler(authSvc, authH, kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID,
-			ClientSecret: cfg.OIDCClientSecret, AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure, HTTPClient: providerHTTP})
-		slog.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
+	if cfg.SecretKey == "" {
+		log.Info("authenticator apps off: no SECRET_KEY to seal their keys with; passkeys still serve as a second factor")
+	} else {
+		secrets, err := security.NewSecrets(cfg.SecretKey)
+		if err != nil {
+			return nil, err
+		}
+		opts.Secrets, opts.DeviceKey = secrets, security.DeviceKey(cfg.SecretKey)
 	}
-	adminSvc := admin.NewService(users, sessions, authSvc)
-	accountSvc := account.NewService(users)
+	noSecondFactor(opts, log)
+
+	accountsRepo := postgres.NewAccounts(db)
 	friendships := postgres.NewFriendshipRepository(db)
 	socialSvc := social.NewService(friendships, time.Now)
 	var friends socialhttp.Service = socialSvc
@@ -176,10 +179,16 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Ma
 	interactions := social.NewInteractions(socialSvc, postgres.NewInteractionRepository(db))
 	summitSvc := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(overpass.DefaultURL), hikeSvc)
 
-	a := &app{auth: authSvc, hikes: hikeSvc}
+	a := &app{hikes: hikeSvc}
 	var poke http.HandlerFunc
-	if oidcH != nil {
-		connected, err := isKipitid(ctx, oidcH.Client())
+	oidc := kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
+		AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure, HTTPClient: providerHTTP}
+	if cfg.OIDCIssuer != "" {
+		opts.Home = &accounts.Provider{Name: hostOf(cfg.OIDCIssuer), Issuer: cfg.OIDCIssuer}
+		log.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
+		// The sync's own client: the API's signs people in.
+		c := kipitid.New(oidc, nil)
+		connected, err := isKipitid(ctx, c)
 		if err != nil {
 			return nil, err
 		}
@@ -189,35 +198,61 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer domain.Ma
 				return nil, err
 			}
 		} else {
-			a.puller = oidcH.Client().Puller(people, friendships)
+			a.puller = c.Puller(people, friendships)
 			a.people = people
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
-			authSvc.ConnectKipitid(linker{a.puller})
-			accountSvc.ConnectKipitid()
-			slog.Info("connected to kipitid: people, friends and profiles are its")
+			opts.Kipitid = kipitidWorld{a.puller, accountsRepo}
+			log.Info("connected to kipitid: people, friends and profiles are its")
 		}
 	}
+	a.accounts = accounts.New[domain.User](account.Repo{AccountRepository: accountsRepo, Connected: a.puller != nil}, opts)
+	if err := a.accounts.InitAuth(ctx); err != nil {
+		return nil, err
+	}
+	profiles := account.NewService(accountsRepo, a.puller != nil)
 	if cfg.WeatherURL != "" {
 		a.weather = weather.NewService(postgres.NewWeatherRepository(db), gpx.NewParser(), openmeteo.NewClient(cfg.WeatherURL))
 	}
 
 	a.router = httpdelivery.NewRouter(httpdelivery.Deps{
-		Auth:           authH,
-		OIDC:           oidcH,
-		Account:        handler.NewAccountHandler(accountSvc),
+		Accounts:       a.accounts,
+		Profile:        profiles,
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
-		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, accountSvc),
-		Poke:           poke,
+		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, profiles),
 		Summits:        handler.NewSummitHandler(summitSvc),
-		Admin:          handler.NewAdminHandler(adminSvc, authSvc),
-		Authenticator:  authSvc,
+		OIDC:           oidc,
+		Kipitid:        a.puller != nil,
+		Poke:           poke,
+		LocalOff:       cfg.LocalLoginOff,
+		MailOff:        mailer == nil,
+		PasskeysOff:    opts.Passkeys == nil,
+		CookieSecure:   cfg.CookieSecure,
 		Static:         web.Dist(),
 		AppURL:         cfg.AppURL,
 		HikeMeta:       hikeSvc,
 		RealIPHeader:   cfg.RealIPHeader,
 		TrustedProxies: cfg.TrustedProxies,
+		Log:            log,
 	})
 	return a, nil
+}
+
+// noSecondFactor logs, as an error, a server where admins can't open the admin pages: they need a second factor, and
+// none can be set up here. kipitrek starts all the same: members aren't held back. With local login off, admins are
+// the provider's, and its second factor counts.
+func noSecondFactor(opts accounts.Options[domain.User], log *slog.Logger) {
+	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff {
+		log.Error("admins can't open the admin pages: they need a second factor and none can be set up. Set SECRET_KEY " +
+			"(authenticator apps), or APP_URL at a host name over HTTPS (passkeys)")
+	}
+}
+
+// hostOf is the provider's host, as the sign-in pages name it.
+func hostOf(issuer string) string {
+	if u, err := url.Parse(issuer); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return issuer
 }
 
 // refreshDerived backfills statistics of hikes imported by an older version.
@@ -252,31 +287,4 @@ func fetchWeather(ctx context.Context, svc *weather.Service) {
 		case <-time.After(wait):
 		}
 	}
-}
-
-func purgeExpired(ctx context.Context, svc *auth.Service) {
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		if err := svc.PurgeExpired(ctx); err != nil && ctx.Err() == nil {
-			slog.Warn("purge expired sessions and verifications", "err", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
-}
-
-// migrate brings the schema up to date; without a sign-in provider, the oldest account administers an instance left
-// with no admin. With one, its groups name the admins: a member made here is never promoted behind them.
-func migrate(db *gorm.DB, cfg *config.Config) error {
-	if err := postgres.Migrate(db); err != nil {
-		return err
-	}
-	if cfg.OIDCIssuer != "" {
-		return nil
-	}
-	return postgres.PromoteOldest(db)
 }

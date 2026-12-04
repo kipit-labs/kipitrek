@@ -207,7 +207,7 @@ func TestTagging(t *testing.T) {
 	}
 	// Tagging Bob shares the hike with whoever can see Bob's hikes.
 	got, err := svc.Get(ctx, stranger, h.ID)
-	if err != nil || len(got.Participants) != 1 || got.Participants[0].ID != bob {
+	if err != nil || len(got.Participants) != 1 || got.Participants[0].ID != bob.String() {
 		t.Fatalf("get via participant = %+v, %v", got, err)
 	}
 	if _, err := svc.Update(ctx, bob, h.ID, rename("Mine now")); !errors.Is(err, domain.ErrNotFound) {

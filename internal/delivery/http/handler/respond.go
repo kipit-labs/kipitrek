@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 
+	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
@@ -26,11 +29,12 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	writeJSON(w, status, body)
 }
 
-// errorBody is what an error answers: its status and its JSON, with a code the web app translates.
+// errorBody is what an error answers: its status and its JSON, with a code the web app translates. The accounts
+// module's errors carry their own code (accounts.Codes, accountshttp.Codes).
 func errorBody(r *http.Request, err error) (int, dto.Error) {
 	var ve *domain.ValidationError
 	var se *social.Error
-	var be *domain.BannedError
+	var me *accounts.Error
 	var ce *client.Error
 	var ae *client.APIError
 	switch {
@@ -38,40 +42,16 @@ func errorBody(r *http.Request, err error) (int, dto.Error) {
 		return http.StatusBadRequest, dto.Error{Error: ve.Message, Field: ve.Field, Code: ve.Code, Params: ve.Params}
 	case errors.As(err, &se) && errors.Is(se.Kind, social.ErrInvalid):
 		return http.StatusBadRequest, dto.Error{Error: se.Msg, Field: se.Field, Code: se.Code, Params: se.Params}
-	case errors.As(err, &be):
-		return http.StatusForbidden, dto.Error{Error: "your account was suspended: " + be.Reason, Code: "banned", Reason: be.Reason}
-	case errors.Is(err, domain.ErrEmailDisabled):
-		return http.StatusServiceUnavailable, dto.Error{Error: "email is not set up here; ask an admin for a password link", Code: "email_disabled"}
-	case errors.Is(err, domain.ErrRegistrationClosed):
-		return http.StatusForbidden, dto.Error{Error: "sign-up is closed; ask the admin for an invite", Code: "registration_closed"}
-	case errors.Is(err, domain.ErrLocalLoginOff):
-		return http.StatusForbidden, dto.Error{Error: "password sign-in is off here; use the sign-in button", Code: "local_login_off"}
-	case errors.Is(err, domain.ErrLinkRequired):
-		return http.StatusConflict, dto.Error{Error: "link the account with this email first", Code: "link_required"}
-	case errors.Is(err, domain.ErrLinkExpired):
-		return http.StatusGone, dto.Error{Error: "this sign-in expired; start again", Code: "link_expired"}
-	case errors.Is(err, domain.ErrOIDCEmailTaken):
-		return http.StatusConflict, dto.Error{Error: "an account with this email already exists here", Code: "oidc_email_taken"}
-	case errors.Is(err, domain.ErrOIDCAccount):
-		return http.StatusBadRequest, dto.Error{Error: "the sign-in provider sent no valid email address", Code: "oidc_account_invalid"}
-	case errors.Is(err, domain.ErrReauthRequired):
-		return http.StatusForbidden, dto.Error{Error: "sign in again first", Code: "reauth_required"}
-	case errors.Is(err, domain.ErrAtProvider):
-		return http.StatusForbidden, dto.Error{Error: "this account's password is at the sign-in provider", Code: "at_provider"}
-	case errors.Is(err, domain.ErrNotFound):
+	case errors.As(err, &me):
+		return accountsStatus(me.Kind), dto.Error{Error: me.Msg, Code: me.Code, Params: me.Params}
+	case errors.Is(err, domain.ErrNotFound), errors.Is(err, accounts.ErrNotFound):
 		return http.StatusNotFound, dto.Error{Error: "not found", Code: "not_found"}
-	case errors.Is(err, domain.ErrInvalidCredentials):
-		return http.StatusUnauthorized, dto.Error{Error: "invalid email or password", Code: "invalid_credentials"}
-	case errors.Is(err, domain.ErrEmailNotVerified):
-		return http.StatusForbidden, dto.Error{Error: "email not verified", Field: "email", Code: "email_not_verified"}
-	case errors.Is(err, domain.ErrInvalidToken):
-		return http.StatusBadRequest, dto.Error{Error: "this link is invalid or has expired", Code: "invalid_token"}
 	case errors.Is(err, domain.ErrUnauthorized):
 		return http.StatusUnauthorized, dto.Error{Error: "unauthorized", Code: "unauthorized"}
-	case errors.Is(err, domain.ErrEmailTaken):
-		return http.StatusConflict, dto.Error{Error: "email already registered", Field: "email", Code: "email_taken"}
-	case errors.Is(err, domain.ErrConflict):
+	case errors.Is(err, domain.ErrConflict), errors.Is(err, accounts.ErrConflict):
 		return http.StatusConflict, dto.Error{Error: "conflict", Code: "conflict"}
+	case errors.Is(err, accounts.ErrInvalid):
+		return http.StatusBadRequest, dto.Error{Error: err.Error(), Code: accountshttp.CodeInvalid}
 	case errors.Is(err, domain.ErrInvalidGPX):
 		return http.StatusBadRequest, dto.Error{Error: err.Error(), Code: "invalid_gpx"}
 	case errors.As(err, &ce): // kipitid can't be reached
@@ -80,11 +60,35 @@ func errorBody(r *http.Request, err error) (int, dto.Error) {
 	case errors.As(err, &ae): // kipitid refused what kipitrek's checks let through
 		slog.Warn("kipitid refused", "method", r.Method, "path", r.URL.Path, "status", ae.Status, "code", ae.Code, "err", err)
 		return http.StatusBadGateway, dto.Error{Error: "kipitid refused the change", Code: "kipitid_refused"}
+	case errors.Is(err, context.Canceled):
+		// The client went away (a reload, a closed tab): nobody reads the answer.
+		return 499, dto.Error{Error: "canceled"}
 	default:
 		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		return http.StatusInternalServerError, dto.Error{Error: "internal server error", Code: "internal"}
 	}
 }
+
+// accountsStatus is the HTTP status of an accounts module error's kind, as accountshttp answers it.
+func accountsStatus(kind error) int {
+	switch {
+	case errors.Is(kind, accounts.ErrUnauthorized):
+		return http.StatusUnauthorized
+	case errors.Is(kind, accounts.ErrForbidden):
+		return http.StatusForbidden
+	case errors.Is(kind, accounts.ErrConflict):
+		return http.StatusConflict
+	case errors.Is(kind, accounts.ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(kind, accounts.ErrLimited):
+		return http.StatusTooManyRequests
+	default:
+		return http.StatusBadRequest
+	}
+}
+
+// WriteError answers err with kipitrek's error JSON: the accounts module's routes answer with it too.
+func WriteError(w http.ResponseWriter, r *http.Request, err error) { writeError(w, r, err) }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)

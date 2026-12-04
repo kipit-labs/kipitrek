@@ -1,31 +1,18 @@
 package http
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
-
-	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
-	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
-type tokenAuth string
-
-func (a tokenAuth) Authenticate(_ context.Context, token string) (*domain.User, error) {
-	if token != string(a) {
-		return nil, domain.ErrUnauthorized
-	}
-	return &domain.User{}, nil
-}
-
-func testRouter() http.Handler {
+func testRouter(t *testing.T) http.Handler {
 	return NewRouter(Deps{
-		Authenticator: tokenAuth("good"),
-		AppURL:        "https://hikes.example/",
+		Accounts: fakeAccounts(t, nil, map[string][]string{"good": nil}),
+		AppURL:   "https://hikes.example/",
 		Static: fstest.MapFS{
 			"index.html":   {Data: []byte("app")},
 			"home.html":    {Data: []byte(`home <link rel="canonical" href="{{APP_URL}}/">`)},
@@ -37,7 +24,7 @@ func testRouter() http.Handler {
 func get(h http.Handler, path, session string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if session != "" {
-		req.AddCookie(&http.Cookie{Name: middleware.SessionCookie, Value: session})
+		req.AddCookie(&http.Cookie{Name: "kipitrek_session", Value: session})
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -45,7 +32,7 @@ func get(h http.Handler, path, session string) *httptest.ResponseRecorder {
 }
 
 func TestRootServesHomeToVisitors(t *testing.T) {
-	h := testRouter()
+	h := testRouter(t)
 	for _, session := range []string{"", "stale"} {
 		rec := get(h, "/", session)
 		body, _ := io.ReadAll(rec.Body)
@@ -62,28 +49,28 @@ func TestRootServesHomeToVisitors(t *testing.T) {
 }
 
 func TestRootServesAppToSignedInUsers(t *testing.T) {
-	rec := get(testRouter(), "/", "good")
+	rec := get(testRouter(t), "/", "good")
 	if body := rec.Body.String(); rec.Code != http.StatusOK || body != "app" {
 		t.Fatalf("got %d %q, want the app", rec.Code, body)
 	}
 }
 
 func TestClientRoutesServeApp(t *testing.T) {
-	rec := get(testRouter(), "/calendar", "")
+	rec := get(testRouter(t), "/calendar", "")
 	if body := rec.Body.String(); body != "app" {
 		t.Fatalf("got %q, want the app", body)
 	}
 }
 
 func TestHomeFileRedirectsToRoot(t *testing.T) {
-	rec := get(testRouter(), "/home.html", "")
+	rec := get(testRouter(t), "/home.html", "")
 	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/" {
 		t.Fatalf("got %d to %q, want a redirect to /", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
 func TestSitemapAndRobots(t *testing.T) {
-	h := testRouter()
+	h := testRouter(t)
 	if body := get(h, "/sitemap.xml", "").Body.String(); !strings.Contains(body, "<loc>https://hikes.example/</loc>") {
 		t.Errorf("sitemap: %q", body)
 	}
@@ -93,7 +80,7 @@ func TestSitemapAndRobots(t *testing.T) {
 }
 
 func TestRootServesHomeInTheVisitorsLanguage(t *testing.T) {
-	h := testRouter()
+	h := testRouter(t)
 	serve := func(cookie, acceptLanguage string) string {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		if cookie != "" {
@@ -119,20 +106,20 @@ func TestRootServesHomeInTheVisitorsLanguage(t *testing.T) {
 }
 
 func TestRootLangParamSetsCookie(t *testing.T) {
-	rec := get(testRouter(), "/?lang=fr", "")
+	rec := get(testRouter(t), "/?lang=fr", "")
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
 		t.Fatalf("got %d to %q, want a redirect to /", rec.Code, rec.Header().Get("Location"))
 	}
 	if c := rec.Result().Cookies(); len(c) != 1 || c[0].Name != "lang" || c[0].Value != "fr" {
 		t.Errorf("cookies = %v, want lang=fr", c)
 	}
-	if rec := get(testRouter(), "/?lang=xx", ""); rec.Code != http.StatusOK {
+	if rec := get(testRouter(t), "/?lang=xx", ""); rec.Code != http.StatusOK {
 		t.Errorf("unknown language: got %d, want the home page", rec.Code)
 	}
 }
 
 func TestLanguageHomeFileRedirectsToRoot(t *testing.T) {
-	if rec := get(testRouter(), "/home.fr.html", ""); rec.Code != http.StatusMovedPermanently {
+	if rec := get(testRouter(t), "/home.fr.html", ""); rec.Code != http.StatusMovedPermanently {
 		t.Fatalf("got %d, want a redirect", rec.Code)
 	}
 }

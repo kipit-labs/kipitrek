@@ -15,7 +15,7 @@ import (
 // Upload imports every file in the multipart "files" field and reports per-file
 // results. With ?planned=true the files are routes to do rather than hikes done.
 func (h *HikeHandler) Upload(w http.ResponseWriter, r *http.Request) {
-	user := middleware.UserFrom(r.Context())
+	user := middleware.ViewerID(r.Context())
 	importFile := h.svc.Import
 	if r.URL.Query().Get("planned") == "true" {
 		importFile = h.svc.ImportPlanned
@@ -60,7 +60,7 @@ func (h *HikeHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			res.Code = "file_too_large"
 			res.Params = map[string]any{"max": h.maxFileSize >> 20}
 		default:
-			hike, err := importFile(r.Context(), user.ID, part.FileName(), data)
+			hike, err := importFile(r.Context(), user, part.FileName(), data)
 			if err != nil {
 				if !errors.Is(err, domain.ErrInvalidGPX) {
 					writeError(w, r, err)
@@ -112,7 +112,7 @@ func (h *HikeHandler) MarkDone(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	hike, err := h.svc.MarkDone(r.Context(), middleware.UserFrom(r.Context()).ID, id, data)
+	hike, err := h.svc.MarkDone(r.Context(), middleware.ViewerID(r.Context()), id, data)
 	if errors.Is(err, domain.ErrInvalidGPX) {
 		writeJSON(w, http.StatusBadRequest, dto.Error{Error: "not a valid GPX file", Code: "invalid_gpx"})
 		return

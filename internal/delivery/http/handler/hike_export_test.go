@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
@@ -49,10 +48,9 @@ func TestExport(t *testing.T) {
 		{Name: "Lac Blanc (2)", StartedAt: &day},
 		{Name: "a/b", CreatedAt: day},
 	}}
-	h := middleware.RequireAuth(fakeAuth{&domain.User{ID: uuid.New()}})(http.HandlerFunc(NewHikeHandler(svc, nil, nil, 1).Export))
+	h := signedIn(userOf(uuid.New()), http.HandlerFunc(NewHikeHandler(svc, nil, nil, 1).Export))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/hikes/export", nil)
-	req.AddCookie(&http.Cookie{Name: middleware.SessionCookie, Value: "x"})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
@@ -91,11 +89,10 @@ func TestExport(t *testing.T) {
 // A selection the service rejects gets a JSON error, not a broken zip.
 func TestExportSelectedInvalid(t *testing.T) {
 	svc := exportService{err: &domain.ValidationError{Field: "ids", Message: "select at least one hike"}}
-	h := middleware.RequireAuth(fakeAuth{&domain.User{ID: uuid.New()}})(http.HandlerFunc(NewHikeHandler(svc, nil, nil, 1).ExportSelected))
+	h := signedIn(userOf(uuid.New()), http.HandlerFunc(NewHikeHandler(svc, nil, nil, 1).ExportSelected))
 
 	for _, body := range []string{`{"ids":[]}`, `{"ids":["nope"]}`} {
 		req := httptest.NewRequest(http.MethodPost, "/api/hikes/export", strings.NewReader(body))
-		req.AddCookie(&http.Cookie{Name: middleware.SessionCookie, Value: "x"})
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Header().Get("Content-Type"), "json") {

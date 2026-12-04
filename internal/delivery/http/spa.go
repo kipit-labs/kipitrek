@@ -11,7 +11,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
@@ -154,7 +153,7 @@ type HikeMeta interface {
 func hikePageHandler(static fs.FS, appURL string, hikes HikeMeta) http.HandlerFunc {
 	base := strings.TrimRight(appURL, "/")
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := uuid.Parse(chi.URLParam(r, "id"))
+		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
 			serveIndex(w, static)
 			return

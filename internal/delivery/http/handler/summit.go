@@ -38,7 +38,7 @@ func (h *SummitHandler) OnHike(w http.ResponseWriter, r *http.Request) {
 
 // Mine returns every peak the signed-in user reached, with the hikes that did.
 func (h *SummitHandler) Mine(w http.ResponseWriter, r *http.Request) {
-	summits, err := h.svc.OfUser(r.Context(), middleware.UserFrom(r.Context()).ID)
+	summits, err := h.svc.OfUser(r.Context(), middleware.ViewerID(r.Context()))
 	if err != nil {
 		writeError(w, r, err)
 		return
