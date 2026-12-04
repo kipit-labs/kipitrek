@@ -17,9 +17,17 @@ import (
 
 // Accounts is the accounts module's storage (accounts.Repo) on kipitrek's tables, kipitrek's own of the accounts
 // (domain.UserRepository), and the storage half of kipitid's world (HandOver, OwedLinks, SettleLink).
-type Accounts struct{ db *gorm.DB }
+type Accounts struct {
+	db *gorm.DB
+	// leaves: connected to kipitid, deleting an account linked to it only takes it off kipitrek (LeaveUser).
+	leaves bool
+}
 
 func NewAccounts(db *gorm.DB) *Accounts { return &Accounts{db: db} }
+
+// Connected is the store of an app connected to kipitid: DeleteUser leaves kipitrek for an account linked to it,
+// deciding in the transaction that reads its identities, so a link landing meanwhile can't be deleted with it.
+func (a *Accounts) Connected() *Accounts { return &Accounts{db: a.db, leaves: true} }
 
 var _ domain.AccountRepository = (*Accounts)(nil)
 
@@ -266,10 +274,42 @@ func claimUsername(tx *gorm.DB, id uuid.UUID, name string) error {
 // lockAdmins locks the admin group's rows until tx ends and returns its members: a write that must leave an admin
 // runs after any other one under way, and sees what it left. READ COMMITTED alone would let two such writes each see
 // the other admin and both go.
-func lockAdmins(tx *gorm.DB) ([]uuid.UUID, error) {
-	var ids []uuid.UUID
-	err := tx.Raw("SELECT user_id FROM user_groups WHERE name = ? ORDER BY user_id FOR UPDATE", accounts.GroupAdmin).Scan(&ids).Error
-	return ids, err
+func lockAdmins(tx *gorm.DB) ([]adminRow, error) {
+	var rows []adminRow
+	err := tx.Raw("SELECT user_id, by_provider FROM user_groups WHERE name = ? ORDER BY user_id FOR UPDATE", accounts.GroupAdmin).
+		Scan(&rows).Error
+	return rows, err
+}
+
+// adminRow is an admin, and whether the home provider's groups hold it (by_provider) rather than the app.
+type adminRow struct {
+	UserID     uuid.UUID
+	ByProvider bool
+}
+
+// lastAdmin is whether taking u out of admins leaves none it must: an own admin needs another own one, a provider's
+// admin any other.
+func lastAdmin(admins []adminRow, u uuid.UUID) bool {
+	var target *adminRow
+	own, others := 0, 0
+	for i, a := range admins {
+		switch {
+		case a.UserID == u:
+			target = &admins[i]
+		case !a.ByProvider:
+			own++
+			others++
+		default:
+			others++
+		}
+	}
+	switch {
+	case target == nil:
+		return false
+	case target.ByProvider:
+		return others == 0
+	}
+	return own == 0
 }
 
 // lockUser locks user id's row until tx ends: its ban and its groups change one at a time. ErrNotFound without it.
@@ -302,7 +342,7 @@ func (a *Accounts) SetGroup(ctx context.Context, id, group string, member bool) 
 			if err != nil {
 				return err
 			}
-			if len(admins) == 1 && admins[0] == u {
+			if lastAdmin(admins, u) {
 				return errConflict
 			}
 		}
@@ -312,7 +352,9 @@ func (a *Accounts) SetGroup(ctx context.Context, id, group string, member bool) 
 		if banned != nil {
 			return errConflict
 		}
-		return tx.Exec("INSERT INTO user_groups (user_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING", u, group).Error
+		// Made admin here, a provider's admin holds the group of its own from then on.
+		return tx.Exec(`INSERT INTO user_groups (user_id, name) VALUES (?, ?)
+			ON CONFLICT (user_id, name) DO UPDATE SET by_provider = false`, u, group).Error
 	})
 }
 
@@ -341,9 +383,15 @@ func (a *Accounts) SetBan(ctx context.Context, id string, at *time.Time, reason 
 }
 
 // DeleteUser removes the account and, through cascading foreign keys, everything of it: groups, sessions, identities,
-// second factors, invites it made, reset links, hikes, tags, friendships, kudos and comments. ErrConflict for the
-// last admin.
+// second factors, invites it made, reset links, hikes, tags, friendships, kudos and comments. Connected, an account
+// linked to kipitid leaves instead (LeaveUser). ErrConflict for the last admin (lastAdmin).
 func (a *Accounts) DeleteUser(ctx context.Context, id string) error {
+	return a.remove(ctx, id, false)
+}
+
+// remove deletes user id, or makes them leave kipitrek when leave is set or the store leaves and they are linked; in
+// one transaction, after the user's row and the admins' are locked (SetGroup's order).
+func (a *Accounts) remove(ctx context.Context, id string, leave bool) error {
 	u, err := uid(id)
 	if err != nil {
 		return err
@@ -356,8 +404,18 @@ func (a *Accounts) DeleteUser(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		if len(admins) == 1 && admins[0] == u {
+		if lastAdmin(admins, u) {
 			return errConflict
+		}
+		if !leave && a.leaves {
+			var linked int64
+			if err := tx.Raw("SELECT count(*) FROM identities WHERE user_id = ?", u).Scan(&linked).Error; err != nil {
+				return err
+			}
+			leave = linked > 0
+		}
+		if leave {
+			return leaveTx(tx, u)
 		}
 		return changed(tx.Exec("DELETE FROM users WHERE id = ?", u))
 	})

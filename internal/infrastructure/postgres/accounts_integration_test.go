@@ -30,25 +30,9 @@ func emptied(t *testing.T) (*gorm.DB, func(t *testing.T) accountstest.Fixture[do
 		if err := db.Exec("TRUNCATE users, audit_events, signups, usernames, kipitid_cursors CASCADE").Error; err != nil {
 			t.Fatal(err)
 		}
-		return accountstest.Fixture[domain.User]{Repo: uuidKeys{NewAccounts(db)},
-			Account: func(u *domain.User) *accounts.Account { return &u.Account }, Issuer: contractIssuer}
+		return accountstest.Fixture[domain.User]{Repo: NewAccounts(db),
+			Account: func(u *domain.User) *accounts.Account { return &u.Account }, Issuer: contractIssuer, NewID: uuid.NewString}
 	}
-}
-
-// uuidKeys gives the contract's "given-id" a uuid: kipitrek's users are keyed by uuid (the module's NewID is
-// uuid.NewString), the contract assumes any string. shortcut: drop it once accountstest takes ids from the fixture.
-type uuidKeys struct{ *Accounts }
-
-func (k uuidKeys) CreateUser(ctx context.Context, u domain.User) (domain.User, error) {
-	given := u.ID
-	if _, err := uuid.Parse(given); given != "" && err != nil {
-		u.ID = uuid.NewSHA1(uuid.NameSpaceOID, []byte(given)).String()
-	}
-	created, err := k.Accounts.CreateUser(ctx, u)
-	if err == nil && given != "" {
-		created.ID = given
-	}
-	return created, err
 }
 
 // The store passes the accounts module's contract, as every app's store does.
@@ -69,7 +53,8 @@ func TestAccountsKipitidContract(t *testing.T) {
 	db, fixture := emptied(t)
 	accountstest.RunKipitid(t, func(t *testing.T) accountstest.KipitidFixture[domain.User] {
 		fx := fixture(t)
-		a := fx.Repo.(uuidKeys).Accounts
+		a := NewAccounts(db)
+		fx.Repo = a.Connected() // the Repo the app hands the service, connected to kipitid
 		people := NewPeople(db, contractIssuer)
 		return accountstest.KipitidFixture[domain.User]{Fixture: fx, Kipitid: kipitid{a},
 			Sync: func(t *testing.T, subject, name string) domain.User {

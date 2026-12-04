@@ -205,7 +205,7 @@ func (a *Accounts) JoinUser(ctx context.Context, id, email string) error {
 	return errConflict
 }
 
-// SetProviderAdmin writes the admin group as the home provider says, with no last-admin condition.
+// SetProviderAdmin writes the admin group as the home provider says, with no last-admin condition (by_provider).
 func (a *Accounts) SetProviderAdmin(ctx context.Context, id string, admin bool) error {
 	user, err := uid(id)
 	if err != nil {
@@ -214,9 +214,10 @@ func (a *Accounts) SetProviderAdmin(ctx context.Context, id string, admin bool) 
 	if _, err := a.GetUser(ctx, id); err != nil {
 		return err
 	}
-	q := "DELETE FROM user_groups WHERE user_id = ? AND name = ?"
+	// The provider gives and takes back only its own: an admin made here keeps the group either way.
+	q := "DELETE FROM user_groups WHERE user_id = ? AND name = ? AND by_provider"
 	if admin {
-		q = "INSERT INTO user_groups (user_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING"
+		q = "INSERT INTO user_groups (user_id, name, by_provider) VALUES (?, ?, true) ON CONFLICT DO NOTHING"
 	}
 	return mapErr(a.db.WithContext(ctx).Exec(q, user, accounts.GroupAdmin).Error)
 }
