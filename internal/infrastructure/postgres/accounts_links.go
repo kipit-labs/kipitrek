@@ -69,8 +69,8 @@ func (a *Accounts) GetInvite(ctx context.Context, tokenHash string) (accounts.In
 }
 
 func (a *Accounts) OpenInvite(ctx context.Context, id string) (bool, error) {
-	i, err := uid(id)
-	if err != nil {
+	i, ok := parsed(id)
+	if !ok {
 		return false, nil
 	}
 	res := a.db.WithContext(ctx).Exec("UPDATE invites SET opened_at = now() WHERE id = ? AND opened_at IS NULL", i)
@@ -189,8 +189,8 @@ func (a *Accounts) ConsumeReset(ctx context.Context, tokenHash string) (accounts
 }
 
 func (a *Accounts) DeleteResets(ctx context.Context, userID string) error {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return nil
 	}
 	return a.db.WithContext(ctx).Exec("DELETE FROM password_resets WHERE user_id = ?", user).Error

@@ -61,8 +61,8 @@ func (a *Accounts) TouchSession(ctx context.Context, tokenHash string, at time.T
 }
 
 func (a *Accounts) ListSessions(ctx context.Context, userID string) ([]accounts.Session, error) {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return nil, nil
 	}
 	var rows []sessionRow
@@ -94,8 +94,8 @@ func (a *Accounts) DeleteSessionByID(ctx context.Context, userID, id string) err
 }
 
 func (a *Accounts) DeleteUserSessions(ctx context.Context, userID, keepTokenHash string) error {
-	user, err := uid(userID)
-	if err != nil {
+	user, ok := parsed(userID)
+	if !ok {
 		return nil
 	}
 	return a.db.WithContext(ctx).Exec("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", user, keepTokenHash).Error
