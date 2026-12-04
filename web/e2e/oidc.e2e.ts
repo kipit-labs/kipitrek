@@ -56,7 +56,7 @@ test('an account made before kipitid links to it with its password, once', async
 
   // Its password no longer signs in; deleting it takes the fresh sign-in at kipitid instead.
   const login = await page.request.post('/api/auth/login', { data: { email: account.email, password: PASSWORD } })
-  expect(login.ok()).toBe(false)
+  expect([login.status(), (await login.json()).code]).toEqual([401, 'invalid_credentials'])
   await page.goto('/settings/account')
   await page.getByRole('button', { name: 'Delete my account' }).click()
   await expect(page.getByLabel('Password')).toHaveCount(0)
