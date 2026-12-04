@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"time"
 
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -131,7 +132,7 @@ func newRouter(d Deps) (*api, http.Handler) {
 		root.Handle("/", spaHandler(d.Static))
 	}
 	var h http.Handler = root
-	for _, mw := range []func(http.Handler) http.Handler{chimw.Recoverer, chimw.Logger, chimw.RequestID} {
+	for _, mw := range []func(http.Handler) http.Handler{chimw.Recoverer, requestLogger(os.Stdout), chimw.RequestID} {
 		h = mw(h)
 	}
 	return a, accountshttp.RealIP(accountshttp.Proxies{Header: d.RealIPHeader, Trusted: d.TrustedProxies,
