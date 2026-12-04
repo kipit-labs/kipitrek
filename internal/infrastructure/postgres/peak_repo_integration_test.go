@@ -23,13 +23,13 @@ func TestPeakRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	users, hikes, peaks := NewUserRepository(db), NewHikeRepository(db), NewPeakRepository(db)
+	hikes, peaks := NewHikeRepository(db), NewPeakRepository(db)
 
-	alice := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", CreatedAt: time.Now()}
-	if err := users.Create(ctx, alice); err != nil {
+	alice := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), PasswordHash: "x", CreatedAt: time.Now()}
+	if err := db.Create(alice).Error; err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", alice.ID) })

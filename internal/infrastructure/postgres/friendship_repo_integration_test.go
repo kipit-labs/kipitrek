@@ -13,8 +13,6 @@ import (
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialtest"
 	"gorm.io/gorm"
-
-	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
 // socialDB is the PostGIS store the social contract runs on, and how to add
@@ -30,13 +28,12 @@ func socialDB(t *testing.T) (*gorm.DB, func(name string, v social.Visibility) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	users := NewUserRepository(db)
 	return db, func(name string, v social.Visibility) string {
-		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: name, PasswordHash: "x", Visibility: v, CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
+		u := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), Name: name, PasswordHash: "x", Visibility: string(v), CreatedAt: time.Now()}
+		if err := db.Create(u).Error; err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })

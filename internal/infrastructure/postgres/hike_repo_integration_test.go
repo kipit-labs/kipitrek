@@ -27,16 +27,15 @@ func TestHikeRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 
-	users := NewUserRepository(db)
 	hikes := NewHikeRepository(db)
 
 	newUser := func() uuid.UUID {
-		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
+		u := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), PasswordHash: "x", CreatedAt: time.Now()}
+		if err := db.Create(u).Error; err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
@@ -99,13 +98,13 @@ func TestHikeRepository(t *testing.T) {
 	if err := hikes.AddParticipant(ctx, h.ID, uuid.New(), time.Now()); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("tag unknown user err = %v", err)
 	}
-	if ps, err := hikes.ListParticipants(ctx, h.ID); err != nil || len(ps) != 1 || ps[0].ID != bob || ps[0].PasswordHash != "" {
+	if ps, err := hikes.ListParticipants(ctx, h.ID); err != nil || len(ps) != 1 || ps[0].ID != bob.String() || ps[0].PasswordHash != "" {
 		t.Errorf("participants = %+v, %v", ps, err)
 	}
-	if list, _ := hikes.ListByUser(ctx, bob, social.Visibilities); len(list) != 1 || list[0].Owner == nil || list[0].Owner.ID != alice || list[0].Owner.PasswordHash != "" {
+	if list, _ := hikes.ListByUser(ctx, bob, social.Visibilities); len(list) != 1 || list[0].Owner == nil || list[0].Owner.ID != alice.String() || list[0].Owner.PasswordHash != "" {
 		t.Errorf("bob's list after tag = %+v", list)
 	}
-	if list, _ := hikes.ListByUser(ctx, alice, social.Visibilities); len(list) != 1 || len(list[0].Participants) != 1 || list[0].Participants[0].ID != bob || list[0].Participants[0].PasswordHash != "" {
+	if list, _ := hikes.ListByUser(ctx, alice, social.Visibilities); len(list) != 1 || len(list[0].Participants) != 1 || list[0].Participants[0].ID != bob.String() || list[0].Participants[0].PasswordHash != "" {
 		t.Errorf("alice's list participants = %+v", list)
 	}
 	if tracks, _ := hikes.ListTracks(ctx, bob, social.Visibilities, 0); len(tracks) != 1 {
@@ -237,13 +236,13 @@ func TestHikeRepositoryDeleteMany(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	users, hikes := NewUserRepository(db), NewHikeRepository(db)
+	hikes := NewHikeRepository(db)
 	newUser := func() uuid.UUID {
-		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
+		u := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), PasswordHash: "x", CreatedAt: time.Now()}
+		if err := db.Create(u).Error; err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })

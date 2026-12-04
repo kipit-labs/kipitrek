@@ -25,17 +25,14 @@ func TestListFeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	users, hikes, friends := NewUserRepository(db), NewHikeRepository(db), NewFriendshipRepository(db)
+	hikes, friends := NewHikeRepository(db), NewFriendshipRepository(db)
 
 	newUser := func(v social.Visibility) uuid.UUID {
-		u := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", PasswordHash: "x", Visibility: v, CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		if err := users.UpdateVisibility(ctx, u.ID, v); err != nil {
+		u := &UserModel{ID: uuid.New(), Email: orNull(uuid.NewString() + "@test.local"), PasswordHash: "x", Visibility: string(v), CreatedAt: time.Now()}
+		if err := db.Create(u).Error; err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Delete(&UserModel{}, "id = ?", u.ID) })
