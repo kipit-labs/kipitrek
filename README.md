@@ -33,7 +33,8 @@
   </tr>
 </table>
 
-- **Backend**: Go, chi, GORM (AutoMigrate), PostgreSQL + PostGIS
+- **Backend**: Go, GORM (AutoMigrate; goose for the accounts' tables), PostgreSQL + PostGIS
+- **Accounts**: kipitid's shared accounts module (`github.com/kipit-labs/kipitid/accounts`, its routes `accountshttp`) and its pages (`@kipit-labs/accounts`), as in every kipit app
 - **Frontend**: React, Vite, TypeScript, shadcn/ui, [mapcn](https://mapcn.dev) (MapLibre)
 - The Go binary embeds the built frontend and serves it alongside the API.
 - `/hikes/{id}` pages of hikes anyone may see get their title and Open Graph tags filled in server-side, pointing at the hike's `card.png`, so shared links unfurl with a preview.
@@ -44,24 +45,31 @@
 
 ```bash
 docker compose up --build
+docker compose logs app | grep setup_token
 ```
 
-Open http://localhost:8080, create an account and import `.gpx` files. The email verification link lands in Mailpit at http://localhost:8025.
+Open http://localhost:8080, paste the setup token and create the admin account, then import `.gpx` files (`SETUP_TOKEN`
+sets the token instead of the random one in the logs). Anyone may then sign up, confirming their email by a link that
+lands in Mailpit at http://localhost:8025; `REGISTRATION_ENABLED=false` makes the instance invite-only.
 
-The first account becomes the admin. The admin panel (`/admin`, from the account menu) lists users (paginated and searchable, each with a page showing their sessions), invites people, hands out password links, marks emails verified or not, bans people with a reason they see when they try to sign in, and makes other users admins. Set `REGISTRATION_ENABLED=false` to make the instance invite-only: the first account can still sign up, then only admins add people, by invite link (copied or emailed).
+The admin pages (`/admin`, from the account menu) list the members (searchable, each with the browsers they are signed
+in on), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
+people with a reason they see when they try to sign in, make other members admins, and show the audit log. They need a
+second factor from the last 15 minutes: an authenticator app (needs `SECRET_KEY`) or a passkey (needs `APP_URL` at a
+host name, over HTTPS or localhost). kipitrek logs an error at start when neither can be set up.
 
 ### Self-hosting
 
-- **Email is optional.** Without `SMTP_HOST`, nothing is emailed and accounts sign in without verifying their email. Invites and password resets become links the admin copies from the user's page in the admin panel.
+- **Email is optional.** Without `SMTP_HOST`, nothing is emailed and sign-ups don't confirm their email. Invites and password resets become links the admin copies from the admin pages. With it, a sign-up confirms its address by a link before the account exists, and "Forgot password?" mails a reset link.
 - **Behind a reverse proxy**, set `REAL_IP_HEADER` to the header it puts the client IP in and `TRUSTED_PROXIES` to the proxy's addresses. Rate limits and sessions then see real clients. The header is ignored on requests from anywhere else, so clients cannot fake it. Examples:
   - Cloudflare Tunnel into Kubernetes: `REAL_IP_HEADER=CF-Connecting-IP`, `TRUSTED_PROXIES=10.42.0.0/16` (the pod network).
   - nginx or Caddy on the same host: `REAL_IP_HEADER=X-Forwarded-For`, `TRUSTED_PROXIES=127.0.0.1,::1`.
   - Without either, the socket address is used, which is right when nothing sits in front of the app.
-- **Signing in with kipitid** (or another OpenID Connect provider) needs `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, with the provider's redirect URI set to `$APP_URL/api/auth/oidc/callback`. The sign-in page then shows "Sign in with <issuer host>" next to the password form. The provider's `admin` and `<client id>:admin` groups make someone an admin for that sign-in. Signing out signs out at the provider too. `LOCAL_LOGIN=false` turns passwords off: no sign-up, password sign-in, resets or invites, and sessions a password signed in end. The provider is the only way in, except that an account from before still takes its old password once, to link it at its first sign-in there (below).
-  - **Accounts from before.** A first provider sign-in with the email of an account made here never links on the email alone, since the provider may not have verified it. The sign-in waits for 5 minutes, in that browser only, on "Link your existing account". The account's password links the two once, whether or not its email was verified. From then on the account signs in at the provider only: linking drops its password and ends its other sessions. Wrong passwords count against the same per-account and per-IP limits as password sign-ins. "Don't link, cancel" leaves both as they were. An invited account that never set a password can't link: revoke the invite first.
-  - **Admins.** With a provider set, its groups decide who of its accounts is admin: the admin panel can't change their role, a restart never promotes the oldest account, and the last admin made here can't delete their account while others remain (an admin of the groups can).
-  - **Logs.** Each link, wrong link password, admin change from the groups, account made by the provider, and sign-in that needs a link or finds the email taken is logged with the account and IP. The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
-  - An account the provider signs in has its password at the provider (settings link there), and deleting it here needs a sign-in at the provider in the last 10 minutes, asking for a fresh one otherwise.
+- **Signing in with kipitid** (or another OpenID Connect provider) needs `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, with the provider's redirect URI set to `$APP_URL/api/auth/oidc/callback`. The sign-in page then shows "Sign in with <issuer host>" next to the password form. The first sign-in makes the account and links it to the provider's issuer and subject (`identities`). A failed one lands on `/login?external_error=<code>`. The provider's `admin` and `<client id>:admin` groups make someone an admin for that session only (`sessions.admin`), whoever the provider is: with another IdP, make sure only your admins can be in those groups. Signing out signs out at the provider too. `LOCAL_LOGIN=false` turns passwords off: the module then serves no sign-up, password or passkey sign-in, setup, invite or reset routes at all, and sessions a password signed in end. The provider is the only way in, except that an account from before still takes its old password once, to link it at its first sign-in there (below).
+  - **Accounts from before.** A first provider sign-in with the email of an account made here never links on the email alone, since the provider may not have verified it. The sign-in waits for 5 minutes, in that browser only, on "Link your existing account". The account's password (or one of its passkeys) links the two once. From then on the account signs in at the provider only: linking drops its password and ends its other sessions. Wrong passwords count against the same limits as password sign-ins. "Don't link, cancel" leaves both as they were.
+  - **Admins.** With a provider set, its groups decide who of its accounts is admin, for each session. The admin pages need the provider's word that a second factor passed (`amr` holding `mfa`) in the last 15 minutes, else they answer `provider_mfa_required` or `reauth_required` and the page signs in at the provider again.
+  - **Logs.** Links, sign-ins and admin actions go to the audit log (`audit_events`, on the admin pages). The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
+  - An account the provider signs in has its password and second factors at the provider (settings link there), and deleting it here needs a fresh sign-in at the provider (`reauth_required`).
   - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
 - **Connected to kipitid** (its discovery names `kipitid_changes_endpoint`, checked at start, for a minute at most
   while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
@@ -71,7 +79,7 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   issuer stops saying it is kipitid, as its copy would pass for kipitrek's own friends; deleting the issuer's row of
   `kipitid_cursors` goes on without kipitid.
   - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
-    "Not on kipitrek yet" on their profile and in the admin panel, and can be asked as friends by the ID in their
+    "Not on kipitrek yet" on their profile and on the admin pages, and can be asked as friends by the ID in their
     profile link. Their first sign-in makes them on kipitrek, as the same user.
   - **Friend buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
     once; the sync is the only writer of `friendships`. kipitid unreachable is `503` `code: oidc_unavailable`, a
@@ -101,7 +109,7 @@ The first account becomes the admin. The admin panel (`/admin`, from the account
   - **Deleted, banned or signed out everywhere at kipitid**: the user and their data go, or their sessions end, at the
     next pull. The ban and the time of the sign-out are kept: no session starts or holds while banned (`403`
     `code: banned` at sign-in, a held link's included), nor from a sign-in at kipitid before the sign-out, one waiting
-    in the link step included (`410` `code: link_expired`, nothing linked), or one that saved its session while the
+    in the link step included (`code: sign_in_revoked` or `link_expired`, nothing linked), or one that saved its session while the
     sync ended the others (it is deleted, so lifting a ban doesn't bring it back). Lifting the ban lets them sign in again.
   - **Signed out of one kipitid session** (signing out of kipitid or of another app in one browser, or ending one
     session from kipitid's list): only the sessions signed in here from that kipitid session end (`sessions.sid`),
@@ -138,11 +146,11 @@ make lint               # golangci-lint (gofmt, vet, layer rules), oxlint
 `.golangci.yml` enforces the layers (depguard): `domain` and `usecase` import no framework, handlers never reach an
 adapter or GORM, adapters never call use cases. `internal/delivery/http/routes_test.go` lists who may call each API
 route (public, signed in, admin); a new route fails it until declared, and every protected route is checked to refuse
-signed-out users (and non-admins). `cmd/kipitrek/api_integration_test.go` drives the real application over HTTP
+signed-out users (and non-admins, and admins past no second factor); the accounts module's routes declare theirs. `cmd/kipitrek/api_integration_test.go` drives the real application over HTTP
 on PostGIS (only email faked) through the main journeys: sign-up to account deletion, hikes, visibility and friends. `web/e2e/` does the same in
 real browsers with Playwright: sign in and out, import, rename and delete a hike, planned routes, visibility, language,
 and that no page scrolls sideways at phone size. `web/e2e/pages.e2e.ts` opens every page and tab with data in it
-(an admin made straight in the database): a component that throws while rendering blanks the page, and fails only a
+(an admin made through the setup token, `e2e/global-setup.ts`): a component that throws while rendering blanks the page, and fails only a
 test that opens it. The map's outside services are answered locally, so the tests run offline; any uncaught page error fails them.
 `cmd/kipitrek/kipitid_integration_test.go` runs the connected journeys against `clienttest.NewKipitid` (a fake
 kipitid); `web/e2e/kipitid.e2e.ts` the friend journey on a second app (`E2E_PORT` + 1) connected to a fake kipitid
@@ -159,24 +167,28 @@ Clean architecture: dependencies point inward, `domain` has no framework imports
 ```
 cmd/kipitrek/               composition root (wiring + HTTP server)
 internal/
-  domain/                   entities, repository & service ports, domain errors
-  usecase/                  application logic (auth, hike); friends, visibility, kudos and comments come
-                            from the shared github.com/kipit-labs/kipitid/social module
+  domain/                   entities, repository & service ports, domain errors; the user is the accounts
+                            module's Account with kipitrek's fields
+  usecase/                  application logic (account: the profile; hike, summit, weather); accounts come from
+                            kipitid's accounts module, friends, visibility, kudos and comments from its social one
   infrastructure/
-    postgres/               GORM models, PostGIS geometry type, repositories
+    postgres/               GORM models, PostGIS geometry type, repositories, the accounts module's store
+                            (goose migrations in migrations/)
     gpx/                    GPX parsing (tkrajina/gpxgo)
-    security/               bcrypt password hashing
+    security/               bcrypt password hashing, the sealing of authenticator apps' keys
     smtp/                   SMTP mailer (net/smtp, STARTTLS or implicit TLS on 465)
-  delivery/http/            chi router, handlers, DTOs, middleware, SPA serving
-web/                        React app; web/embed.go embeds web/dist. Its friends, kudos and comments UI is the
-                            shared @kipit-labs/social package, on the same routes
+  delivery/http/            router (net/http), the accounts module's routes (accountshttp), handlers, DTOs, SPA
+web/                        React app; web/embed.go embeds web/dist. Its sign-in, account and admin pages are the
+                            shared @kipit-labs/accounts package, its friends, kudos and comments the shared
+                            @kipit-labs/social one, on the same routes
 ```
 
 Adding a feature usually means: an entity/port in `domain`, a service in `usecase`, an adapter in `infrastructure`, and a handler in `delivery/http`, wired in `cmd/kipitrek/main.go`.
 
 ### Data
 
-- `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `is_admin`, `banned_at`/`ban_reason`, and the `issuer`/`subject` of the OpenID Connect provider that signs it in, unique as a pair and empty for a password account; `email` is NULL for a person of kipitid's world not on kipitrek; on startup the oldest user is made admin if there is none), `sessions` (server-side, only the SHA-256 of the token is stored, with a public `id`, the user agent and IP of the sign-in, and `last_used_at`, refreshed with the IP at most every 5 minutes; a provider sign-in also keeps its `id_token` for signing out there, its `auth_at`, its `sid` (the provider's session it came from, which signing out there ends; empty on sessions from before), and `admin`, which a provider account needs, besides `is_admin`, to act as admin), `email_verifications` (one pending link per user, hashed like sessions, valid 24h), `hikes` (`visibility` caps how far the hike shows through its owner, NULL for no cap; set only on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` and `sessions_revoked_at`; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. kipitrek's own: `hikes` (`visibility` caps how far the hike shows through its owner, NULL for no cap; set only on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- Upgrading from 1.8.0 moves the accounts into those tables, keeping passwords, admins, bans, kipitid links and owed links, sign-out times and pending reset and invite links (an invite stays an account with a reset link); sessions end. The goose Down migration brings back 1.8.0's schema but loses what it has no place for: sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`. An older version can't run on the new schema: upgrade from 1.8.0, and roll back only through Down.
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant, as far as the cap through that person allows (kudos and comments included); anything else answers 404. A profile lists the hikes that show through that person.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.
@@ -192,19 +204,12 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/config` | `{registrationEnabled, registrationOpen, emailEnabled, oidc, oidcClientId, localLogin, kipitid}`; open when enabled or before the first account exists, and never with local login off; `oidc` is the provider's issuer when set, `oidcClientId` kipitrek's client there, `kipitid` true when it is kipitid |
+| GET | `/api/auth/state` | the accounts module's state (`setupRequired`, `registrationOpen`, `emailEnabled`, `passkeys`, `localOff`, `user?`, `adminAccess?`, `mfa?`…) with `oidc`, the provider's issuer when set, `kipitid` true when it is kipitid, and `account`, kipitid's account page (`<issuer>/account?from=<client id>`) |
+| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log. JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
-| POST | `/api/auth/register` | `{email, password}`, emails a verification link; no session until verified; `403` `code: registration_closed` when invite-only. The first account is admin |
-| POST | `/api/auth/login` | `{email, password}`, sets the `session` cookie; `403` `code: email_not_verified` while the email is unverified, emailing a new link if the last one expired; `403` `code: banned` with `reason` for a banned account |
-| POST | `/api/auth/verify` | `{token}` from the emailed `/verify?token=` link, verifies and sets the `session` cookie |
-| POST | `/api/auth/logout` | `204`, or `200` `{redirect}` to sign out at the provider too after a provider sign-in |
-| GET | `/api/auth/oidc/start` | `?next=` (a path here), `?prompt=login` for a fresh sign-in; redirects to the provider |
-| GET | `/api/auth/oidc/callback` | the provider's redirect; sets the `session` cookie and goes to `next`, to `/link-account` when an account here has the email, or to `/login?error=<code>`. Limited per IP |
-| GET | `/api/auth/oidc/link` | `{email}` of the sign-in waiting in this browser to be linked; `410` `code: link_expired` when none |
-| POST | `/api/auth/oidc/link` | `{password}` of the account with that email: links it to the provider and sets the `session` cookie; `401` `code: invalid_credentials` keeps it waiting. Limited per IP and per account, with password sign-ins |
-| DELETE | `/api/auth/oidc/link` | don't link: forgets the waiting sign-in |
-| GET | `/api/auth/me` | current user (`name`, `visibility`, `createdAt`, `atProvider` when the provider signs it in) |
-| PATCH | `/api/me` | `{name}` to set the display name (empty clears it), `{visibility}` to set who sees your hikes, `{language}`; `404` for an account kipitid signs in, whose profile is edited at kipitid |
+| GET | `/api/auth/oidc/start` | `?next=/page`: sends the browser to the provider to sign in |
+| GET | `/api/auth/oidc/callback` | signs in or makes the account, then lands on `next`; the email of an account made here lands on `/link-account`; a failure on `/login?external_error=<code>`. Refused or expired sign-ins count against the network like failed password sign-ins (then `too_many_attempts`) |
+| PATCH | `/api/me` | `{name}` to set the display name (up to 80 characters, empty clears it), `{visibility}` to set who sees your hikes, `{language}`; `404` for an account kipitid signs in, whose profile is edited at kipitid |
 | GET | `/api/me/sessions` | your live sessions (`id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current`), most recently used first |
 | DELETE | `/api/me/sessions/{id}` | sign out one of your other devices; the current session is refused |
 | DELETE | `/api/me/sessions` | sign out every device but this one |
@@ -241,16 +246,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | GET | `/api/social/connections` | `{friends, incoming, outgoing}`, newest first |
 | PUT | `/api/social/friends/{id}` | send a friend request, or accept theirs (`{relation}`); `code: self_friend` for yourself |
 | DELETE | `/api/social/friends/{id}` | unfriend, cancel or decline; `404` when there is none |
-| GET | `/api/admin/users` | admins only: `{users, total, page, pageSize}`, 20 users a page (`?page=`, from 1), oldest first, `?q=` searches emails and names; each with `isAdmin`, `emailVerifiedAt`, `bannedAt`, `banReason`, `hikes`, `lastSeenAt` |
-| GET | `/api/admin/users/{id}` | one user, same fields |
-| GET | `/api/admin/users/{id}/sessions` | their live sessions |
-| DELETE | `/api/admin/users/{id}/sessions/{sessionId}` / `/sessions` | sign them out of one device / everywhere; unlike a ban, they can sign in again |
-| POST | `/api/admin/users` | `{email, name, sendEmail}`: creates the account and returns `{user, inviteLink, emailSent}`; the `/reset-password?invite=1&token=` link is valid 7 days |
-| POST | `/api/admin/users/{id}/password-link` | `{sendEmail}`: a new link to choose a password: the invite again while it is pending (7 days), otherwise a password reset (24 hours). Emailed only when SMTP is set |
-| DELETE | `/api/admin/users/{id}/invite` | revoke a pending invite: deletes the account if it owns no hikes, voiding its link |
-| PUT / DELETE | `/api/admin/users/{id}/verified` | mark the email verified / unverified; unverifying signs them out when SMTP is set, since they then have to verify again |
-| PUT / DELETE | `/api/admin/users/{id}/ban` | `{reason}` bans and signs them out everywhere / lifts the ban; admins must be demoted first |
-| PUT / DELETE | `/api/admin/users/{id}/admin` | make admin / remove the role; not on yourself |
+
 
 ### Configuration
 
@@ -260,8 +256,10 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `PORT` | `8080` | |
 | `COOKIE_SECURE` | `false` | set `true` behind HTTPS |
 | `MAX_UPLOAD_MB` | `20` | per file |
-| `REGISTRATION_ENABLED` | `true` | `false` makes the instance invite-only; shown read-only in the admin panel |
-| `APP_URL` | `http://localhost:$PORT` | public URL, used in emailed links, canonical and Open Graph links, and the sitemap |
+| `REGISTRATION_ENABLED` | `true` | `false` makes the instance invite-only: once the admin exists, only invites add people |
+| `SETUP_TOKEN` | random | token required to create the first admin, instead of the one printed in the logs |
+| `SECRET_KEY` | empty | any long random string: seals the authenticator apps' keys and signs the known-device cookies. Admin pages need a second factor; without this key only a passkey can be one, and passkeys need `APP_URL` at a host name (HTTPS or localhost). With neither, kipitrek logs an error at start and no admin can open the admin pages. Keep it: changing it breaks the authenticator apps turned on |
+| `APP_URL` | `http://localhost:$PORT` | public URL, used in emailed links, canonical and Open Graph links, and the sitemap. Passkeys are bound to its host name: off at an IP address |
 | `REAL_IP_HEADER` | empty | header a reverse proxy sets to the client IP, e.g. `CF-Connecting-IP`, `X-Real-IP` or `X-Forwarded-For` (read right to left, past the trusted proxies) |
 | `TRUSTED_PROXIES` | empty | comma-separated IPs or CIDRs allowed to set `REAL_IP_HEADER`; required with it |
 | `WEATHER_URL` | `https://archive-api.open-meteo.com/v1/archive` | Open-Meteo historical API; hikes with timestamps get hourly weather along the track a day after they end. Set empty for no outbound calls |
@@ -271,6 +269,5 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `SMTP_FROM` | required with `SMTP_HOST` | e.g. `kipitrek <noreply@example.com>` |
 | `OIDC_ISSUER` | empty | OpenID Connect provider people sign in at, e.g. `https://id.example.com`; empty for passwords only (see Self-hosting) |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | required with `OIDC_ISSUER` | this app's client at the provider |
-| `LOCAL_LOGIN` | `true` | `false` turns passwords off; needs `OIDC_ISSUER` |
+| `LOCAL_LOGIN` | `true` | `false` turns passwords and passkeys off, and setup, sign-up, invites and resets with them; needs `OIDC_ISSUER` |
 
-Accounts created before email verification existed start unverified: with SMTP set, their first sign-in attempt emails them a link.

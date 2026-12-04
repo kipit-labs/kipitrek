@@ -31,6 +31,8 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       APP_URL: ${APP_URL:-http://localhost:8080}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      SECRET_KEY: ${SECRET_KEY:-}
       REAL_IP_HEADER: ${REAL_IP_HEADER:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # Not SMTP_HOST/SMTP_PORT: .env points those at localhost for `make dev-api`.
