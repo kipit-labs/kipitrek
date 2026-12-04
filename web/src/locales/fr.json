@@ -103,8 +103,8 @@
     "file_too_large": "Le fichier dépasse {{max}} Mo.",
     "rate_limited": "Trop de tentatives. Réessayez dans {{minutes}} min.",
     "kipitid_refused": "kipitid a refusé la modification. Réessayez plus tard.",
-    "oidc_unavailable": "Le fournisseur de connexion est injoignable. Réessayez plus tard.",
-    "oidc_expired": "Cette connexion a expiré ou a été commencée dans un autre navigateur. Recommencez.",
+    "oidc_unavailable": "Le fournisseur de connexion est injoignable : réessayez plus tard.",
+    "oidc_expired": "Cette connexion a expiré ou a été lancée dans un autre navigateur : recommencez.",
     "oidc_refused": "Le fournisseur de connexion a refusé la connexion."
   },
   "admin": {
