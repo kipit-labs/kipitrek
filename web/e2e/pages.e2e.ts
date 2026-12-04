@@ -187,3 +187,28 @@ test('every admin page opens', async ({ page, account, admin: _ }) => {
   await page.getByRole('link', { name: 'Invite someone' }).click()
   await renders(page, h1(page, 'Invites'))
 })
+
+test('an admin signs a member out everywhere, then deletes their account', async ({ page, admin: _, visitor }) => {
+  const member = await visitor()
+  const email = `e2e-${crypto.randomUUID()}@test.local`
+  const name = `Member ${email.slice(4, 12)}`
+  expect((await member.request.post('/api/auth/register', { data: { email, name, password: PASSWORD } })).ok()).toBeTruthy()
+
+  await page.goto('/admin')
+  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(email)
+  await page.getByRole('button', { name: `Actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: 'Signed-in devices' }).click()
+  const devices = page.getByRole('dialog', { name: `Where ${name} is signed in` })
+  await expect(devices.getByRole('list', { name: `Where ${name} is signed in` }).getByRole('listitem')).toHaveCount(1)
+  await devices.getByRole('button', { name: 'Sign out everywhere' }).click()
+  await expect(page.getByText(`${name} is signed out everywhere.`)).toBeVisible()
+  expect((await member.request.get('/api/me')).status()).toBe(401)
+  await devices.getByRole('button', { name: 'Close' }).first().click()
+
+  await page.getByRole('button', { name: `Actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete account' }).click()
+  await page.getByRole('dialog', { name: `Delete ${name}'s account?` }).getByRole('button', { name: 'Delete account' }).click()
+  await expect(page.getByText(`${name}'s account is deleted.`)).toBeVisible()
+  const login = await member.request.post('/api/auth/login', { data: { email, password: PASSWORD } })
+  expect([login.status(), (await login.json()).code]).toEqual([401, 'invalid_credentials'])
+})
