@@ -7,14 +7,22 @@
 -- 1.8.0 refused to sign in an account until its email was verified (with email on); the module never checks, so a
 -- sign-up made with someone else's email would come alive. Those that never verified and hold nothing of their own go:
 -- their owner signs up again.
-DELETE FROM users u WHERE u.email_verified_at IS NULL AND NOT u.is_admin AND u.subject IS NULL
-    AND EXISTS (SELECT 1 FROM email_verifications v WHERE v.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM password_resets r WHERE r.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM hikes h WHERE h.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM hike_participants p WHERE p.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM hike_kudos k WHERE k.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM hike_comments c WHERE c.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM friendships f WHERE u.id IN (f.requester_id, f.addressee_id));
+-- A new database has no hikes yet (AutoMigrate makes them after goose), nor anyone to delete.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF to_regclass('hikes') IS NOT NULL THEN
+        DELETE FROM users u WHERE u.email_verified_at IS NULL AND NOT u.is_admin AND u.subject IS NULL
+            AND EXISTS (SELECT 1 FROM email_verifications v WHERE v.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM password_resets r WHERE r.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM hikes h WHERE h.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM hike_participants p WHERE p.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM hike_kudos k WHERE k.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM hike_comments c WHERE c.user_id = u.id)
+            AND NOT EXISTS (SELECT 1 FROM friendships f WHERE u.id IN (f.requester_id, f.addressee_id));
+    END IF;
+END $$;
+-- +goose StatementEnd
 
 -- Admins are the 'admin' group.
 CREATE TABLE user_groups (
