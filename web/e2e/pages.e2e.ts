@@ -70,10 +70,9 @@ const test = base.extend<{ friend: { page: Page; id: string }; admin: void }>({
     const { secret } = await setup.json()
     const on = await page.request.put('/api/me/totp', { data: { code: totp(secret) } })
     expect(on.ok()).toBeTruthy()
-    const { recoveryCodes } = await on.json()
-    // Should the session not count as having passed it, a recovery code does: the app's code is used for 30 s.
+    // Turning on the first second factor passes it for this session: nothing denies the admin pages.
     const { adminAccess } = await (await page.request.get('/api/auth/state')).json()
-    if (adminAccess) expect((await page.request.post('/api/me/mfa', { data: { code: recoveryCodes[0] } })).ok()).toBeTruthy()
+    expect(adminAccess).toBeUndefined()
 
     await use()
 
