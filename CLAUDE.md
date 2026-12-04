@@ -6,13 +6,19 @@ the homelab k3s cluster (ArgoCD). `README.md` has the architecture, data model, 
 ## Rules
 - Clean architecture, dependencies point inward: `domain` (entities, ports, errors) has no framework imports;
   `usecase` holds the logic; `infrastructure` the adapters (GORM/PostGIS, GPX, SMTP, Open-Meteo, Overpass);
-  `delivery/http` the chi handlers and DTOs. Wiring only in `cmd/kipitrek/main.go`. Handlers never touch GORM.
+  `delivery/http` the handlers and DTOs. Wiring only in `cmd/kipitrek/main.go`. Handlers never touch GORM.
   depguard in `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
 - Interfaces only where the code meets the outside (database, mail, HTTP APIs, files, clock when it matters), declared
   by the side that uses them. No interface for code with one implementation inside the app.
 - Files stay under 500 lines (revive, oxlint); split by concern, not by size. `web/src/components/ui/` is vendored
   (mapcn, shadcn): edit sparingly, don't restructure.
-- Schema is GORM AutoMigrate: additive changes only, no destructive migration without asking.
+- Schema: kipitrek's own tables are GORM AutoMigrate, additive changes only, no destructive migration without
+  asking. The accounts' tables are the accounts module's, made by goose (`postgres/migrations/`, run before
+  AutoMigrate); a change there is a new goose file with its Down, tested from the old schema
+  (`migrate_integration_test.go`).
+- Accounts (sign-in, sign-up, sessions, second factors, invites, members, bans, audit) are kipitid's accounts module
+  (`accountshttp` routes, `postgres.Accounts` store) and `@kipit-labs/accounts` pages: don't rebuild them here; what
+  the module lacks is reported to kipitid. kipitrek adds only its profile fields (`PATCH /api/me`).
 - Stats derived from the stored GPX are stamped with `hike.DerivedVersion`: bump it when adding or changing one, a
   background job recomputes older hikes.
 - A planned hike stays out of stats, records, tiles, summits and repeated routes; a planned GPX keeps the route only
@@ -43,7 +49,8 @@ The tests are the safety net that lets agents change code: a change is done when
   the page, and fails only a test that opens it.
 - UI tests find elements by role and label, as users and screen readers do, never by CSS class or test id: an element
   a test cannot find by name is an accessibility bug. They wait on state or responses, never on timeouts. Any
-  uncaught page error fails the test (`e2e/fixtures.ts`). Each test signs up its own account, which is deleted after.
+  uncaught page error fails the test (`e2e/fixtures.ts`). Each test signs up its own account, which is deleted after; the admin is made once through the setup token
+  (`e2e/global-setup.ts`).
 - Write the test first and watch it fail for the right reason: a test that never failed proves nothing. For a bug,
   the failing test is the reproduction.
 - Never weaken, skip or delete a test, add `//nolint`, or lower `COVERAGE_FLOOR` to get green. If a test is wrong,
