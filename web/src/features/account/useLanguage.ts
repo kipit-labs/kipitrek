@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useConfig, useMe } from '@/features/auth/useAuth'
+import { useUpdateMe } from '@kipit-labs/accounts'
 import { isLanguage, setLanguage, type Language } from '@/i18n'
+import { useMe, type User } from '@/lib/auth'
 
-import { useUpdateAccount } from './useAccount'
 import { useKipitidAccount } from './useKipitidAccount'
 
 /**
@@ -13,7 +13,7 @@ import { useKipitidAccount } from './useKipitidAccount'
  */
 export function useSetLanguage() {
   const me = useMe()
-  const update = useUpdateAccount()
+  const update = useUpdateMe<User>()
   const atKipitid = !!useKipitidAccount()
   return (lng: Language) => {
     setLanguage(lng)
@@ -29,14 +29,13 @@ export function useSetLanguage() {
 export function useAccountLanguage() {
   const { i18n } = useTranslation()
   const me = useMe()
-  const update = useUpdateAccount()
-  const configLoaded = !useConfig().isPending
+  const update = useUpdateMe<User>()
   const atKipitid = !!useKipitidAccount()
   const saved = me.data?.language
   const signedIn = !!me.data
 
   useEffect(() => {
-    if (!signedIn || !configLoaded) return
+    if (!signedIn) return
     if (isLanguage(saved)) {
       if (saved !== i18n.language) setLanguage(saved)
     } else if (!atKipitid && isLanguage(i18n.language)) {
@@ -44,5 +43,5 @@ export function useAccountLanguage() {
     }
     // Only when the account's saved language changes, not on every switch here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, saved, configLoaded])
+  }, [signedIn, saved])
 }

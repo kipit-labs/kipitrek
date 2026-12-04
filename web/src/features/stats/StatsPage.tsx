@@ -8,7 +8,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@kipit-labs/k
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@kipit-labs/kipitidy/select'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { Segmented, SegmentedItem } from '@kipit-labs/kipitidy'
-import { useMe } from '@/features/auth/useAuth'
+import { useMe } from '@/lib/auth'
 import { doneHikes } from '@/features/hikes/api'
 import { FilterBar } from '@/features/hikes/FilterBar'
 import { filterHikes, useHikeFilters } from '@/features/hikes/filters'

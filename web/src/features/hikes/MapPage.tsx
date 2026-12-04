@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
-import { useMe } from '@/features/auth/useAuth'
+import { useMe } from '@/lib/auth'
 
 import { FilterBar } from './FilterBar'
 import { filterHikes, useHikeFilters } from './filters'

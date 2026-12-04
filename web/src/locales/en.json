@@ -33,6 +33,7 @@
     "profile": "Profile",
     "settings": "Settings",
     "admin": "Admin",
+    "invites": "Invites",
     "theme": "Theme",
     "language": "Language",
     "logOut": "Log out",
@@ -810,5 +811,23 @@
   },
   "people": {
     "notJoined": "Not on kipitrek yet"
+  },
+  "accounts": {
+    "account": {
+      "deleteDescription": "Deleting your account removes your hikes, tags, friends, kudos and comments for good. It cannot be undone.",
+      "deleteConfirmDescription": "This permanently deletes all your hikes and planned routes with their GPX files, your tags on friends' hikes, your friends and friend requests, your kudos and comments, and those on your hikes. Download your hikes first if you want to keep them. Type your password to confirm.",
+      "deleteConfirmHome": "This permanently deletes all your hikes and planned routes with their GPX files, your tags on friends' hikes, your friends and friend requests, your kudos and comments, and those on your hikes. Download your hikes first if you want to keep them. You may have to sign in again at {{name}} first.",
+      "deleteForever": "Delete my account forever"
+    }
+  },
+  "accountsLeave": {
+    "account": {
+      "deleteTitle": "Leave kipitrek",
+      "deleteDescription": "Leaving removes your hikes, tags, kudos and comments from kipitrek for good. Your kipitid account and your friends stay.",
+      "deleteAccount": "Leave kipitrek",
+      "deleteConfirmTitle": "Leave kipitrek?",
+      "deleteConfirmHome": "This permanently deletes from kipitrek all your hikes and planned routes with their GPX files, your tags on friends' hikes, your kudos and comments, and those on your hikes. Your kipitid account and your friends stay. To delete your account from every app, delete it at kipitid. You may have to sign in again at {{name}} first.",
+      "deleteForever": "Leave kipitrek for good"
+    }
   }
 }

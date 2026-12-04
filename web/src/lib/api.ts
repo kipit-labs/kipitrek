@@ -52,3 +52,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return (await res.json()) as T
 }
+
+/** api() for the shared packages (accounts, social), whose URLs carry the /api that api() adds. */
+export const fetcher = <T,>(url: string, init: RequestInit) => api<T>(url.replace(/^\/api/, ''), init)

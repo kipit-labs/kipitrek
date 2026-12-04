@@ -1,36 +1,59 @@
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
-import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
+import { useEffect, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 
+import {
+  AcceptInvite,
+  AccountsProvider,
+  ForgotPassword,
+  Invites,
+  LinkAccount,
+  Members,
+  NewRecoveryCodes,
+  noteSignedOut,
+  noteStepUp,
+  Register,
+  ResetPassword,
+  SecondStep,
+  Setup,
+  SignIn,
+  VerifyEmail,
+} from '@kipit-labs/accounts'
 import { Toaster } from '@kipit-labs/kipitidy/sonner'
 import { SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
 import { displayName } from '@/features/account/displayName'
+import { LanguageSwitcher } from '@/features/account/LanguageSwitcher'
 import { SettingsPage } from '@/features/account/SettingsPage'
 import { useAccountLanguage } from '@/features/account/useLanguage'
-import { AdminPage } from '@/features/admin/AdminPage'
-import { AdminUserPage } from '@/features/admin/AdminUserPage'
-import { AuthPage } from '@/features/auth/AuthPage'
-import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
-import { LinkAccountPage } from '@/features/auth/LinkAccountPage'
-import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
-import { useMe } from '@/features/auth/useAuth'
-import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
+import { AdminLayout } from '@/features/admin/AdminLayout'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { HikePage } from '@/features/hike-detail/HikePage'
 import { HikesPage } from '@/features/hikes/HikesPage'
 import { MapPage } from '@/features/hikes/MapPage'
 import { AppLayout } from '@/features/layout/AppLayout'
 import { GuestLayout } from '@/features/layout/GuestLayout'
+import { Logo } from '@/features/layout/Logo'
 import { FriendsPage } from '@/features/social/FriendsPage'
 import { RecordPage } from '@/features/record/RecordPage'
 import { UserProfilePage } from '@/features/social/UserProfilePage'
 import { FeedPage } from '@/features/social/FeedPage'
 import { StatsPage } from '@/features/stats/StatsPage'
-import { api, ApiError } from '@/lib/api'
+import { isLanguage, setLanguage } from '@/i18n'
+import { ApiError, fetcher } from '@/lib/api'
+import { movedLink, useAuthState, useMe } from '@/lib/auth'
 
-const queryClient = new QueryClient({
+// A request answering that the session is gone re-reads the sign-in state, which shows the sign-in; an admin request
+// asking for a fresh second factor turns the admin pages to asking for one. Each mutation shows its own error.
+const onError = (err: Error) => {
+  noteSignedOut(queryClient, err)
+  noteStepUp(queryClient, err)
+}
+
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
@@ -43,40 +66,15 @@ export default function App() {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
-        <AccountLanguage />
         <TooltipProvider>
           <BrowserRouter>
-            <Social>
-              <Routes>
-                <Route path="/login" element={<GuestOnly><AuthPage mode="login" /></GuestOnly>} />
-                <Route path="/register" element={<GuestOnly><AuthPage mode="register" /></GuestOnly>} />
-                {/* Not guest-only: emailed links may be opened while signed in as someone else. */}
-                <Route path="/verify" element={<VerifyEmailPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                {/* Where the provider's sign-in lands when its email is an account's made here. */}
-                <Route path="/link-account" element={<LinkAccountPage />} />
-                <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-                  <Route path="/" element={<MapPage />} />
-                  <Route path="/hikes" element={<HikesPage />} />
-                  <Route path="/record" element={<RecordPage />} />
-                  <Route path="/calendar" element={<CalendarPage />} />
-                  <Route path="/stats" element={<StatsPage />} />
-                  <Route path="/feed" element={<FeedPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/settings/:section" element={<SettingsPage />} />
-                  <Route path="/friends" element={<FriendsPage />} />
-                  <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
-                  <Route path="/admin/users/:id" element={<AdminOnly><AdminUserPage /></AdminOnly>} />
-                </Route>
-                {/* Shared with signed-out visitors when the owner's profile is public. */}
-                <Route element={<AnyLayout />}>
-                  <Route path="/u/:id" element={<UserProfilePage />} />
-                  <Route path="/hikes/:id" element={<HikePage />} />
-                </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Social>
+            <Accounts>
+              <Session />
+              <NewRecoveryCodes />
+              <Social>
+                <AppRoutes />
+              </Social>
+            </Accounts>
           </BrowserRouter>
           {/* Above the buttons floating at the bottom of a page on a phone: comments, the map's hike list. */}
           <Toaster richColors mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 4rem)' }} />
@@ -86,8 +84,93 @@ export default function App() {
   )
 }
 
-function AccountLanguage() {
+function AppRoutes() {
+  const { pathname, search } = useLocation()
+  const moved = movedLink(pathname, search)
+  if (moved) return <Navigate to={moved} replace />
+  return (
+    <Routes>
+      <Route path="/login" element={<GuestOnly><SignInPage /></GuestOnly>} />
+      <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      {/* Not guest-only: emailed links may be opened while signed in as someone else. */}
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/invite" element={<AcceptInvite />} />
+      {/* Where the provider's sign-in lands when its email is an account's made here. */}
+      <Route path="/link-account" element={<LinkAccount />} />
+      <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+        <Route path="/" element={<MapPage />} />
+        <Route path="/hikes" element={<HikesPage />} />
+        <Route path="/record" element={<RecordPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/stats" element={<StatsPage />} />
+        <Route path="/feed" element={<FeedPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/:section" element={<SettingsPage />} />
+        <Route path="/friends" element={<FriendsPage />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Members />} />
+          <Route path="invites" element={<Invites />} />
+        </Route>
+      </Route>
+      {/* Shared with signed-out visitors when the owner's profile is public. */}
+      <Route element={<AnyLayout />}>
+        <Route path="/u/:id" element={<UserProfilePage />} />
+        <Route path="/hikes/:id" element={<HikePage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng)
+
+/** The accounts package's pages on kipitrek's router and requests; the provider, when there is one, is its home. */
+function Accounts({ children }: { children: ReactNode }) {
+  const navigate = useNavigate()
+  const state = useAuthState().data
+  const home = state?.oidc
+    ? { name: new URL(state.oidc).host, start: '/api/auth/oidc/start', account: state.account }
+    : undefined
+  return (
+    <AccountsProvider
+      appName="kipitrek"
+      logo={<AuthHeader />}
+      navigate={(href, options) => void navigate(href, options)}
+      paths={{ signIn: '/login' }}
+      fetcher={fetcher}
+      home={home}
+      providers={false}
+      usernames={false}
+      onLanguage={onLanguage}
+    >
+      {children}
+    </AccountsProvider>
+  )
+}
+
+/** Over the signed-out pages' card: the logo, back to the home page, and the language. */
+function AuthHeader() {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {/* A full page load: the home page is served by the server, not the app. */}
+      <a href="/">
+        <Logo className="text-xl" />
+      </a>
+      <LanguageSwitcher />
+    </div>
+  )
+}
+
+/** What follows the session: the account's language, and once signed out, the API answers kept offline go. */
+function Session() {
   useAccountLanguage()
+  const signedOut = useMe().data === null
+  useEffect(() => {
+    // The service worker keeps API answers for offline use; they were the last account's.
+    if (signedOut) void globalThis.caches?.delete('api')
+  }, [signedOut])
   return null
 }
 
@@ -106,8 +189,7 @@ function Social({ children }: { children: ReactNode }) {
       navigate={navigate}
       // Kudos and comment counts show in the feed and on hikes, friendships decide which hikes show: all under ['hikes'].
       onChange={() => qc.invalidateQueries({ queryKey: ['hikes'] })}
-      // The package's URLs carry /api, which api() adds.
-      fetcher={(url, init) => api(url.replace(/^\/api/, ''), init)}
+      fetcher={fetcher}
       displayName={displayName}
     >
       {children}
@@ -115,17 +197,18 @@ function Social({ children }: { children: ReactNode }) {
   )
 }
 
+/** The sign-in, or what it waits for: the first admin's setup, the second step of a sign-in. */
+function SignInPage() {
+  const state = useAuthState().data
+  if (state?.setupRequired) return <Setup />
+  if (state?.mfa?.length) return <SecondStep methods={state.mfa} />
+  return <SignIn />
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const me = useMe()
   if (me.isPending) return null
   if (!me.data) return <Navigate to="/login" replace />
-  return children
-}
-
-/** Nested in RequireAuth, so the user is known. */
-function AdminOnly({ children }: { children: ReactNode }) {
-  const me = useMe()
-  if (!me.data?.isAdmin) return <Navigate to="/" replace />
   return children
 }
 

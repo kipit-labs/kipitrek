@@ -1,4 +1,4 @@
-import type { User } from '@/features/auth/api'
+import type { User } from '@/lib/auth'
 import i18n from '@/i18n'
 
 /** The fields needed to show someone: other users' emails are never sent. */
