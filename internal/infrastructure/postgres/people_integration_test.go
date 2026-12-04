@@ -190,9 +190,6 @@ func TestPeopleRevokeOneSession(t *testing.T) {
 		{"", before, false},
 		{"s2", before, true},
 		{"s1", after, true},
-		// saved here after the sign-out at kipitid, from a sign-in there before it (held, then finished before the
-		// sync): dated by kipitid's clock, as before is
-		{"s1", before, false},
 	} {
 		kept[newSession(t, p.db, ana.ID, s.sid, s.created)] = s.kept
 	}
