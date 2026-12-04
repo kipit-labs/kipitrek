@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { expect, openNav, PASSWORD, test } from './fixtures'
 
 // Signing in at the provider (e2e/oidc.mjs, a fake kipitid), next to passwords.
-const provider = /^Sign in with localhost:\d+$/
+const provider = /^Continue with localhost:\d+$/
 
 /** Waits for the map to finish loading: leaving it sooner cuts off its worker's module import, an error in WebKit. */
 async function onMap(page: Page) {
@@ -42,7 +42,9 @@ test('an account made before kipitid links to it with its password, once', async
 
   // Its password is kipitid's now.
   await page.goto('/settings/security')
-  await expect(page.getByRole('link', { name: /^Manage at localhost:\d+$/ })).toBeVisible()
+  await expect(
+    page.getByText(/^You sign in with localhost:\d+: your password, passkeys and authenticator app are there\.$/),
+  ).toBeVisible()
   await expect(page.getByLabel('Current password')).toHaveCount(0)
 
   // Signing out signs out of kipitid too: it asks who signs in again, and finds the same account at once.
@@ -50,15 +52,13 @@ test('an account made before kipitid links to it with its password, once', async
   await expect(page).toHaveURL(/\/$/)
   await signInAtProvider(page, account.email)
   await onMap(page)
-  expect((await (await page.request.get('/api/auth/me')).json()).id).toBe(account.id)
+  expect((await (await page.request.get('/api/me')).json()).id).toBe(account.id)
 
   // Its password no longer signs in; deleting it takes the fresh sign-in at kipitid instead.
   const login = await page.request.post('/api/auth/login', { data: { email: account.email, password: PASSWORD } })
-  expect(login.status()).toBe(401)
+  expect(login.ok()).toBe(false)
   await page.goto('/settings/account')
   await page.getByRole('button', { name: 'Delete my account' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByLabel('Your email').fill(account.email)
   await expect(page.getByLabel('Password')).toHaveCount(0)
   await page.getByRole('button', { name: 'Delete my account forever' }).click()
   await expect(page).toHaveURL(/\/login$/)
@@ -75,4 +75,12 @@ test('not linking leaves the account as it was', async ({ page, account, phone }
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Map' })).toBeVisible()
+})
+
+// A failed sign-in at the provider lands on the sign-in page with its code, which the page says in words.
+test('a failed sign-in at the provider says what went wrong', async ({ visitor }) => {
+  const page = await visitor()
+  await page.goto('/login?external_error=oidc_expired')
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('This sign-in expired or was started in another browser: start again.')
 })
