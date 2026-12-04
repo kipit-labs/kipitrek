@@ -52,8 +52,7 @@ Open http://localhost:8080, paste the setup token and create the admin account, 
 sets the token instead of the random one in the logs). Anyone may then sign up, confirming their email by a link that
 lands in Mailpit at http://localhost:8025; `REGISTRATION_ENABLED=false` makes the instance invite-only.
 
-The admin pages (`/admin`, from the account menu) list the members (searchable, each with the browsers they are signed
-in on), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
+The admin pages (`/admin`, from the account menu) list the members (searchable), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
 people with a reason they see when they try to sign in, make other members admins, and show the audit log. They need a
 second factor from the last 15 minutes: an authenticator app (needs `SECRET_KEY`) or a passkey (needs `APP_URL` at a
 host name, over HTTPS or localhost). kipitrek logs an error at start when neither can be set up.
