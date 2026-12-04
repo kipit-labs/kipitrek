@@ -26,7 +26,8 @@ linters:
           list-mode: strict
           files: ["**/internal/domain/**"]
           # kipitid/social and kipitid/accounts: the shared friend, visibility and account rules, standard library only.
-          allow: [$gostd, github.com/google/uuid, github.com/kipit-labs/kipitid/social, github.com/kipit-labs/kipitid/accounts]
+          # Not accountshttp (HTTP) nor accountstest ($ matches the package alone).
+          allow: [$gostd, github.com/google/uuid, github.com/kipit-labs/kipitid/social, github.com/kipit-labs/kipitid/accounts$]
         usecase:
           list-mode: strict
           files: ["**/internal/usecase/**"]
@@ -34,7 +35,7 @@ linters:
             - $gostd
             - github.com/google/uuid
             - github.com/kipit-labs/kipitid/social
-            - github.com/kipit-labs/kipitid/accounts
+            - github.com/kipit-labs/kipitid/accounts$
             - github.com/kipit-labs/kipitrek/internal/domain
             - github.com/kipit-labs/kipitrek/internal/usecase
         infrastructure:
