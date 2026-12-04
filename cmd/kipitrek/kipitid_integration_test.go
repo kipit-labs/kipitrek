@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kipit-labs/kipitid/accounts"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/client/clienttest"
 	"github.com/kipit-labs/kipitid/social"
@@ -32,7 +33,7 @@ func connected(t *testing.T) (*testApp, *clienttest.Kipitid) {
 	}
 	k.PokeURL = a.url + kipitid.PokePath
 	t.Cleanup(func() {
-		a.db.Delete(&postgres.UserModel{}, "issuer = ?", k.URL)
+		a.db.Exec("DELETE FROM users WHERE id IN (SELECT user_id FROM identities WHERE issuer = ?)", k.URL)
 		a.db.Exec("DELETE FROM kipitid_cursors WHERE issuer = ?", k.URL)
 	})
 	return a, k
@@ -70,20 +71,29 @@ func (a *testApp) joinFrom(t *testing.T, k *clienttest.Kipitid, u kipitid.User, 
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/" {
 		t.Fatalf("%s signed in to %s", u.Name, at)
 	}
-	var me meJSON
-	b.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
-	b.id = me.ID
+	b.id = b.me().ID
 	return b
 }
 
 // userID is kipitrek's id of a person of kipitid's world.
 func (a *testApp) userID(t *testing.T, k *clienttest.Kipitid, u kipitid.User) string {
 	t.Helper()
-	got, err := postgres.NewUserRepository(a.db).GetBySubject(context.Background(), k.URL, u.Subject)
+	id, err := postgres.NewPeople(a.db, k.URL).UserID(context.Background(), u.Subject)
 	if err != nil {
 		t.Fatalf("%s: %v", u.Name, err)
 	}
-	return got.ID.String()
+	return id
+}
+
+// signedInBefore is u's account made when they signed in to kipitrek at kipitid before kipitrek pulled from it.
+func signedInBefore(t *testing.T, a *testApp, k *clienttest.Kipitid, u kipitid.User, v social.Visibility) domain.User {
+	t.Helper()
+	got, err := postgres.NewAccounts(a.db).CreateExternalUser(context.Background(), domain.User{Account: accounts.Account{
+		Email: u.Subject + "@test.local", Name: u.Name}, Visibility: v}, accounts.ExternalIdentity{Issuer: k.URL, Subject: u.Subject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 type personJSON struct{ ID, Name string }
@@ -126,16 +136,11 @@ func atKipitid(k *clienttest.Kipitid) []string {
 func TestAPIKipitidFirstSyncImports(t *testing.T) {
 	a, k := connected(t)
 	ctx := context.Background()
-	users, friendships := postgres.NewUserRepository(a.db), postgres.NewFriendshipRepository(a.db)
+	friendships := postgres.NewFriendshipRepository(a.db)
 	ana, bo, cy := person(k, "Ana"), person(k, "Bo"), person(k, "Cy")
 	trek := map[string]string{}
 	for _, u := range []kipitid.User{ana, bo, cy} {
-		id := uuid.New()
-		trek[u.Name] = id.String()
-		if err := users.Create(ctx, &domain.User{ID: id, Email: u.Subject + "@test.local", Name: u.Name, Visibility: social.VisibilityPrivate,
-			Issuer: k.URL, Subject: u.Subject, CreatedAt: time.Now()}); err != nil {
-			t.Fatal(err)
-		}
+		trek[u.Name] = signedInBefore(t, a, k, u, social.VisibilityPrivate).ID
 	}
 	local := a.signUp(t)
 	for _, f := range []struct {
@@ -182,17 +187,13 @@ func TestAPIKipitidFirstSyncImports(t *testing.T) {
 func TestAPIKipitidFirstSyncKeepsRequester(t *testing.T) {
 	a, k := connected(t)
 	ctx := context.Background()
-	users, friendships := postgres.NewUserRepository(a.db), postgres.NewFriendshipRepository(a.db)
+	friendships := postgres.NewFriendshipRepository(a.db)
 	asked, asker := "sub-0-"+uuid.NewString(), "sub-f-"+uuid.NewString()
 	id := map[string]string{}
 	for _, sub := range []string{asked, asker} {
-		k.SetUser(kipitid.User{Subject: sub, Name: sub[:5], Visibility: social.VisibilityFriends})
-		u := &domain.User{ID: uuid.New(), Email: sub + "@test.local", Name: sub[:5], Visibility: social.VisibilityFriends,
-			Issuer: k.URL, Subject: sub, CreatedAt: time.Now()}
-		if err := users.Create(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		id[sub] = u.ID.String()
+		u := kipitid.User{Subject: sub, Name: sub[:5], Visibility: social.VisibilityFriends}
+		k.SetUser(u)
+		id[sub] = signedInBefore(t, a, k, u, social.VisibilityFriends).ID
 	}
 	if err := friendships.CreateFriendship(ctx, social.Friendship{RequesterID: id[asker], AddresseeID: id[asked], CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -216,12 +217,8 @@ func TestAPIKipitidFirstSyncKeepsHikes(t *testing.T) {
 	if err := k.Befriend(boAt.Subject, deeAt.Subject, true); err != nil {
 		t.Fatal(err)
 	}
-	dee := &domain.User{ID: uuid.New(), Email: uuid.NewString() + "@test.local", Name: "Dee", Visibility: social.VisibilityPrivate,
-		Issuer: k.URL, Subject: deeAt.Subject, CreatedAt: time.Now()}
-	if err := postgres.NewUserRepository(a.db).Create(ctx, dee); err != nil {
-		t.Fatal(err)
-	}
-	h := &domain.Hike{ID: uuid.New(), UserID: dee.ID, Name: "Before", CreatedAt: time.Now(),
+	dee := signedInBefore(t, a, k, deeAt, social.VisibilityPrivate)
+	h := &domain.Hike{ID: uuid.New(), UserID: uuid.MustParse(dee.ID), Name: "Before", CreatedAt: time.Now(),
 		Segments: []domain.Segment{{{Lon: 6, Lat: 45}, {Lon: 6.01, Lat: 45.01}}}}
 	if err := postgres.NewHikeRepository(a.db).Create(ctx, h); err != nil {
 		t.Fatal(err)
@@ -233,11 +230,11 @@ func TestAPIKipitidFirstSyncKeepsHikes(t *testing.T) {
 
 	bo := a.join(t, k, boAt)
 	var card struct{ Visibility string }
-	bo.do(http.MethodGet, "/api/social/people/"+dee.ID.String(), nil, &card, http.StatusOK)
+	bo.do(http.MethodGet, "/api/social/people/"+dee.ID, nil, &card, http.StatusOK)
 	if card.Visibility != "friends" {
 		t.Errorf("Dee's profile is %q, want kipitid's", card.Visibility)
 	}
-	if list, tracks, feed := seesHikes(bo, dee.ID.String()); len(list)+len(tracks)+len(feed) != 0 {
+	if list, tracks, feed := seesHikes(bo, dee.ID); len(list)+len(tracks)+len(feed) != 0 {
 		t.Errorf("Bo sees Dee's hikes from before: %v, %v, %v", list, tracks, feed)
 	}
 	bo.do(http.MethodGet, "/api/hikes/"+h.ID.String(), nil, nil, http.StatusNotFound)
@@ -250,10 +247,8 @@ func TestAPIKipitidFriends(t *testing.T) {
 	ana := a.join(t, k, person(k, "Ana"))
 	bo := a.join(t, k, person(k, "Bo"))
 	cy := person(k, "Cy")
-	var cfg struct{ Kipitid bool }
-	a.visitor(t).do(http.MethodGet, "/api/config", nil, &cfg, http.StatusOK)
-	if !cfg.Kipitid {
-		t.Error("the config doesn't say kipitid")
+	if !a.visitor(t).state().Kipitid {
+		t.Error("the state doesn't say kipitid")
 	}
 	a.visitor(t).do(http.MethodPost, kipitid.PokePath, nil, nil, http.StatusAccepted)
 	if err := k.Poke(); err != nil {
@@ -300,14 +295,17 @@ func TestAPIKipitidFriends(t *testing.T) {
 	}
 }
 
-// subject is the kipitid subject of kipitrek's user id.
+// subject is the kipitid subject of kipitrek's user id, "" for none.
 func (a *testApp) subject(t *testing.T, id string) string {
 	t.Helper()
-	u, err := postgres.NewUserRepository(a.db).GetByID(context.Background(), uuid.MustParse(id))
-	if err != nil {
+	var subjects []string
+	if err := a.db.Raw("SELECT subject FROM identities WHERE user_id = ?", id).Scan(&subjects).Error; err != nil {
 		t.Fatal(err)
 	}
-	return u.Subject
+	if len(subjects) == 0 {
+		return ""
+	}
+	return subjects[0]
 }
 
 // A ban and a sign-out everywhere at kipitid end the person's sessions here; signing in again after works.
@@ -323,24 +321,24 @@ func TestAPIKipitidSessions(t *testing.T) {
 	k.SetUser(boAt)
 	a.sync(t)
 	for _, c := range []*client{ana, phone, bo} {
-		c.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+		c.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	}
 	again := a.join(t, k, anaAt)
 	a.sync(t)
-	again.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	again.do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
 
 	// The ban is kept, refused at sign-in; lifted, Bo signs in again.
-	if u, err := postgres.NewUserRepository(a.db).GetBySubject(context.Background(), k.URL, boAt.Subject); err != nil || !u.KipitidBanned {
+	if u, err := postgres.NewAccounts(a.db).GetUser(context.Background(), a.userID(t, k, boAt)); err != nil || !u.KipitidBanned {
 		t.Errorf("ban not kept: %+v, %v", u, err)
 	}
 	k.SignIn(&clienttest.User{Subject: boAt.Subject, Email: bo.email, Name: "Bo", AuthTime: time.Now().Add(time.Second)})
-	if at := a.browser(t).visit(kipitid.StartPath); at.String() != appURL+"/login?error=banned" {
+	if at := a.browser(t).visit(kipitid.StartPath); at.String() != appURL+"/login?external_error="+accounts.CodeBanned {
 		t.Errorf("banned sign-in landed on %s", at)
 	}
 	boAt.Banned = false
 	k.SetUser(boAt)
 	a.sync(t)
-	a.join(t, k, boAt).do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	a.join(t, k, boAt).do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
 }
 
 // Signing out of one kipitid session ends only the sessions signed in from it here, and those from before kipitrek
@@ -355,10 +353,10 @@ func TestAPIKipitidSignOutOneSession(t *testing.T) {
 
 	k.SignOut(anaAt.Subject, "s1")
 	a.sync(t)
-	laptop.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
-	old.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
-	phone.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
-	a.joinFrom(t, k, anaAt, "s2", signedIn).do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	laptop.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
+	old.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
+	phone.do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
+	a.joinFrom(t, k, anaAt, "s2", signedIn).do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
 }
 
 // A user deleted at kipitid goes with their data, even when the app only learns it from a snapshot (kipitid was
@@ -376,13 +374,13 @@ func TestAPIKipitidDeletedInSnapshot(t *testing.T) {
 	k.DeleteUser(anaAt.Subject)
 	k.NewEpoch()
 	a.sync(t)
-	ana.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	ana.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	bo.do(http.MethodGet, "/api/hikes/"+hike.ID, nil, nil, http.StatusNotFound)
 	bo.do(http.MethodGet, "/api/users/"+ana.id, nil, nil, http.StatusNotFound)
 	if got := bo.connections(); len(got.Friends) != 0 {
 		t.Errorf("Bo's friends: %+v", got)
 	}
-	bo.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusOK)
+	bo.do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
 }
 
 // The profile is kipitid's, edited on its account page: kipitrek has no profile settings for it (404), and a change
@@ -402,12 +400,10 @@ func TestAPIKipitidProfile(t *testing.T) {
 	// An account made here and not linked keeps its own.
 	a.signUp(t).do(http.MethodPatch, "/api/me", map[string]string{"name": "Bo"}, nil, http.StatusOK)
 
-	var me struct{ Name, Visibility, Language string }
 	anaAt.Name, anaAt.Visibility = "Ana at kipitid", social.VisibilityPrivate
 	k.SetUser(anaAt)
 	a.sync(t)
-	ana.do(http.MethodGet, "/api/auth/me", nil, &me, http.StatusOK)
-	if me.Name != "Ana at kipitid" || me.Visibility != "private" {
+	if me := ana.me(); me.Name != "Ana at kipitid" || me.Visibility != social.VisibilityPrivate {
 		t.Errorf("after kipitid's change: %+v", me)
 	}
 }
@@ -425,7 +421,7 @@ func TestAPIKipitidLeave(t *testing.T) {
 	bo.do(http.MethodPut, "/api/social/friends/"+ana.id, nil, nil, http.StatusOK)
 
 	ana.do(http.MethodDelete, "/api/me", map[string]string{"password": ""}, nil, http.StatusNoContent)
-	ana.do(http.MethodGet, "/api/auth/me", nil, nil, http.StatusUnauthorized)
+	ana.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	var card struct{ Joined bool }
 	bo.do(http.MethodGet, "/api/users/"+ana.id, nil, &card, http.StatusOK)
 	var hikes []hikeJSON
