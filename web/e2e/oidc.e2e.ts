@@ -85,3 +85,26 @@ test('a failed sign-in at the provider says what went wrong', async ({ visitor }
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveText('This sign-in expired or was started in another browser: start again.')
 })
+
+test.describe('with the provider the only way in', () => {
+  // No service worker: it would answer the requests page.route changes.
+  test.use({ serviceWorkers: 'block' })
+
+  const localOff = (page: Page) =>
+    page.route('**/api/auth/state', async (route) => {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, json: { ...(await res.json()), localOff: true, passkeys: false } })
+    })
+
+  test('the sign-in page goes straight there, but not right after signing out', async ({ page, account, phone, visitor }) => {
+    const other = await visitor()
+    await localOff(other)
+    await other.goto('/login')
+    await expect(other.getByRole('heading', { name: 'Sign in to fake kipitid' })).toBeVisible()
+
+    await localOff(page)
+    await signOut(page, account.email, phone)
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByRole('link', { name: provider })).toBeVisible()
+  })
+})
