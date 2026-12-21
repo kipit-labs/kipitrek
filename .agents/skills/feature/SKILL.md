@@ -13,13 +13,13 @@ Four phases, in order. Never skip the questions or the real-usage tests.
   both locale catalogs.
 - Write a plan: what changes where, the PR split (multi-step work = a `gh stack`, one `feat/...` branch per step),
   and the real-usage test list for phase 3.
-- **Ask before implementing.** List every open question, ambiguity and contradiction (with CLAUDE.md rules, existing
+- **Ask before implementing.** List every open question, ambiguity and contradiction (with AGENTS.md rules, existing
   behavior, or the request itself) with AskUserQuestion, wait for the answers, then start. A plan with zero questions
   is suspicious: say why nothing is unclear.
 
 ## 2. Implement
 
-Follow CLAUDE.md. Tests for new logic (Go next to the code, `*_integration_test.go` for SQL; vitest in `web/`),
+Follow AGENTS.md. Tests for new logic (Go next to the code, `*_integration_test.go` for SQL; vitest in `web/`),
 both locales, README (API table, data, configuration) when behavior changes. New routes go into `routeAccess`; new
 user flows get a journey in `cmd/kipitrek/api_integration_test.go` and, for what users click, in `web/e2e/`.
 `make cover`, `make e2e` and `make lint` green before phase 3.

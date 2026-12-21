@@ -7,7 +7,7 @@ description: Fix a kipitrek bug end to end — reproduce it with a failing test,
 
 Input: a GitHub issue (`gh issue view <n> --comments`) or a description. Five phases, in order.
 
-1. **Understand.** Restate what happens, what should happen and what says so (README, CLAUDE.md), and the code
+1. **Understand.** Restate what happens, what should happen and what says so (README, AGENTS.md), and the code
    involved. Ask only when the expected behavior is genuinely unclear.
 2. **Reproduce.** Write the regression test first, at the lowest layer that shows the bug (a UI-only bug gets a
    Playwright test in `web/e2e/`), and see it fail for the reason found. Can't reproduce: say what you tried and ask before changing code.
