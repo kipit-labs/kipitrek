@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { Segmented, SegmentedItem, Tip } from '@kipit-labs/kipitidy'
+import { Segmented, SegmentedItem } from '@kipit-labs/kipitidy/segmented'
+import { Tip } from '@kipit-labs/kipitidy/tooltip'
 import { isLanguage } from '@/i18n'
 import { languageOptions } from '@/i18n/languages'
 

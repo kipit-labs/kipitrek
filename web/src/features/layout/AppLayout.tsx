@@ -18,13 +18,14 @@ import {
   SidebarProvider,
   useSidebar,
 } from '@kipit-labs/kipitidy/sidebar'
+import { SidebarBrand } from '@kipit-labs/kipitidy/sidebar-brand'
 import { useConnections } from '@kipit-labs/social'
 import { NavUser } from '@/features/account/NavUser'
 import { UploadDialog } from '@/features/hikes/UploadDialog'
 import { useRecord } from '@/features/record/store'
 import { useGps } from '@/features/record/useGps'
 
-import { Logo } from './Logo'
+import { LogoMark } from './Logo'
 
 // Your own hikes, then what friends share; labels are under nav.
 const groups = [
@@ -57,10 +58,7 @@ export function AppLayout() {
     <SidebarProvider>
       <Sidebar variant="inset">
         <SidebarHeader className="gap-3">
-          <div className="flex items-center gap-2 px-2 pt-1">
-            <Logo className="text-lg" />
-            <span className="text-muted-foreground text-xs font-normal tabular-nums">v{__APP_VERSION__}</span>
-          </div>
+          <SidebarBrand logo={<LogoMark />} name="kipitrek" version={__APP_VERSION__} />
           <UploadDialog />
         </SidebarHeader>
         <SidebarContent>
