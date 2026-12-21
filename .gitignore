@@ -1,3 +1,7 @@
 .env
 /bin/
 cover.out
+
+# Claude Code local state; only the skills symlink is shared
+.claude/*
+!.claude/skills
