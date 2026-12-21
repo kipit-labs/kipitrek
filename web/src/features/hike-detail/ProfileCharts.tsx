@@ -2,7 +2,8 @@ import { ZoomOut } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Segmented, SegmentedItem } from '@kipit-labs/kipitidy'
+import { Button } from '@kipit-labs/kipitidy/button'
+import { Segmented, SegmentedItem } from '@kipit-labs/kipitidy/segmented'
 import { airTemps, hourPlaces, type WeatherHour } from '@/features/hikes/weather'
 
 import { ChartOverlay } from './ChartOverlay'
