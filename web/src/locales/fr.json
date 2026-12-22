@@ -313,6 +313,13 @@
     "temperature": "Température",
     "weather": "Météo"
   },
+  "hikeVisibility": {
+    "label": "Qui peut voir cette randonnée",
+    "hint": "Jamais plus de monde que votre profil",
+    "follow": "Comme mon profil ({{visibility}})",
+    "private": "Moi et les amis identifiés",
+    "friends": "Amis au plus"
+  },
   "participants": {
     "removed": "Retiré de cette randonnée",
     "removeFailed": "Impossible de vous retirer de cette randonnée",
@@ -321,7 +328,7 @@
     "updateFailed": "Impossible de mettre à jour la randonnée",
     "tagFriends": "Identifier des amis",
     "title": "Qui a randonné avec vous ?",
-    "description": "Les amis identifiés voient cette randonnée sur leur carte et leur profil, et toute personne qui peut voir leur profil peut la voir.",
+    "description": "Les amis identifiés voient cette randonnée sur leur carte et leur profil, et toute personne qui peut voir leur profil peut la voir, sauf si vous limitez qui voit cette randonnée.",
     "noFriends": "Pas encore d'amis.",
     "findHikers": "Trouver des randonneurs",
     "untag": "Retirer",

@@ -163,14 +163,14 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, 
 	if err != nil {
 		return nil, err
 	}
-	people := append([]domain.User{{Visibility: capped(h.Visibility, h.Owner.Visibility)}}, h.Participants...)
+	people := append([]domain.User{{Visibility: h.Owner.Visibility}}, h.Participants...)
 	people[0].ID = h.UserID.String()
 	for _, p := range people {
 		rel, err := s.access.Relation(ctx, socialID(viewer), p.ID)
 		if err != nil {
 			return nil, err
 		}
-		if social.CanView(p.Visibility, rel) {
+		if social.CanView(capped(h.Visibility, p.Visibility), rel) {
 			return h, nil
 		}
 	}
@@ -254,7 +254,7 @@ const (
 	MaxLabels = 20
 )
 
-// Update changes a hike's name, notes and labels, and returns the updated hike.
+// Update changes a hike's name, notes, labels and visibility, and returns the updated hike.
 func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, u domain.HikeUpdate) (*domain.Hike, error) {
 	if u.Name != nil {
 		name := strings.TrimSpace(*u.Name)
@@ -279,6 +279,9 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, u domain.Hik
 			return nil, err
 		}
 		u.Labels = &labels
+	}
+	if u.Visibility != nil && *u.Visibility != "" && !u.Visibility.Valid() {
+		return nil, &domain.ValidationError{Field: "visibility", Message: "must be private, friends or public, or empty to follow the profile", Code: "invalid_visibility"}
 	}
 	if err := s.hikes.Update(ctx, userID, id, u); err != nil {
 		return nil, err

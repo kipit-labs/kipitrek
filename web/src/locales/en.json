@@ -302,6 +302,13 @@
     "temperature": "Temperature",
     "weather": "Weather"
   },
+  "hikeVisibility": {
+    "label": "Who can see this hike",
+    "hint": "Never more people than your profile",
+    "follow": "Like my profile ({{visibility}})",
+    "private": "Only me and tagged friends",
+    "friends": "Friends at most"
+  },
   "participants": {
     "removed": "Removed from this hike",
     "removeFailed": "Could not remove you from this hike",
@@ -310,7 +317,7 @@
     "updateFailed": "Could not update the hike",
     "tagFriends": "Tag friends",
     "title": "Who hiked with you?",
-    "description": "Tagged friends get this hike on their map and profile, and anyone who can see their profile can see it.",
+    "description": "Tagged friends get this hike on their map and profile, and anyone who can see their profile can see it, unless you limit who sees this hike.",
     "noFriends": "No friends yet.",
     "findHikers": "Find hikers",
     "untag": "Untag",
