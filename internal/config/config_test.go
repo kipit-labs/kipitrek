@@ -94,3 +94,14 @@ func TestLoadOIDC(t *testing.T) {
 		t.Error("LOCAL_LOGIN that isn't a boolean")
 	}
 }
+
+// Set or not matters with a sign-in provider: it is warned about only when someone set it.
+func TestLoadRegistration(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	for v, want := range map[string][2]bool{"": {true, false}, "true": {true, true}, "false": {false, true}} {
+		t.Setenv("REGISTRATION_ENABLED", v)
+		if c, err := Load(); err != nil || [2]bool{c.RegistrationEnabled, c.RegistrationSet} != want {
+			t.Errorf("%q: %+v %v", v, c, err)
+		}
+	}
+}
