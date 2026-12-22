@@ -145,6 +145,10 @@ type HikeRepository interface {
 	// hikeID, whose track follows hikeID's within maxDeviationM meters (either
 	// direction), without geometry or raw GPX, newest first.
 	ListSimilar(ctx context.Context, userID, hikeID uuid.UUID, maxDeviationM float64) ([]Hike, error)
+	// FindDuplicate returns a hike userID owns or is tagged on that h, not stored yet, repeats, ErrNotFound for none:
+	// planned like h, its track within maxDeviationM meters of h's, and unless planned, started within startWithin of
+	// h (when either has no start, of about the same length).
+	FindDuplicate(ctx context.Context, userID uuid.UUID, h *Hike, startWithin time.Duration, maxDeviationM float64) (*Hike, error)
 	// ListFeed returns up to limit done hikes, newest first and after `after`
 	// when set, that friends whose visibility allows it own, but those capped
 	// private through them, or that userID was tagged on by someone else.

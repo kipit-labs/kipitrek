@@ -181,10 +181,17 @@ type UpdateHike struct {
 	Visibility *social.Visibility `json:"visibility"`
 }
 
+type HikeRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type UploadResult struct {
 	Filename string `json:"filename"`
 	Hike     *Hike  `json:"hike,omitempty"`
-	Error    string `json:"error,omitempty"`
+	// Duplicate is the user's hike the file repeats, for code "duplicate".
+	Duplicate *HikeRef `json:"duplicate,omitempty"`
+	Error     string   `json:"error,omitempty"`
 	// Code and Params are set with Error, as in dto.Error.
 	Code   string         `json:"code,omitempty"`
 	Params map[string]any `json:"params,omitempty"`

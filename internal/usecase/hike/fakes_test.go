@@ -16,6 +16,8 @@ type fakeRepo struct {
 	tags  map[uuid.UUID][]uuid.UUID // hike id -> tagged users
 	// public are the users whose visibility is public; everyone else's is private.
 	public map[uuid.UUID]bool
+	// duplicate is what FindDuplicate finds.
+	duplicate *domain.Hike
 }
 
 func (f *fakeRepo) person(id uuid.UUID) domain.User {
@@ -180,6 +182,13 @@ func (f *fakeRepo) SaveDerived(_ context.Context, id uuid.UUID, d domain.HikeDer
 	}
 	h.HikeDerived, h.DerivedVersion = d, version
 	return nil
+}
+
+func (f *fakeRepo) FindDuplicate(context.Context, uuid.UUID, *domain.Hike, time.Duration, float64) (*domain.Hike, error) {
+	if f.duplicate == nil {
+		return nil, domain.ErrNotFound
+	}
+	return f.duplicate, nil
 }
 
 func (f *fakeRepo) ListSimilar(_ context.Context, userID, hikeID uuid.UUID, _ float64) ([]domain.Hike, error) {
