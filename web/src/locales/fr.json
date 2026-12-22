@@ -95,7 +95,7 @@
     "not_found": "Introuvable.",
     "unauthorized": "Veuillez vous reconnecter.",
     "conflict": "Cela entre en conflit avec quelque chose qui existe déjà.",
-    "invalid_gpx": "Ce n'est pas un fichier GPX valide.",
+    "invalid_gpx": "Ce n'est pas un fichier GPX ou FIT valide.",
     "internal": "Une erreur s'est produite de notre côté.",
     "invalid_body": "La requête n'a pas été comprise.",
     "too_many_files": "Au plus {{max}} fichiers par import.",
@@ -186,7 +186,7 @@
     "selected_other": "{{count}} sélectionnées",
     "exportGpx": "Exporter en GPX",
     "loadFailed": "Impossible de charger vos randonnées.",
-    "empty": "Pas encore de randonnées. Importez des fichiers GPX pour les voir ici.",
+    "empty": "Pas encore de randonnées. Importez des fichiers GPX ou FIT pour les voir ici.",
     "noMatch": "Aucune randonnée ne correspond à vos filtres.",
     "selectAll": "Sélectionner toutes vos randonnées affichées",
     "select": "Sélectionner {{name}}",
@@ -243,15 +243,15 @@
     "duplicatesHint_other": "Vous avez déjà ces randonnées : les fichiers n'ont pas été importés.",
     "importAnyway": "Importer quand même",
     "skip": "Ne pas importer",
-    "onlyGpx": "Seuls les fichiers .gpx sont pris en charge",
+    "onlyTracks": "Seuls les fichiers .gpx et .fit sont pris en charge",
     "imported_one": "{{count}} randonnée importée",
     "imported_other": "{{count}} randonnées importées",
     "importedPlanned_one": "{{count}} randonnée prévue importée",
     "importedPlanned_other": "{{count}} randonnées prévues importées",
     "failed": "Échec de l'import",
-    "trigger": "Importer des GPX",
-    "title": "Importer des fichiers GPX",
-    "description": "Déposez un ou plusieurs fichiers .gpx exportés depuis votre montre ou votre application.",
+    "trigger": "Importer des randonnées",
+    "title": "Importer des randonnées",
+    "description": "Déposez un ou plusieurs fichiers .gpx ou .fit de votre montre ou de votre application.",
     "drop": "Glissez-déposez des fichiers ici, ou cliquez pour parcourir",
     "planned": "Itinéraires que je prévois de faire",
     "plannedHint": "Affichés en pointillés sur la carte et exclus des statistiques jusqu'à ce qu'ils soient marqués comme faits.",
@@ -299,9 +299,9 @@
     "done": "Marquée comme faite",
     "failed": "Impossible de mettre à jour la randonnée",
     "title": "Marquer comme faite",
-    "description": "Ajoutez le GPX enregistré par votre montre ou votre application pour avoir vos propres temps, vitesse et fréquence cardiaque. Sans lui, l'itinéraire prévu est gardé comme parcouru.",
+    "description": "Ajoutez le fichier GPX ou FIT enregistré par votre montre ou votre application pour avoir vos propres temps, vitesse et fréquence cardiaque. Sans lui, l'itinéraire prévu est gardé comme parcouru.",
     "removeFile": "Retirer le fichier",
-    "recorded": "GPX enregistré (facultatif)",
+    "recorded": "Fichier GPX ou FIT enregistré (facultatif)",
     "replace": "Remplacer l'itinéraire et marquer comme faite"
   },
   "stat": {
@@ -358,7 +358,7 @@
     "xAxis": "Axe X",
     "time": "Temps",
     "resetZoom": "Réinitialiser le zoom",
-    "noData": "Ce GPX n'a ni altitude, ni temps, ni données de capteurs à afficher.",
+    "noData": "Cette randonnée n'a ni altitude, ni temps, ni données de capteurs à afficher.",
     "speedUnit": "Unité de vitesse",
     "zoomRange": "Plage de zoom",
     "brushHint": "Glissez ici ou Maj + glisser sur un graphique pour zoomer · double-clic pour réinitialiser"
@@ -466,15 +466,15 @@
   "home": {
     "meta": {
       "title": "kipitrek : toutes vos randonnées sur une carte",
-      "description": "Importez les fichiers GPX de votre montre ou de votre téléphone et voyez toutes vos randonnées sur une carte. Graphiques d'altitude, de vitesse, de fréquence cardiaque et de cadence, relecture du parcours, calendrier de randonnée et partage avec vos amis.",
-      "ogDescription": "Importez les fichiers GPX de votre montre ou de votre téléphone et voyez toutes vos randonnées sur une carte, avec graphiques d'altitude et de fréquence cardiaque, relecture du parcours et calendrier de randonnée.",
-      "appDescription": "Importez des fichiers GPX et voyez toutes vos randonnées sur une carte, avec graphiques d'altitude, de vitesse et de fréquence cardiaque, relecture du parcours, calendrier de randonnée et partage avec vos amis."
+      "description": "Importez les fichiers GPX ou FIT de votre montre ou de votre téléphone et voyez toutes vos randonnées sur une carte. Graphiques d'altitude, de vitesse, de fréquence cardiaque et de cadence, relecture du parcours, calendrier de randonnée et partage avec vos amis.",
+      "ogDescription": "Importez les fichiers GPX ou FIT de votre montre ou de votre téléphone et voyez toutes vos randonnées sur une carte, avec graphiques d'altitude et de fréquence cardiaque, relecture du parcours et calendrier de randonnée.",
+      "appDescription": "Importez des fichiers GPX ou FIT et voyez toutes vos randonnées sur une carte, avec graphiques d'altitude, de vitesse et de fréquence cardiaque, relecture du parcours, calendrier de randonnée et partage avec vos amis."
     },
     "account": "Compte",
     "createAnAccount": "Créer un compte",
     "hero": {
       "title": "Toutes vos randonnées, sur une seule carte.",
-      "text": "Importez les fichiers GPX de votre montre ou de votre téléphone. kipitrek trace tous vos parcours ensemble, puis vous laisse ouvrir chacun pour voir comment la montée s'est vraiment passée."
+      "text": "Importez les fichiers GPX ou FIT de votre montre ou de votre téléphone. kipitrek trace tous vos parcours ensemble, puis vous laisse ouvrir chacun pour voir comment la montée s'est vraiment passée."
     },
     "mapAlt": "Carte topographique avec cinq traces de randonnée, dont une en évidence qui passe par le sommet principal",
     "distance": "Distance",
@@ -508,7 +508,7 @@
       "title": "Directement depuis votre montre",
       "tracks": {
         "term": "Traces et itinéraires",
-        "text": "GPX de Garmin, Suunto, Coros, exports Strava et applications mobiles. Importez plusieurs fichiers à la fois."
+        "text": "Fichiers GPX et FIT de Garmin, Suunto, Coros, exports Strava et applications mobiles. Importez plusieurs fichiers à la fois."
       },
       "sensors": {
         "term": "Données des capteurs",
@@ -525,7 +525,7 @@
     },
     "closing": {
       "title": "Ramenez vos traces à la maison.",
-      "text": "Créez un compte, déposez vos fichiers GPX et regardez la carte se remplir."
+      "text": "Créez un compte, déposez vos fichiers GPX ou FIT et regardez la carte se remplir."
     },
     "source": "Code source sur GitHub"
   },

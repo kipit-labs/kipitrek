@@ -10,7 +10,7 @@ var (
 	// ErrNotFound, ErrUnauthorized and ErrConflict are the social module's, so
 	// its rules and kipitrek's answer them the same way.
 	ErrNotFound     = social.ErrNotFound
-	ErrInvalidGPX   = errors.New("invalid gpx file")
+	ErrInvalidGPX   = errors.New("invalid gpx or fit file")
 	ErrUnauthorized = social.ErrUnauthorized
 	ErrConflict     = social.ErrConflict
 )

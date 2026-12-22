@@ -14,6 +14,8 @@ type ParsedTrack struct {
 }
 
 type TrackParser interface {
+	// GPX returns an uploaded file as GPX, converting it from FIT if need be. The other methods take GPX.
+	GPX(file []byte) ([]byte, error)
 	Parse(data []byte) (*ParsedTrack, error)
 	// Samples returns every point with its optional sensor data.
 	Samples(data []byte) ([]Sample, error)

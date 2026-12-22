@@ -15,7 +15,7 @@ import {
 } from '@kipit-labs/kipitidy/dialog'
 import { useMarkHikeDone } from '@/features/hikes/useHikes'
 import { errorMessage } from '@/lib/errors'
-import { cn } from '@/lib/utils'
+import { cn, isTrackFile, trackTypes } from '@/lib/utils'
 
 type Props = {
   id: string
@@ -39,8 +39,8 @@ export function MarkDoneDialog({ id, open: controlledOpen, onOpenChange: setCont
   function pick(list: FileList | null) {
     const f = list?.[0]
     if (!f) return
-    if (!f.name.toLowerCase().endsWith('.gpx')) {
-      toast.warning(t('upload.onlyGpx'))
+    if (!isTrackFile(f)) {
+      toast.warning(t('upload.onlyTracks'))
       return
     }
     setFile(f)
@@ -120,7 +120,7 @@ export function MarkDoneDialog({ id, open: controlledOpen, onOpenChange: setCont
         <input
           ref={inputRef}
           type="file"
-          accept=".gpx,application/gpx+xml"
+          accept={trackTypes}
           hidden
           onChange={(e) => {
             pick(e.target.files)

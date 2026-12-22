@@ -94,7 +94,7 @@
     "not_found": "Not found.",
     "unauthorized": "Please sign in again.",
     "conflict": "That conflicts with something that already exists.",
-    "invalid_gpx": "Not a valid GPX file.",
+    "invalid_gpx": "Not a valid GPX or FIT file.",
     "internal": "Something went wrong on our side.",
     "invalid_body": "The request was not understood.",
     "too_many_files": "At most {{max}} files per upload.",
@@ -184,7 +184,7 @@
     "selected_other": "{{count}} selected",
     "exportGpx": "Export GPX",
     "loadFailed": "Could not load your hikes.",
-    "empty": "No hikes yet. Import GPX files to see them here.",
+    "empty": "No hikes yet. Import GPX or FIT files to see them here.",
     "noMatch": "No hikes match your filters.",
     "selectAll": "Select all your hikes shown",
     "select": "Select {{name}}",
@@ -236,15 +236,15 @@
     "duplicatesHint_other": "These files are hikes you already have, so they were left out.",
     "importAnyway": "Import anyway",
     "skip": "Leave out",
-    "onlyGpx": "Only .gpx files are supported",
+    "onlyTracks": "Only .gpx and .fit files are supported",
     "imported_one": "Imported {{count}} hike",
     "imported_other": "Imported {{count}} hikes",
     "importedPlanned_one": "Imported {{count}} planned hike",
     "importedPlanned_other": "Imported {{count}} planned hikes",
     "failed": "Upload failed",
-    "trigger": "Import GPX",
-    "title": "Import GPX files",
-    "description": "Drop one or more .gpx files exported from your watch or app.",
+    "trigger": "Import hikes",
+    "title": "Import hikes",
+    "description": "Drop one or more .gpx or .fit files from your watch or app.",
     "drop": "Drag & drop files here, or click to browse",
     "planned": "Routes I plan to do",
     "plannedHint": "Shown dashed on the map and left out of stats until marked done.",
@@ -286,9 +286,9 @@
     "done": "Marked as done",
     "failed": "Could not update hike",
     "title": "Mark as done",
-    "description": "Add the GPX your watch or app recorded to get your own times, speed and heart rate. Without one, the planned route is kept as walked.",
+    "description": "Add the GPX or FIT file your watch or app recorded to get your own times, speed and heart rate. Without one, the planned route is kept as walked.",
     "removeFile": "Remove file",
-    "recorded": "Recorded GPX (optional)",
+    "recorded": "Recorded GPX or FIT file (optional)",
     "replace": "Replace route and mark done"
   },
   "stat": {
@@ -345,7 +345,7 @@
     "xAxis": "X axis",
     "time": "Time",
     "resetZoom": "Reset zoom",
-    "noData": "This GPX has no elevation, time or sensor data to chart.",
+    "noData": "This hike has no elevation, time or sensor data to chart.",
     "speedUnit": "Speed unit",
     "zoomRange": "Zoom range",
     "brushHint": "Drag here or Shift + drag on a chart to zoom · double-click to reset"
@@ -449,15 +449,15 @@
   "home": {
     "meta": {
       "title": "kipitrek: all your hikes on one map",
-      "description": "Import GPX files from your watch or phone and see every hike on one map. Elevation, speed, heart rate and cadence charts, route replay, a hiking calendar and sharing with friends.",
-      "ogDescription": "Import GPX files from your watch or phone and see every hike on one map, with elevation and heart rate charts, route replay and a hiking calendar.",
-      "appDescription": "Import GPX files and see every hike on one map, with elevation, speed and heart rate charts, route replay, a hiking calendar and sharing with friends."
+      "description": "Import GPX or FIT files from your watch or phone and see every hike on one map. Elevation, speed, heart rate and cadence charts, route replay, a hiking calendar and sharing with friends.",
+      "ogDescription": "Import GPX or FIT files from your watch or phone and see every hike on one map, with elevation and heart rate charts, route replay and a hiking calendar.",
+      "appDescription": "Import GPX or FIT files and see every hike on one map, with elevation, speed and heart rate charts, route replay, a hiking calendar and sharing with friends."
     },
     "account": "Account",
     "createAnAccount": "Create an account",
     "hero": {
       "title": "Every hike you've recorded, on one map.",
-      "text": "Import the GPX files from your watch or phone. kipitrek draws all your trails together, then lets you open any one to see how the climb really went."
+      "text": "Import the GPX or FIT files from your watch or phone. kipitrek draws all your trails together, then lets you open any one to see how the climb really went."
     },
     "mapAlt": "Topographic map with five hiking tracks, one highlighted crossing the main summit",
     "distance": "Distance",
@@ -491,7 +491,7 @@
       "title": "Straight from your watch",
       "tracks": {
         "term": "Tracks and routes",
-        "text": "GPX from Garmin, Suunto, Coros, Strava exports and phone apps. Import many files at once."
+        "text": "GPX and FIT files from Garmin, Suunto, Coros, Strava exports and phone apps. Import many files at once."
       },
       "sensors": {
         "term": "Sensor data",
@@ -508,7 +508,7 @@
     },
     "closing": {
       "title": "Bring your tracks home.",
-      "text": "Create an account, drop in your GPX files and watch the map fill up."
+      "text": "Create an account, drop in your GPX or FIT files and watch the map fill up."
     },
     "source": "Source on GitHub"
   },

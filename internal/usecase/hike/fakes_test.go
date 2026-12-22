@@ -255,6 +255,8 @@ type fakeParser struct {
 }
 
 // Route marks the data it strips so tests can tell it was called.
+func (fakeParser) GPX(file []byte) ([]byte, error) { return file, nil }
+
 func (p fakeParser) Route(data []byte) ([]byte, error) {
 	return append([]byte("route:"), data...), p.err
 }

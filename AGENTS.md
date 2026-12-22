@@ -5,7 +5,7 @@ the homelab k3s cluster (ArgoCD). `README.md` has the architecture, data model, 
 
 ## Rules
 - Clean architecture, dependencies point inward: `domain` (entities, ports, errors) has no framework imports;
-  `usecase` holds the logic; `infrastructure` the adapters (GORM/PostGIS, GPX, SMTP, Open-Meteo, Overpass);
+  `usecase` holds the logic; `infrastructure` the adapters (GORM/PostGIS, GPX, FIT, SMTP, Open-Meteo, Overpass);
   `delivery/http` the handlers and DTOs. Wiring only in `cmd/kipitrek/main.go`. Handlers never touch GORM.
   depguard in `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
 - AI agents reach the app through `/mcp` alone (`delivery/mcp`): thin tools over the use cases, on the person's own

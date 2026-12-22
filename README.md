@@ -3,7 +3,7 @@
 <h1 align="center">kipitrek</h1>
 
 <p align="center">
-  <b>Import your GPX files and see all your hikes on one map.</b>
+  <b>Import your GPX or FIT files and see all your hikes on one map.</b>
 </p>
 
 <picture>
@@ -48,7 +48,7 @@ docker compose up --build
 docker compose logs app | grep setup_token
 ```
 
-Open http://localhost:8080, paste the setup token and create the admin account, then import `.gpx` files (`SETUP_TOKEN`
+Open http://localhost:8080, paste the setup token and create the admin account, then import `.gpx` or `.fit` files (`SETUP_TOKEN`
 sets the token instead of the random one in the logs). Anyone may then sign up, confirming their email by a link that
 lands in Mailpit at http://localhost:8025; `REGISTRATION_ENABLED=false` makes the instance invite-only.
 
@@ -203,6 +203,7 @@ internal/
     postgres/               GORM models, PostGIS geometry type, repositories, the accounts module's store
                             (goose migrations in migrations/)
     gpx/                    GPX parsing (tkrajina/gpxgo)
+    fit/                    FIT files of watches, turned into GPX (muktihari/fit)
     security/               bcrypt password hashing, the sealing of authenticator apps' keys
     smtp/                   SMTP mailer (net/smtp, STARTTLS or implicit TLS on 465)
   delivery/mcp/             the tools AI agents call, over the use cases
@@ -221,7 +222,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 - **Take a backup of the database before upgrading. To roll back, restore that backup: never start 1.8.0 on the migrated database**, which it would corrupt (AutoMigrate re-adds its columns, the kipitid sync makes the people again, and a new admin is promoted). Deploy this upgrade with `strategy: Recreate`, not a rolling update, so no 1.8.0 pod runs on the migrated schema. The migration's goose Down (tested, but no command runs it) would lose sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`.
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant, as far as the hike's own visibility and the cap through that person allow (kudos and comments included): the owner can keep a hike to fewer people than their profile, never open it to more, and its owner and the people tagged always see it; anything else answers 404. A profile lists the hikes that show through that person.
-- Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`.
+- Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`. A FIT file is turned into GPX first, and only that GPX is kept.
 - Stats derived from the GPX (elevation loss, min/max elevation, moving time, and best efforts: the fastest 1, 5, 10, 21.1 and 42.2 km in `hike_best_efforts`, and the zoom-14 tiles crossed in `hike_tiles`) are computed on import and stamped with `derived_version`; on startup a background job recomputes hikes stored by an older version (bump `hike.DerivedVersion` when adding one).
 - `GET /api/hikes/tracks` returns a simplified GeoJSON `FeatureCollection` (`ST_SimplifyPreserveTopology`) for the map.
 - A hike with `planned` set is a route not walked yet: it shows (dashed) on the map but is left out of stats, records, tiles, summits and repeated routes until marked done. Only the route of a planned GPX is kept: timestamps and sensor data (heart rate, cadence, temperature) are dropped, since they belong to whoever recorded it. Marking it done can take the GPX recorded on the walk, which replaces the route.
@@ -246,7 +247,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | DELETE | `/api/me/sessions` | sign out every device but this one |
 | DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out. A provider account sends `""` and needs a provider sign-in in the last 10 minutes, else `403` `code: reauth_required`; connected to kipitid, it leaves kipitrek only (its friendships stay) |
 | GET | `/api/hikes` | your hikes and those you are tagged on, with stats, bounds, `owner` and `participants` |
-| POST | `/api/hikes` | multipart `files` (one or more GPX), per-file results; `?planned=true` stores them as planned routes, without times or sensor data. A hike you already have (same track, started within 2 min; planned routes: same track) is `code: duplicate` with `duplicate {id, name}` and isn't stored, unless `?force=true` |
+| POST | `/api/hikes` | multipart `files` (one or more GPX or FIT), per-file results; `?planned=true` stores them as planned routes, without times or sensor data. A hike you already have (same track, started within 2 min; planned routes: same track) is `code: duplicate` with `duplicate {id, name}` and isn't stored, unless `?force=true` |
 | GET | `/api/hikes/tracks` | GeoJSON of all tracks |
 | GET | `/api/hikes/export` | zip of the original GPX of every hike you own, named `YYYY-MM-DD name.gpx` |
 | POST | `/api/hikes/export` | `{ids}` (up to 1000): the same zip, limited to those hikes you own |
@@ -261,7 +262,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | GET | `/api/hikes/{id}/summits` | the named peaks the hike went over, highest first |
 | GET | `/api/hikes/{id}/profile` | columnar series (distance, time, speed, elevation, HR, cadence, temperature) + summary, from the stored GPX |
 | PATCH | `/api/hikes/{id}` | any of `{name, notes, labels, visibility}`; `visibility` (`private`, `friends`, `public`, or empty to follow the profile) only narrows who the profiles show it to; labels are lowercased, deduplicated and sorted, `[]` clears them |
-| POST | `/api/hikes/{id}/done` | mark a planned hike as walked; optional multipart `file` (the recorded GPX) replaces its route |
+| POST | `/api/hikes/{id}/done` | mark a planned hike as walked; optional multipart `file` (the recorded GPX or FIT) replaces its route |
 | DELETE | `/api/hikes/{id}` | delete a hike |
 | GET | `/api/hikes/{id}/similar` | your other hikes along the same route (tracks within 200 m of each other, either direction) |
 | PUT / DELETE | `/api/hikes/{id}/kudos` | give or take back kudos on a hike you can see |
