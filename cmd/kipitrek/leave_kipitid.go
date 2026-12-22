@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	kipitid "github.com/kipit-labs/kipitid/client"
 	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
@@ -73,6 +74,14 @@ func leaveKipitid(ctx context.Context, cfg *config.Config, db *gorm.DB, email st
 	issuer := cmp.Or(left, cfg.OIDCIssuer)
 	if issuer == "" {
 		return errors.New("set the OIDC_* settings kipitrek runs with: they say which kipitid to leave")
+	}
+	if left == "" {
+		// A provider that isn't kipitid: its people would be left with no way in.
+		if cur, err := postgres.NewPeople(db, issuer).Cursor(ctx); err != nil {
+			return err
+		} else if cur == (kipitid.Cursor{}) {
+			return fmt.Errorf("this database never synced with a kipitid at %s: nothing to leave", issuer)
+		}
 	}
 	opts := accountOptions(cfg, slog.Default())
 	opts.Home, opts.Kipitid = homeProvider(issuer), kipitidWorld{Accounts: repo}
