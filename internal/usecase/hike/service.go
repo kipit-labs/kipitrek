@@ -58,7 +58,7 @@ func (s *Service) authorize(ctx context.Context, viewer, owner uuid.UUID) error 
 	return nil
 }
 
-// Import parses a GPX file and stores it as a hike owned by userID. One they have already (theirs, or one a friend
+// Import parses a GPX or FIT file and stores it as a hike owned by userID. One they have already (theirs, or one a friend
 // tagged them on) is a *domain.DuplicateError.
 func (s *Service) Import(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error) {
 	return s.importHike(ctx, userID, filename, data, false, false)
@@ -83,6 +83,10 @@ const (
 )
 
 func (s *Service) importHike(ctx context.Context, userID uuid.UUID, filename string, data []byte, planned, anyway bool) (*domain.Hike, error) {
+	data, err := s.parser.GPX(data)
+	if err != nil {
+		return nil, err
+	}
 	if planned {
 		route, err := s.parser.Route(data)
 		if err != nil {
@@ -150,7 +154,7 @@ func (s *Service) buildTrack(data []byte) (*domain.Hike, string, error) {
 	}, parsed.Name, nil
 }
 
-// MarkDone marks one of userID's planned hikes as walked. With a GPX file, the
+// MarkDone marks one of userID's planned hikes as walked. With a GPX or FIT file, the
 // recorded track replaces the planned route, bringing its times and sensor
 // data; without one, the route is kept as walked.
 func (s *Service) MarkDone(ctx context.Context, userID, id uuid.UUID, data []byte) (*domain.Hike, error) {
@@ -167,6 +171,9 @@ func (s *Service) MarkDone(ctx context.Context, userID, id uuid.UUID, data []byt
 			return nil, err
 		}
 	} else {
+		if data, err = s.parser.GPX(data); err != nil {
+			return nil, err
+		}
 		track, _, err := s.buildTrack(data)
 		if err != nil {
 			return nil, err

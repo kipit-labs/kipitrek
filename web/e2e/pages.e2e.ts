@@ -116,7 +116,7 @@ test('every view of a hike opens, planned and recording too', async ({ page, acc
   await everyOption(page, 'Speed unit', h1(page, hike.name))
   // No time and no elevation: nothing to chart.
   await page.goto(`/hikes/${undated.id}`)
-  await renders(page, page.getByText('This GPX has no elevation, time or sensor data to chart.'))
+  await renders(page, page.getByText('This hike has no elevation, time or sensor data to chart.'))
 
   await page.goto('/record')
   await renders(page, page.getByRole('button', { name: 'Start recording' }))

@@ -10,11 +10,20 @@ import (
 	"github.com/tkrajina/gpxgo/gpx"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
+	"github.com/kipit-labs/kipitrek/internal/infrastructure/fit"
 )
 
 type Parser struct{}
 
 func NewParser() *Parser { return &Parser{} }
+
+// GPX converts a FIT file; any other is taken for GPX, which the other methods check.
+func (p *Parser) GPX(file []byte) ([]byte, error) {
+	if fit.Is(file) {
+		return fit.ToGPX(file)
+	}
+	return file, nil
+}
 
 // load parses GPX data and returns it with its usable segments.
 // Routes are treated as extra track segments; segments with fewer than

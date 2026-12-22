@@ -77,7 +77,7 @@ func (h *HikeHandler) Upload(w http.ResponseWriter, r *http.Request) {
 				res.Code = "duplicate"
 				res.Duplicate = &dto.HikeRef{ID: duplicate.Hike.ID.String(), Name: duplicate.Hike.Name}
 			case errors.Is(err, domain.ErrInvalidGPX):
-				res.Error = "not a valid GPX file"
+				res.Error = "not a valid GPX or FIT file"
 				res.Code = "invalid_gpx"
 			case err != nil:
 				writeError(w, r, err)
@@ -128,7 +128,7 @@ func (h *HikeHandler) MarkDone(w http.ResponseWriter, r *http.Request) {
 	}
 	hike, err := h.svc.MarkDone(r.Context(), middleware.ViewerID(r.Context()), id, data)
 	if errors.Is(err, domain.ErrInvalidGPX) {
-		writeJSON(w, http.StatusBadRequest, dto.Error{Error: "not a valid GPX file", Code: "invalid_gpx"})
+		writeJSON(w, http.StatusBadRequest, dto.Error{Error: "not a valid GPX or FIT file", Code: "invalid_gpx"})
 		return
 	}
 	if err != nil {

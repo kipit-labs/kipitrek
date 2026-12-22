@@ -17,7 +17,7 @@ import {
 import { useSidebar } from '@kipit-labs/kipitidy/sidebar'
 import { codeMessage, errorMessage } from '@/lib/errors'
 import { formatNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn, isTrackFile, trackTypes } from '@/lib/utils'
 
 import type { UploadResult } from './api'
 import { useUploadHikes } from './useHikes'
@@ -36,9 +36,9 @@ export function UploadDialog() {
 
   function addFiles(list: FileList | null) {
     if (!list) return
-    const gpx = Array.from(list).filter((f) => f.name.toLowerCase().endsWith('.gpx'))
-    if (gpx.length < list.length) toast.warning(t('upload.onlyGpx'))
-    setFiles((prev) => [...prev, ...gpx])
+    const tracks = Array.from(list).filter(isTrackFile)
+    if (tracks.length < list.length) toast.warning(t('upload.onlyTracks'))
+    setFiles((prev) => [...prev, ...tracks])
   }
 
   function onDrop(e: DragEvent) {
@@ -127,7 +127,7 @@ export function UploadDialog() {
             <input
               ref={inputRef}
               type="file"
-              accept=".gpx,application/gpx+xml"
+              accept={trackTypes}
               multiple
               hidden
               onChange={(e) => {

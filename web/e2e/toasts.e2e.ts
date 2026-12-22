@@ -30,8 +30,8 @@ async function expectClear(shown: Locator, controls: Locator[]) {
 
 test('a toast on the map leaves the hike list clear', async ({ page, account: _, phone }) => {
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import GPX files' })
+  await page.getByRole('button', { name: 'Import hikes' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import hikes' })
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('track.gpx'))
   await dialog.getByRole('button', { name: 'Import 1' }).click()
   await expect(dialog).toBeHidden()

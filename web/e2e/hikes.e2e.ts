@@ -2,8 +2,8 @@ import { expect, gpxFile, importGPX, openNav, test } from './fixtures'
 
 test('import a GPX, open it, rename it and delete it', async ({ page, account: _, phone }) => {
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import GPX files' })
+  await page.getByRole('button', { name: 'Import hikes' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import hikes' })
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('track.gpx'))
   await dialog.getByRole('button', { name: 'Import 1' }).click()
   await expect(page.getByText('Imported 1 hike')).toBeVisible()
@@ -31,7 +31,7 @@ test('import a GPX, open it, rename it and delete it', async ({ page, account: _
 test('a file already imported is left out, unless wanted', async ({ page, account: _, phone }) => {
   await importGPX(page, 'track.gpx')
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
+  await page.getByRole('button', { name: 'Import hikes' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.locator('input[type=file]').setInputFiles([gpxFile('track.gpx'), gpxFile('garmin_ext.gpx')])
   await dialog.getByRole('button', { name: 'Import 2' }).click()
@@ -44,7 +44,7 @@ test('a file already imported is left out, unless wanted', async ({ page, accoun
   await expect(page.getByRole('link', { name: 'Col de la Croix' })).toHaveCount(2)
 
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
+  await page.getByRole('button', { name: 'Import hikes' }).click()
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('track.gpx'))
   await dialog.getByRole('button', { name: 'Import 1' }).click()
   await dialog.getByRole('link', { name: 'Col de la Croix' }).click()
@@ -52,10 +52,24 @@ test('a file already imported is left out, unless wanted', async ({ page, accoun
   await expect(dialog).toBeHidden()
 })
 
+test('the FIT file of a watch is imported with its sensor data', async ({ page, account: _, phone }) => {
+  await openNav(page, phone)
+  await page.getByRole('button', { name: 'Import hikes' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import hikes' })
+  await dialog.locator('input[type=file]').setInputFiles(gpxFile('watch.fit'))
+  await dialog.getByRole('button', { name: 'Import 1' }).click()
+  await expect(page.getByText('Imported 1 hike')).toBeVisible()
+
+  await page.goto('/hikes')
+  await page.getByRole('link', { name: 'Hiking 2026-05-02' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Hiking 2026-05-02' })).toBeVisible()
+  await expect(page.getByText('Heart rate').first()).toBeVisible()
+})
+
 test('a planned route is marked as planned', async ({ page, account: _, phone }) => {
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import GPX files' })
+  await page.getByRole('button', { name: 'Import hikes' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import hikes' })
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('route.gpx'))
   await dialog.getByText('Routes I plan to do').click()
   await dialog.getByRole('button', { name: 'Import 1' }).click()
@@ -73,8 +87,8 @@ test('a planned hike is marked as done', async ({ page, account: _ }) => {
 
 test('an invalid file is reported, not imported', async ({ page, account: _, phone }) => {
   await openNav(page, phone)
-  await page.getByRole('button', { name: 'Import GPX' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import GPX files' })
+  await page.getByRole('button', { name: 'Import hikes' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import hikes' })
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('invalid.gpx'))
   await dialog.getByRole('button', { name: 'Import 1' }).click()
   await expect(page.getByText(/not a valid GPX/i)).toBeVisible()

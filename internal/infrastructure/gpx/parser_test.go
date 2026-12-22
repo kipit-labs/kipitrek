@@ -51,6 +51,37 @@ func TestParseTrack(t *testing.T) {
 	}
 }
 
+// watch.fit: 20 minutes of walk in two halves, 15 minutes of pause between them.
+func TestWatchFile(t *testing.T) {
+	file, err := os.ReadFile("testdata/watch.fit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewParser()
+	data, err := p.GPX(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "Hiking 2026-05-02" || len(got.Segments) != 2 || got.DurationS != 2090 || got.Segments[1][0].Ele != 1560 {
+		t.Errorf("parsed %+v", got)
+	}
+	samples, err := p.Samples(data)
+	if err != nil || len(samples) != 120 || samples[1].HR == nil || *samples[1].HR != 111 || *samples[1].Cad != 51 || *samples[1].Temp != 12 {
+		t.Errorf("%d samples, second %+v, %v", len(samples), samples[1], err)
+	}
+	route, err := p.Route(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if samples, err := p.Samples(route); err != nil || samples[1].HR != nil || samples[1].Time != nil {
+		t.Errorf("planned route keeps %+v, %v", samples[1], err)
+	}
+}
+
 func TestParseWithoutTimeOrElevation(t *testing.T) {
 	got, err := parseFixture(t, "no_time_no_ele.gpx")
 	if err != nil {

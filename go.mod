@@ -12,6 +12,7 @@ require (
 	github.com/kipit-labs/kipitid/client v0.5.0
 	github.com/kipit-labs/kipitid/social v0.3.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/muktihari/fit v0.28.8
 	github.com/pressly/goose/v3 v3.28.0
 	github.com/tkrajina/gpxgo v1.5.1
 	github.com/twpayne/go-geom v1.7.0

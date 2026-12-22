@@ -219,6 +219,16 @@ func TestAPIHikes(t *testing.T) {
 		t.Errorf("marked done %+v", done)
 	}
 
+	// The same with the file of a watch, kept as GPX.
+	watch := ana.upload("watch.fit", "?planned=true")
+	if !watch.Planned || watch.StartedAt != nil {
+		t.Fatalf("planned from FIT %+v", watch)
+	}
+	ana.do(http.MethodPost, "/api/hikes/"+watch.ID+"/done", gpxForm(t, "file", "watch.fit"), &done, http.StatusOK)
+	if gpx := ana.do(http.MethodGet, "/api/hikes/"+watch.ID+"/gpx", nil, nil, http.StatusOK); done.StartedAt == nil || !bytes.Contains(gpx, []byte("<gpxtpx:hr>")) {
+		t.Errorf("marked done with FIT %+v", done)
+	}
+
 	var bad struct{ Results []struct{ Code string } }
 	ana.do(http.MethodPost, "/api/hikes", gpxForm(t, "files", "invalid.gpx"), &bad, http.StatusOK)
 	if len(bad.Results) != 1 || bad.Results[0].Code != "invalid_gpx" {
@@ -227,13 +237,13 @@ func TestAPIHikes(t *testing.T) {
 
 	raw := ana.do(http.MethodGet, "/api/hikes/export", nil, nil, http.StatusOK)
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
-	if err != nil || len(zr.File) != 2 {
+	if err != nil || len(zr.File) != 3 {
 		t.Fatalf("export: %v, %d files", err, len(zr.File))
 	}
 
 	var deleted struct{ Deleted int }
-	ana.do(http.MethodPost, "/api/hikes/delete", map[string]any{"ids": []string{h.ID, plan.ID}}, &deleted, http.StatusOK)
-	if deleted.Deleted != 2 {
+	ana.do(http.MethodPost, "/api/hikes/delete", map[string]any{"ids": []string{h.ID, plan.ID, watch.ID}}, &deleted, http.StatusOK)
+	if deleted.Deleted != 3 {
 		t.Errorf("deleted %d", deleted.Deleted)
 	}
 	ana.do(http.MethodGet, "/api/hikes", nil, &list, http.StatusOK)
