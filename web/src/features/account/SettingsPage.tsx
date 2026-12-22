@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import {
   AtProvider,
   DeleteAccount,
+  EmailSection,
   PasswordSection,
   ProfileSection,
   SecondFactors,
@@ -61,6 +62,7 @@ export function SettingsPage() {
                     <ProfileSettings user={me.data} />
                   </ProfileSection>
                 ))}
+              {current.value === 'profile' && !state?.localOff && !atProvider && <EmailSection />}
               {current.value === 'profile' && (
                 <InstallCard
                   title={t('install.title')}

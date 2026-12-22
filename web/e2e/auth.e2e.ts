@@ -34,6 +34,26 @@ test('the language switch translates the page', async ({ visitor }) => {
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
 })
 
+// This server sends no email: the change is made at once. With one, TestAPIChangeEmail opens the link.
+test('an email changes from the settings', async ({ page, account }) => {
+  const email = `new-${account.email}`
+  await page.goto('/settings')
+  const dialog = page.getByRole('dialog', { name: 'Change email' })
+  await page.getByRole('button', { name: 'Change email' }).click()
+  await dialog.getByLabel('New email').fill(email)
+  await dialog.getByLabel('Password').fill('not my password')
+  await dialog.getByRole('button', { name: 'Change email' }).click()
+  await expect(dialog.getByLabel('Password')).toHaveAccessibleDescription('Wrong password.')
+  await dialog.getByLabel('Password').fill(PASSWORD)
+  await dialog.getByRole('button', { name: 'Change email' }).click()
+  await expect(page.getByText('Email changed.')).toBeVisible()
+  await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible()
+
+  // Back to the old one, which the account fixture deletes the account with.
+  const back = await page.request.put('/api/me/email', { data: { email: account.email, password: PASSWORD } })
+  expect(back.ok()).toBeTruthy()
+})
+
 // Reset links, and invites (accounts with a reset link), emailed before the accounts package carried their token in
 // the query; it reads it after #. Email verifications are gone: those accounts sign in.
 test('links emailed before open the new pages', async ({ visitor }) => {

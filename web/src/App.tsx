@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   AcceptInvite,
   AccountsProvider,
+  ConfirmEmail,
   ForgotPassword,
   Invites,
   LinkAccount,
@@ -95,6 +96,7 @@ function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       {/* Not guest-only: emailed links may be opened while signed in as someone else. */}
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/confirm-email" element={<ConfirmEmail />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite" element={<AcceptInvite />} />
       {/* Where the provider's sign-in lands when its email is an account's made here. */}

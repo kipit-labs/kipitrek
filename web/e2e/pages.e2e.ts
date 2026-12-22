@@ -168,6 +168,7 @@ test('every shared and signed-out page opens', async ({ page, account, visitor }
     ['/forgot-password', 'This server sends no email: ask an admin for a link to choose a new password.'],
     ['/reset-password#token=nope', 'Choose a new password'],
     ['/verify-email#token=nope', 'Confirm your email'],
+    ['/confirm-email#token=nope', 'Welcome back to kipitrek.'], // it signs in first
     ['/invite#token=nope', "This invite doesn't work"],
     ['/link-account', 'Sign in again'], // nothing to link: oidc.e2e.ts opens it with an account to link
   ]) {

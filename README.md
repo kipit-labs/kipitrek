@@ -60,6 +60,7 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
 ### Self-hosting
 
 - **Email is optional.** Without `SMTP_HOST`, nothing is emailed and sign-ups don't confirm their email. Invites and password resets become links the admin copies from the admin pages. With it, a sign-up confirms its address by a link before the account exists, and "Forgot password?" mails a reset link.
+- **Changing the email.** Settings › Profile changes the address an account made here signs in with, after its password. With `SMTP_HOST`, a link goes to the new address; opened within an hour, signed in to that account, it makes the change and the old address is told. Without, the change is immediate. An account kipitid signs in changes it there. Admins can't change someone else's.
 - **Behind a reverse proxy**, set `REAL_IP_HEADER` to the header it puts the client IP in and `TRUSTED_PROXIES` to the proxy's addresses. Rate limits and sessions then see real clients. The header is ignored on requests from anywhere else, so clients cannot fake it. Examples:
   - Cloudflare Tunnel into Kubernetes: `REAL_IP_HEADER=CF-Connecting-IP`, `TRUSTED_PROXIES=10.42.0.0/16` (the pod network).
   - nginx or Caddy on the same host: `REAL_IP_HEADER=X-Forwarded-For`, `TRUSTED_PROXIES=127.0.0.1,::1`.
