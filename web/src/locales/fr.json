@@ -74,6 +74,7 @@
     "profileAndAccount": "Profil et compte"
   },
   "errors": {
+    "duplicate": "Vous avez déjà cette randonnée.",
     "generic": "Une erreur s'est produite",
     "tryLater": "Une erreur s'est produite, réessayez plus tard.",
     "required": "Ce champ ne peut pas être vide.",
@@ -234,6 +235,14 @@
     "delete": "Supprimer…"
   },
   "upload": {
+    "duplicatesTitle_one": "Déjà importée",
+    "duplicatesTitle_many": "{{count}} déjà importées",
+    "duplicatesTitle_other": "{{count}} déjà importées",
+    "duplicatesHint_one": "Vous avez déjà cette randonnée : le fichier n'a pas été importé.",
+    "duplicatesHint_many": "Vous avez déjà ces randonnées : les fichiers n'ont pas été importés.",
+    "duplicatesHint_other": "Vous avez déjà ces randonnées : les fichiers n'ont pas été importés.",
+    "importAnyway": "Importer quand même",
+    "skip": "Ne pas importer",
     "onlyGpx": "Seuls les fichiers .gpx sont pris en charge",
     "imported_one": "{{count}} randonnée importée",
     "imported_other": "{{count}} randonnées importées",

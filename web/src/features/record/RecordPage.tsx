@@ -196,7 +196,7 @@ function RecordButtons() {
       return
     }
     upload.mutate(
-      { files: [file] },
+      { files: [file], force: true }, // never drop a recording
       {
         onSuccess: ([result]) => {
           if (!result?.hike) {

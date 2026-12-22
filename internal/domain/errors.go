@@ -15,6 +15,11 @@ var (
 	ErrConflict     = social.ErrConflict
 )
 
+// DuplicateError refuses to import a hike the user has already: Hike, theirs or one they are tagged on.
+type DuplicateError struct{ Hike *Hike }
+
+func (e *DuplicateError) Error() string { return "already imported as " + e.Hike.Name }
+
 // ValidationError reports invalid user input. Code names the problem for
 // clients that show it in the user's language, with Params filling it in.
 type ValidationError struct {

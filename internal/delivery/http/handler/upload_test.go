@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"strings"
@@ -27,6 +28,8 @@ func (s importService) record(kind, filename string, data []byte) (*domain.Hike,
 	switch string(data) {
 	case "bad":
 		return nil, domain.ErrInvalidGPX
+	case "again":
+		return nil, &domain.DuplicateError{Hike: &domain.Hike{Name: "Lac Blanc"}}
 	case "boom":
 		return nil, errors.New("disk full")
 	}
@@ -40,6 +43,10 @@ func (s importService) Import(_ context.Context, _ uuid.UUID, filename string, d
 
 func (s importService) ImportPlanned(_ context.Context, _ uuid.UUID, filename string, data []byte) (*domain.Hike, error) {
 	return s.record("planned", filename, data)
+}
+
+func (s importService) ImportAnyway(_ context.Context, _ uuid.UUID, filename string, data []byte, planned bool) (*domain.Hike, error) {
+	return s.record(fmt.Sprintf("anyway planned=%t", planned), filename, data)
 }
 
 func (s importService) MarkDone(_ context.Context, _, id uuid.UUID, data []byte) (*domain.Hike, error) {
@@ -116,6 +123,22 @@ func TestUploadPlanned(t *testing.T) {
 	imported, status, _, _ := upload(t, "/hikes?planned=true", part{"files", "route.gpx", "<gpx>"})
 	if status != http.StatusOK || strings.Join(*imported, ",") != "planned:route.gpx" {
 		t.Errorf("status %d, imported %v", status, *imported)
+	}
+}
+
+func TestUploadDuplicates(t *testing.T) {
+	imported, status, results, _ := upload(t, "/hikes", part{"files", "a.gpx", "again"}, part{"files", "b.gpx", "<gpx>"})
+	if status != http.StatusOK || len(results) != 2 || strings.Join(*imported, ",") != "done:b.gpx" {
+		t.Fatalf("status %d, results %+v, imported %v", status, results, *imported)
+	}
+	if r := results[0]; r.Code != "duplicate" || r.Duplicate == nil || r.Duplicate.Name != "Lac Blanc" || r.Hike != nil {
+		t.Errorf("duplicate = %+v", r)
+	}
+	for _, planned := range []string{"false", "true"} {
+		imported, _, _, _ := upload(t, "/hikes?force=true&planned="+planned, part{"files", "a.gpx", "<gpx>"})
+		if got := strings.Join(*imported, ","); got != "anyway planned="+planned+":a.gpx" {
+			t.Errorf("imported %s", got)
+		}
 	}
 }
 

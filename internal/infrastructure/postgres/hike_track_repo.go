@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -174,4 +175,22 @@ func (r *HikeRepository) ListSimilar(ctx context.Context, userID, hikeID uuid.UU
 		out[i] = m.toDomain()
 	}
 	return out, nil
+}
+
+func (r *HikeRepository) FindDuplicate(ctx context.Context, userID uuid.UUID, h *domain.Hike, startWithin time.Duration, maxDeviationM float64) (*domain.Hike, error) {
+	g, err := segmentsToGeom(h.Segments)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	err = r.db.WithContext(ctx).Raw(duplicateHikes, map[string]any{"user": userID, "geom": g, "started": h.StartedAt, "distance": h.DistanceM,
+		"min_lon": h.Bounds.MinLon, "min_lat": h.Bounds.MinLat, "max_lon": h.Bounds.MaxLon, "max_lat": h.Bounds.MaxLat, "planned": h.Planned,
+		"within": startWithin.Seconds(), "max": maxDeviationM}).Scan(&ids).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.Find(ctx, ids[0])
 }

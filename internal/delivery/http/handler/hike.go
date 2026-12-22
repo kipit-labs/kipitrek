@@ -15,6 +15,7 @@ import (
 const maxFilesPerUpload = 50
 
 type HikeService interface {
+	ImportAnyway(ctx context.Context, userID uuid.UUID, filename string, data []byte, planned bool) (*domain.Hike, error)
 	Import(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error)
 	ImportPlanned(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error)
 	List(ctx context.Context, viewer, owner uuid.UUID) ([]domain.Hike, error)

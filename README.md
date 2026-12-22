@@ -246,7 +246,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | DELETE | `/api/me/sessions` | sign out every device but this one |
 | DELETE | `/api/me` | `{password}`; permanently deletes the account with its hikes, tags, friendships, kudos and comments, and signs out. A provider account sends `""` and needs a provider sign-in in the last 10 minutes, else `403` `code: reauth_required`; connected to kipitid, it leaves kipitrek only (its friendships stay) |
 | GET | `/api/hikes` | your hikes and those you are tagged on, with stats, bounds, `owner` and `participants` |
-| POST | `/api/hikes` | multipart `files` (one or more GPX), per-file results; `?planned=true` stores them as planned routes, without times or sensor data |
+| POST | `/api/hikes` | multipart `files` (one or more GPX), per-file results; `?planned=true` stores them as planned routes, without times or sensor data. A hike you already have (same track, started within 2 min; planned routes: same track) is `code: duplicate` with `duplicate {id, name}` and isn't stored, unless `?force=true` |
 | GET | `/api/hikes/tracks` | GeoJSON of all tracks |
 | GET | `/api/hikes/export` | zip of the original GPX of every hike you own, named `YYYY-MM-DD name.gpx` |
 | POST | `/api/hikes/export` | `{ids}` (up to 1000): the same zip, limited to those hikes you own |

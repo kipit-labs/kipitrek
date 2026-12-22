@@ -72,8 +72,9 @@ test.describe('recording', () => {
     const save = page.getByRole('button', { name: 'Save hike' })
     await expect(save).toBeEnabled()
 
-    // A file the server could not import. Offline, the save would only wait for the network.
-    await page.route('**/api/hikes', (route) =>
+    // A file the server could not import (forced: a recording is never left out as a duplicate). Offline, the save
+    // would only wait for the network.
+    await page.route('**/api/hikes?*force=true', (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({ json: { results: [{ filename: 'recording.gpx' }] } })
         : route.fallback(),

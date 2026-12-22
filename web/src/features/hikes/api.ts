@@ -62,6 +62,8 @@ export type Tracks = GeoJSON.FeatureCollection<GeoJSON.MultiLineString, TrackPro
 export type UploadResult = {
   filename: string
   hike?: Hike
+  /** The hike the file repeats, for the code `duplicate`. */
+  duplicate?: { id: string; name: string }
   error?: string
   /** Set with error, to show it in the user's language. */
   code?: string
@@ -80,10 +82,11 @@ export function getTracks() {
   return api<Tracks>('/hikes/tracks')
 }
 
-export async function uploadHikes({ files, planned = false }: { files: File[]; planned?: boolean }) {
+/** Results are in the order of the files; `force` imports those that repeat a hike too. */
+export async function uploadHikes({ files, planned = false, force = false }: { files: File[]; planned?: boolean; force?: boolean }) {
   const body = new FormData()
   for (const f of files) body.append('files', f)
-  const res = await api<{ results: UploadResult[] }>(planned ? '/hikes?planned=true' : '/hikes', { method: 'POST', body })
+  const res = await api<{ results: UploadResult[] }>(`/hikes?planned=${planned}&force=${force}`, { method: 'POST', body })
   return res.results
 }
 

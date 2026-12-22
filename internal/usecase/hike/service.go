@@ -2,6 +2,7 @@ package hike
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -57,18 +58,31 @@ func (s *Service) authorize(ctx context.Context, viewer, owner uuid.UUID) error 
 	return nil
 }
 
-// Import parses a GPX file and stores it as a hike owned by userID.
+// Import parses a GPX file and stores it as a hike owned by userID. One they have already (theirs, or one a friend
+// tagged them on) is a *domain.DuplicateError.
 func (s *Service) Import(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error) {
-	return s.importHike(ctx, userID, filename, data, false)
+	return s.importHike(ctx, userID, filename, data, false, false)
+}
+
+// ImportAnyway is Import, or ImportPlanned, for a hike the user has already.
+func (s *Service) ImportAnyway(ctx context.Context, userID uuid.UUID, filename string, data []byte, planned bool) (*domain.Hike, error) {
+	return s.importHike(ctx, userID, filename, data, planned, true)
 }
 
 // ImportPlanned stores a GPX route as a hike userID plans to do. Only the
-// route is kept: times and sensor data of whoever recorded it are dropped.
+// route is kept: times and sensor data of whoever recorded it are dropped. The same route planned already is a
+// *domain.DuplicateError, walked already isn't.
 func (s *Service) ImportPlanned(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error) {
-	return s.importHike(ctx, userID, filename, data, true)
+	return s.importHike(ctx, userID, filename, data, true, false)
 }
 
-func (s *Service) importHike(ctx context.Context, userID uuid.UUID, filename string, data []byte, planned bool) (*domain.Hike, error) {
+const (
+	// duplicateStart is how far apart two records of one hike may start, duplicateDeviationM how far apart they may stray.
+	duplicateStart      = 2 * time.Minute
+	duplicateDeviationM = 50
+)
+
+func (s *Service) importHike(ctx context.Context, userID uuid.UUID, filename string, data []byte, planned, anyway bool) (*domain.Hike, error) {
 	if planned {
 		route, err := s.parser.Route(data)
 		if err != nil {
@@ -94,6 +108,15 @@ func (s *Service) importHike(ctx context.Context, userID uuid.UUID, filename str
 	h.Name = name
 	h.Planned = planned
 	h.CreatedAt = s.now().UTC()
+	if !anyway {
+		of, err := s.hikes.FindDuplicate(ctx, userID, h, duplicateStart, duplicateDeviationM)
+		if err == nil {
+			return nil, &domain.DuplicateError{Hike: of}
+		}
+		if !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
+	}
 	if err := s.hikes.Create(ctx, h); err != nil {
 		return nil, err
 	}

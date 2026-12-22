@@ -73,6 +73,7 @@
     "profileAndAccount": "Profile and account"
   },
   "errors": {
+    "duplicate": "You already have this hike.",
     "generic": "Something went wrong",
     "tryLater": "Something went wrong, try again later.",
     "required": "This can't be empty.",
@@ -229,6 +230,12 @@
     "delete": "Delete…"
   },
   "upload": {
+    "duplicatesTitle_one": "Already imported",
+    "duplicatesTitle_other": "{{count}} already imported",
+    "duplicatesHint_one": "This file is a hike you already have, so it was left out.",
+    "duplicatesHint_other": "These files are hikes you already have, so they were left out.",
+    "importAnyway": "Import anyway",
+    "skip": "Leave out",
     "onlyGpx": "Only .gpx files are supported",
     "imported_one": "Imported {{count}} hike",
     "imported_other": "Imported {{count}} hikes",

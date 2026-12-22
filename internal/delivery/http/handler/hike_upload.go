@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
 	"net/http"
+
+	"github.com/google/uuid"
 
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/dto"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
@@ -17,8 +20,14 @@ import (
 func (h *HikeHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	user := middleware.ViewerID(r.Context())
 	importFile := h.svc.Import
-	if r.URL.Query().Get("planned") == "true" {
+	planned := r.URL.Query().Get("planned") == "true"
+	if planned {
 		importFile = h.svc.ImportPlanned
+	}
+	if r.URL.Query().Get("force") == "true" { // duplicates too
+		importFile = func(ctx context.Context, userID uuid.UUID, filename string, data []byte) (*domain.Hike, error) {
+			return h.svc.ImportAnyway(ctx, userID, filename, data, planned)
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxFileSize*maxFilesPerUpload)
 
@@ -61,14 +70,19 @@ func (h *HikeHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			res.Params = map[string]any{"max": h.maxFileSize >> 20}
 		default:
 			hike, err := importFile(r.Context(), user, part.FileName(), data)
-			if err != nil {
-				if !errors.Is(err, domain.ErrInvalidGPX) {
-					writeError(w, r, err)
-					return
-				}
+			var duplicate *domain.DuplicateError
+			switch {
+			case errors.As(err, &duplicate):
+				res.Error = "already imported"
+				res.Code = "duplicate"
+				res.Duplicate = &dto.HikeRef{ID: duplicate.Hike.ID.String(), Name: duplicate.Hike.Name}
+			case errors.Is(err, domain.ErrInvalidGPX):
 				res.Error = "not a valid GPX file"
 				res.Code = "invalid_gpx"
-			} else {
+			case err != nil:
+				writeError(w, r, err)
+				return
+			default:
 				d := dto.NewHike(hike)
 				res.Hike = &d
 			}

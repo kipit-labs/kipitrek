@@ -300,23 +300,43 @@ func (r *HikeRepository) RemoveParticipant(ctx context.Context, hikeID, userID u
 	return r.db.WithContext(ctx).Where("hike_id = ? AND user_id = ?", hikeID, userID).Delete(&HikeParticipantModel{}).Error
 }
 
-// similarHikes finds the viewer's hikes that follow the same route as a given
-// hike. Cheap filters (overlapping bounds, distance within 20%) narrow the
-// candidates before the Hausdorff distance, which is measured on ~10 m
-// simplified tracks in web mercator and scaled back to ground meters.
-const similarHikes = `
-SELECT h2.id FROM hikes h1
-JOIN hikes h2 ON h2.id <> h1.id
-WHERE h1.id = @hike
-  AND (h2.user_id = @user OR h2.id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user))
-  AND NOT h2.planned
-  AND h2.min_lon <= h1.max_lon AND h2.max_lon >= h1.min_lon
+// mine selects the hikes h2 the user owns or is tagged on.
+const mine = `(h2.user_id = @user OR h2.id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user))`
+
+// sameTrack is whether the tracks of h1 and h2 stay within @max meters of each other. Overlapping bounds narrow the
+// candidates before the Hausdorff distance, which is measured on ~10 m simplified tracks in web mercator and scaled
+// back to ground meters.
+const sameTrack = `h2.min_lon <= h1.max_lon AND h2.max_lon >= h1.min_lon
   AND h2.min_lat <= h1.max_lat AND h2.max_lat >= h1.min_lat
-  AND h2.distance_m BETWEEN h1.distance_m / 1.25 AND h1.distance_m * 1.25
   AND ST_HausdorffDistance(
         ST_Transform(ST_Force2D(ST_Simplify(h1.geom, 0.0001)), 3857),
         ST_Transform(ST_Force2D(ST_Simplify(h2.geom, 0.0001)), 3857)
       ) * cos(radians((h1.min_lat + h1.max_lat) / 2)) <= @max`
+
+// similarHikes finds the viewer's hikes that follow the same route as a given
+// hike: about as long (within 20%), so the costly comparison runs on few.
+const similarHikes = `
+SELECT h2.id FROM hikes h1
+JOIN hikes h2 ON h2.id <> h1.id
+WHERE h1.id = @hike AND ` + mine + `
+  AND NOT h2.planned
+  AND h2.distance_m BETWEEN h1.distance_m / 1.25 AND h1.distance_m * 1.25
+  AND ` + sameTrack
+
+// duplicateHikes finds the user's hikes that a new one, given by its columns, repeats.
+const duplicateHikes = `
+WITH h1 AS (SELECT CAST(@geom AS geometry) AS geom, CAST(@started AS timestamptz) AS started_at,
+  CAST(@distance AS double precision) AS distance_m, CAST(@min_lon AS double precision) AS min_lon,
+  CAST(@min_lat AS double precision) AS min_lat, CAST(@max_lon AS double precision) AS max_lon,
+  CAST(@max_lat AS double precision) AS max_lat)
+SELECT h2.id FROM h1, hikes h2
+WHERE ` + mine + `
+  AND h2.planned = @planned
+  AND (h2.planned OR CASE WHEN h1.started_at IS NULL OR h2.started_at IS NULL
+    THEN h2.distance_m BETWEEN h1.distance_m * 0.98 AND h1.distance_m * 1.02
+    ELSE abs(extract(epoch FROM h2.started_at - h1.started_at)) <= @within END)
+  AND ` + sameTrack + `
+ORDER BY h2.created_at LIMIT 1`
 
 // feedHikes selects the done hikes of friends who share their hikes, but those
 // capped private (domain.Hike.Visibility), and those the user was tagged on,
