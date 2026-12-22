@@ -117,6 +117,9 @@ func (h *HikeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []dto.Hike{dto.NewHike(hike)}
 	out[0].WeatherHours = hike.Weather
+	if viewer == hike.UserID {
+		out[0].Visibility = &hike.Visibility
+	}
 	if err := h.withInteractions(r.Context(), viewer, out); err != nil {
 		writeError(w, r, err)
 		return
@@ -133,17 +136,19 @@ func (h *HikeHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if in.Name == nil && in.Notes == nil && in.Labels == nil {
+	if in.Name == nil && in.Notes == nil && in.Labels == nil && in.Visibility == nil {
 		writeJSON(w, http.StatusBadRequest, dto.Error{Error: "nothing to update", Code: "invalid_body"})
 		return
 	}
-	u := domain.HikeUpdate{Name: in.Name, Notes: in.Notes, Labels: in.Labels}
+	u := domain.HikeUpdate{Name: in.Name, Notes: in.Notes, Labels: in.Labels, Visibility: in.Visibility}
 	hike, err := h.svc.Update(r.Context(), middleware.ViewerID(r.Context()), id, u)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, dto.NewHike(hike))
+	out := dto.NewHike(hike)
+	out.Visibility = &hike.Visibility
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *HikeHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +256,8 @@ func (h *HikeHandler) Card(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, dto.Error{Error: "not found", Code: "not_found"})
 		return
 	}
-	hike, track, err := h.svc.Card(r.Context(), middleware.ViewerID(r.Context()), id)
+	viewer := middleware.ViewerID(r.Context())
+	hike, track, err := h.svc.Card(r.Context(), viewer, id)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -263,7 +269,12 @@ func (h *HikeHandler) Card(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/png")
 	// Previews are fetched by link unfurlers; an hour keeps renames showing up soon.
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	// Someone signed in may see what others may not: a shared cache must not keep that.
+	if viewer == uuid.Nil {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	} else {
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
 	_, _ = w.Write(png)
 }
 

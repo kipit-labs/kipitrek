@@ -1,5 +1,7 @@
 import type * as GeoJSON from 'geojson'
 
+import type { Visibility } from '@kipit-labs/social'
+
 import type { Person } from '@/features/account/displayName'
 import type { HikeTiles } from '@/features/map/tiles'
 import { api, ApiError } from '@/lib/api'
@@ -46,6 +48,8 @@ export type Hike = {
   owner?: Person
   /** Friends the owner tagged. */
   participants?: Person[]
+  /** Who sees it at most, "" when it follows your profile: on single reads of your own hikes. */
+  visibility?: Visibility | ''
   /** Kudos and comments, on single-hike reads and the activity feed. */
   interactions?: { kudos: number; comments: number; kudoed: boolean }
 }
@@ -83,7 +87,7 @@ export async function uploadHikes({ files, planned = false }: { files: File[]; p
   return res.results
 }
 
-export type HikeUpdate = { name?: string; notes?: string; labels?: string[] }
+export type HikeUpdate = { name?: string; notes?: string; labels?: string[]; visibility?: Visibility | '' }
 
 /** Hikes actually walked, for stats and records. */
 export function doneHikes(hikes: Hike[]): Hike[] {

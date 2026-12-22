@@ -30,6 +30,7 @@ import { PlannedStart } from './PlannedStart'
 import { ProfileCharts } from './ProfileCharts'
 import { RecordBadge } from './RecordBadge'
 import { SameRoute } from './SameRoute'
+import { VisibilitySelect } from './VisibilitySelect'
 import { useTimeZone } from './timezone'
 import { ReplayControls } from './ReplayControls'
 import { ReplayMap } from './ReplayMap'
@@ -134,6 +135,7 @@ export function HikePage() {
             {hike.data.planned && <PlannedBadge />}
             {date && <p className="text-muted-foreground text-sm">{date}</p>}
             <Participants hike={hike.data} isOwner={isOwner} viewerId={me.data?.id} />
+            {isOwner && me.data && <VisibilitySelect hike={hike.data} profile={me.data.visibility} />}
             {me.data && <RecordBadge hikeId={hike.data.id} />}
             <KudosButton
               path={`/api/hikes/${hike.data.id}`}

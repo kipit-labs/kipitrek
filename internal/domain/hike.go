@@ -63,11 +63,11 @@ type Hike struct {
 	Planned bool
 	// Labels are the owner's free-form labels, lowercase and sorted.
 	Labels []string
-	// Visibility caps how far the hike shows through its owner, "" for no cap; each participant (User.Visibility
-	// in Participants) is as far as it shows through them, capped likewise. Caps are set only to keep hikes from
-	// showing to more people when kipitid's profile replaces their people's (UserRepository.LinkSubject,
-	// People.UpsertUser), and only narrow: a hike shows to whoever sees one of its people, as far as both that
-	// person's visibility and the cap through them allow.
+	// Visibility caps how far the hike shows, through its owner and its participants alike, "" for no cap (it follows
+	// their profiles). The owner sets it, and so does kipitid's profile replacing the owner's, to keep the hike from
+	// showing to more people (UserRepository.LinkSubject, People.UpsertUser), which caps it through a participant
+	// (User.Visibility in Participants) likewise. Caps only narrow: a hike shows to whoever sees one of its people,
+	// as far as that person's visibility and the caps allow.
 	Visibility social.Visibility
 	HikeDerived
 	// DerivedVersion is the version of the code that computed HikeDerived;
@@ -99,6 +99,8 @@ type HikeUpdate struct {
 	Notes   *string
 	Labels  *[]string
 	Planned *bool
+	// Visibility is the hike's cap, "" to clear it.
+	Visibility *social.Visibility
 }
 
 // HikeTrack is a lightweight, possibly simplified geometry for map display.

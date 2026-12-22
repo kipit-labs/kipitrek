@@ -107,7 +107,7 @@ type HikeModel struct {
 	DurationS      int64      `gorm:"not null"`
 	Notes          string     `gorm:"not null;default:''"`
 	Planned        bool       `gorm:"not null;default:false"`
-	// Visibility caps the hike's showing through its owner (domain.Hike.Visibility); NULL is none.
+	// Visibility caps how far the hike shows (domain.Hike.Visibility); NULL is none.
 	Visibility     *string
 	Labels         []HikeLabelModel      `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`
 	BestEfforts    []HikeBestEffortModel `gorm:"foreignKey:HikeID;constraint:OnDelete:CASCADE"`

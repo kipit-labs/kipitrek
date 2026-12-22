@@ -282,6 +282,69 @@ func TestAPIVisibilityAndFriends(t *testing.T) {
 		t.Errorf("feed %+v", feed.Hikes)
 	}
 
+	// A hike kept to its people is nobody else's, even through someone tagged on it who shows to everyone.
+	cy := a.signUp(t)
+	bo.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "public"}, nil, http.StatusOK)
+	cy.do(http.MethodPut, "/api/social/friends/"+ana.id, nil, nil, http.StatusOK)
+	ana.do(http.MethodPut, "/api/social/friends/"+cy.id, nil, nil, http.StatusOK)
+	ana.do(http.MethodPut, path+"/participants/"+bo.id, nil, nil, http.StatusNoContent)
+	sees(anon, true)
+	setOwn := func(v string) {
+		t.Helper()
+		var set struct{ Visibility *string }
+		ana.do(http.MethodPatch, path, map[string]string{"visibility": v}, &set, http.StatusOK)
+		if set.Visibility == nil || *set.Visibility != v {
+			t.Errorf("set %q, answered %v", v, set.Visibility)
+		}
+	}
+	lists := func(who *client, owner string, feed bool) (n int) {
+		t.Helper()
+		var list []hikeJSON
+		who.do(http.MethodGet, "/api/users/"+owner+"/hikes", nil, &list, http.StatusOK)
+		var tracks struct{ Features []any }
+		who.do(http.MethodGet, "/api/users/"+owner+"/hikes/tracks", nil, &tracks, http.StatusOK)
+		n = len(list) + len(tracks.Features)
+		if feed {
+			var page struct{ Hikes []hikeJSON }
+			who.do(http.MethodGet, "/api/feed", nil, &page, http.StatusOK)
+			n += len(page.Hikes)
+		}
+		return n
+	}
+	if n := lists(cy, ana.id, true) + lists(anon, bo.id, false); n != 5 {
+		t.Errorf("listed %d times before, want 5", n)
+	}
+	setOwn("private")
+	for _, who := range []*client{cy, anon} {
+		for _, sub := range []string{"", "/profile", "/gpx", "/card.png", "/summits", "/comments"} {
+			who.do(http.MethodGet, path+sub, nil, nil, http.StatusNotFound)
+		}
+	}
+	cy.do(http.MethodPut, path+"/kudos", nil, nil, http.StatusNotFound)
+	if n := lists(cy, ana.id, true) + lists(cy, bo.id, false) + lists(anon, bo.id, false); n != 0 {
+		t.Errorf("a private hike is listed %d times", n)
+	}
+	sees(ana, true)
+	sees(bo, true)
+	setOwn("friends")
+	sees(cy, true)
+	sees(anon, false)
+	// Only its owner sets it, or is told what it is.
+	for _, who := range []*client{bo, cy} {
+		who.do(http.MethodPatch, path, map[string]string{"visibility": ""}, nil, http.StatusNotFound)
+		var seen struct{ Visibility *string }
+		who.do(http.MethodGet, path, nil, &seen, http.StatusOK)
+		if seen.Visibility != nil {
+			t.Errorf("someone else is told the hike's visibility: %q", *seen.Visibility)
+		}
+	}
+	anon.do(http.MethodPatch, path, map[string]string{"visibility": ""}, nil, http.StatusUnauthorized)
+	ana.do(http.MethodPatch, path, map[string]string{"visibility": "everyone"}, nil, http.StatusBadRequest)
+	setOwn("")
+	sees(anon, true)
+
+	bo.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "private"}, nil, http.StatusOK)
+	ana.do(http.MethodDelete, path+"/participants/"+bo.id, nil, nil, http.StatusNoContent)
 	bo.do(http.MethodDelete, "/api/social/friends/"+ana.id, nil, nil, http.StatusNoContent)
 	sees(bo, false)
 	bo.do(http.MethodDelete, "/api/social/friends/"+ana.id, nil, nil, http.StatusNotFound)

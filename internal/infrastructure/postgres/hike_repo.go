@@ -39,11 +39,11 @@ func withDetails(db *gorm.DB) *gorm.DB {
 const ownedOrTagged = "user_id = ? OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = ?)"
 
 // shownThrough matches the hikes a user owns or is tagged on that show through them to a viewer who sees shown of
-// theirs: with no cap through the user (domain.Hike.Visibility), or one of shown.
+// theirs: with no cap on the hike or on it through the user (domain.Hike.Visibility), or ones of shown.
 func shownThrough(userID uuid.UUID, shown []social.Visibility) func(*gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
-		return db.Where(`(hikes.user_id = @user AND (hikes.visibility IS NULL OR hikes.visibility IN @shown))
-			OR hikes.id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user AND (visibility IS NULL OR visibility IN @shown))`,
+		return db.Where(`(hikes.visibility IS NULL OR hikes.visibility IN @shown) AND (hikes.user_id = @user
+			OR hikes.id IN (SELECT p.hike_id FROM hike_participants p WHERE p.user_id = @user AND (p.visibility IS NULL OR p.visibility IN @shown)))`,
 			map[string]any{"user": userID, "shown": shown})
 	}
 }
@@ -212,6 +212,9 @@ func (r *HikeRepository) Update(ctx context.Context, userID, id uuid.UUID, u dom
 		}
 		if u.Planned != nil {
 			cols["planned"] = *u.Planned
+		}
+		if u.Visibility != nil {
+			cols["visibility"] = orNull(string(*u.Visibility))
 		}
 		if len(cols) > 0 {
 			if err := tx.Model(&HikeModel{}).Where("id = ?", id).Updates(cols).Error; err != nil {

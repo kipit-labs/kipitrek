@@ -32,12 +32,12 @@ func (f *fakeRepo) Create(_ context.Context, h *domain.Hike) error {
 	return nil
 }
 
-// ListByUser applies shown to owned hikes only: the fakes cap nothing through participants.
+// ListByUser applies the hike's own cap: the fakes cap nothing more through participants.
 func (f *fakeRepo) ListByUser(_ context.Context, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
 	var out []domain.Hike
 	for _, h := range f.hikes {
-		owned := h.UserID == userID && (h.Visibility == "" || slices.Contains(shown, h.Visibility))
-		if owned || slices.Contains(f.tags[h.ID], userID) {
+		uncapped := h.Visibility == "" || slices.Contains(shown, h.Visibility)
+		if uncapped && (h.UserID == userID || slices.Contains(f.tags[h.ID], userID)) {
 			out = append(out, *h)
 		}
 	}
@@ -100,6 +100,9 @@ func (f *fakeRepo) Update(ctx context.Context, userID, id uuid.UUID, u domain.Hi
 	}
 	if u.Planned != nil {
 		h.Planned = *u.Planned
+	}
+	if u.Visibility != nil {
+		h.Visibility = *u.Visibility
 	}
 	return nil
 }

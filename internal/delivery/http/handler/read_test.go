@@ -128,8 +128,15 @@ func TestCard(t *testing.T) {
 
 	render := func(*domain.Hike, []domain.Segment) ([]byte, error) { return []byte("png"), nil }
 	rec = call(NewHikeHandler(s, nil, render, 1).Card, http.MethodGet, "/hikes/{id}/card.png", target, nil, owner)
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "public, max-age=3600" {
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "private, no-store" {
 		t.Errorf("status %d, headers %v", rec.Code, rec.Header())
+	}
+	// Only what anyone may see goes to shared caches: here, the fake's owner is the signed-out visitor.
+	anyones := newReadService()
+	anyones.hike.UserID = uuid.Nil
+	rec = call(NewHikeHandler(anyones, nil, render, 1).Card, http.MethodGet, "/hikes/{id}/card.png", "/hikes/"+anyones.hike.ID.String()+"/card.png", nil, nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=3600" {
+		t.Errorf("signed out: status %d, headers %v", rec.Code, rec.Header())
 	}
 
 	broken := func(*domain.Hike, []domain.Segment) ([]byte, error) { return nil, errors.New("font missing") }

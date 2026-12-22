@@ -73,6 +73,8 @@ type Hike struct {
 	Owner *PublicUser `json:"owner,omitempty"`
 	// Participants is omitted on hikes just created by an upload.
 	Participants []PublicUser `json:"participants,omitempty"`
+	// Visibility is the hike's own, "" when it follows the profile; set for its owner, on single-hike reads.
+	Visibility *social.Visibility `json:"visibility,omitempty"`
 	// Interactions is set on single-hike reads and the activity feed.
 	Interactions *social.Counts `json:"interactions,omitempty"`
 }
@@ -175,6 +177,8 @@ type UpdateHike struct {
 	Name   *string   `json:"name"`
 	Notes  *string   `json:"notes"`
 	Labels *[]string `json:"labels"`
+	// Visibility caps who sees the hike; "" follows the profile.
+	Visibility *social.Visibility `json:"visibility"`
 }
 
 type UploadResult struct {
