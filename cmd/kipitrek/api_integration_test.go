@@ -134,6 +134,46 @@ func TestAPIAccountLifecycle(t *testing.T) {
 	}
 }
 
+// A new address takes over once the link mailed to it is opened in the account that asked, not before; the old one is told.
+func TestAPIChangeEmail(t *testing.T) {
+	a := newTestApp(t)
+	ana, bo := a.signUp(t), a.signUp(t)
+	const change, confirm = "/api/me/email", "/api/me/email/confirm"
+	to := func(email, password string) map[string]string {
+		return map[string]string{"email": email, "password": password}
+	}
+	signIn := func(email string, status int) {
+		t.Helper()
+		a.visitor(t).do(http.MethodPost, "/api/auth/login", to(email, password), nil, status)
+	}
+	next := "new-" + ana.email
+
+	ana.do(http.MethodPut, change, to(next, "wrong password"), nil, http.StatusBadRequest)
+	if code := ana.errorCode(http.MethodPut, change, to(bo.email, password), http.StatusConflict); code != accounts.CodeEmailTaken {
+		t.Errorf("another account's email: code %q", code)
+	}
+	ana.do(http.MethodPut, change, to(next, password), nil, http.StatusAccepted)
+	token := map[string]string{"token": a.token(t, next)}
+	signIn(next, http.StatusUnauthorized)
+	signIn(ana.email, http.StatusOK)
+	if code := bo.errorCode(http.MethodPost, confirm, token, http.StatusBadRequest); code != accounts.CodeInvalidEmailChange {
+		t.Errorf("the link in another account: code %q", code)
+	}
+
+	ana.do(http.MethodPost, confirm, token, nil, http.StatusOK)
+	if me := ana.me(); me.Email != next || me.ID != ana.id || me.EmailVerifiedAt == nil {
+		t.Errorf("changed to %q, verified %v", me.Email, me.EmailVerifiedAt)
+	}
+	signIn(ana.email, http.StatusUnauthorized)
+	signIn(next, http.StatusOK)
+	a.app.accounts.Wait()
+	a.mail.mu.Lock()
+	defer a.mail.mu.Unlock()
+	if told := a.mail.last[ana.email]; !strings.Contains(told, next) {
+		t.Errorf("the old address got %q", told)
+	}
+}
+
 // hasCookie is whether c holds the cookie name for u.
 func hasCookie(c *client, u *url.URL, name string) bool {
 	for _, k := range c.http.Jar.Cookies(u) {

@@ -234,6 +234,19 @@ func (a *Accounts) UpdatePassword(ctx context.Context, id, hash string) error {
 	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET password_hash = ? WHERE id = ?", hash, u))
 }
 
+func (a *Accounts) SetEmail(ctx context.Context, id, email string, verifiedAt *time.Time) error {
+	u, err := uid(id)
+	if err != nil {
+		return err
+	}
+	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := changed(tx.Exec("UPDATE users SET email = ?, email_verified_at = ? WHERE id = ?", email, verifiedAt, u)); err != nil {
+			return err
+		}
+		return tx.Exec("DELETE FROM password_resets WHERE user_id = ?", u).Error
+	})
+}
+
 // UpdateProfile saves the name, language and visibility kipitrek's own settings edit.
 func (a *Accounts) UpdateProfile(ctx context.Context, u domain.User) error {
 	id, err := uid(u.ID)
