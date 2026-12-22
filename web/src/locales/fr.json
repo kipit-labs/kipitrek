@@ -144,6 +144,27 @@
     "withYouAnd": "Avec vous, {{names}}",
     "with": "Avec {{names}}"
   },
+  "notifications": {
+    "title": "Notifications",
+    "unread_one": "Notifications, {{count}} non lue",
+    "unread_other": "Notifications, {{count}} non lues",
+    "unread_many": "Notifications, {{count}} non lues",
+    "markAllRead": "Tout marquer comme lu",
+    "new": "Non lue",
+    "loadFailed": "Impossible de charger vos notifications",
+    "empty": "Rien pour l'instant. Les kudos, commentaires et identifications des autres s'affichent ici.",
+    "kudos": "{{name}} a donné un kudos à {{hike}}",
+    "kudosMore_one": "{{name}} et {{count}} autre personne ont donné un kudos à {{hike}}",
+    "comment": "{{name}} a commenté {{hike}}",
+    "commentMore_one": "{{name}} et {{count}} autre personne ont commenté {{hike}}",
+    "tagged": "{{name}} vous a identifié sur {{hike}}",
+    "friend_request": "{{name}} vous a envoyé une demande d'ami",
+    "friend_accepted": "{{name}} a accepté votre demande d'ami",
+    "kudosMore_other": "{{name}} et {{count}} autres personnes ont donné un kudos à {{hike}}",
+    "kudosMore_many": "{{name}} et {{count}} autres personnes ont donné un kudos à {{hike}}",
+    "commentMore_other": "{{name}} et {{count}} autres personnes ont commenté {{hike}}",
+    "commentMore_many": "{{name}} et {{count}} autres personnes ont commenté {{hike}}"
+  },
   "comments": {
     "title": "Commentaires",
     "comment": "Commenter",

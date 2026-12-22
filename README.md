@@ -122,7 +122,7 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
     sessions go, the person stays, with their friends at kipitid, as not on kipitrek (friendships from before with
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
-  - kipitrek sends no friend notifications (it never did): kipitid notifies.
+  - kipitrek's bell leaves friend requests out: kipitid notifies.
 - **Leaving kipitid.** One command takes kipitrek off kipitid and keeps everyone, with their hikes and friends. It asks
   kipitid nothing, so it works once kipitid is gone.
   1. Stop kipitrek and back up its database.
@@ -248,6 +248,8 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 - **Take a backup of the database before upgrading. To roll back, restore that backup: never start 1.8.0 on the migrated database**, which it would corrupt (AutoMigrate re-adds its columns, the kipitid sync makes the people again, and a new admin is promoted). Deploy this upgrade with `strategy: Recreate`, not a rolling update, so no 1.8.0 pod runs on the migrated schema. The migration's goose Down (tested, but no command runs it) would lose sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`.
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant, as far as the hike's own visibility and the cap through that person allow (kudos and comments included): the owner can keep a hike to fewer people than their profile, never open it to more, and its owner and the people tagged always see it; anything else answers 404. A profile lists the hikes that show through that person.
+- The bell lists kudos, comments, tags and friend requests, read from the tables that hold them: undone, they are gone.
+  Only what was read is stored (`notification_reads`). The app asks for the unread count every minute.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`. A FIT file is turned into GPX first, and only that GPX is kept.
 - Stats derived from the GPX (elevation loss, min/max elevation, moving time, and best efforts: the fastest 1, 5, 10, 21.1 and 42.2 km in `hike_best_efforts`, and the zoom-14 tiles crossed in `hike_tiles`) are computed on import and stamped with `derived_version`; on startup a background job recomputes hikes stored by an older version (bump `hike.DerivedVersion` when adding one).
 - `GET /api/hikes/tracks` returns a simplified GeoJSON `FeatureCollection` (`ST_SimplifyPreserveTopology`) for the map.

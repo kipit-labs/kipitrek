@@ -142,6 +142,24 @@
     "withYouAnd": "With you, {{names}}",
     "with": "With {{names}}"
   },
+  "notifications": {
+    "title": "Notifications",
+    "unread_one": "Notifications, {{count}} unread",
+    "unread_other": "Notifications, {{count}} unread",
+    "markAllRead": "Mark all as read",
+    "new": "Unread",
+    "loadFailed": "Could not load your notifications",
+    "empty": "Nothing yet. Kudos, comments and tags from others show up here.",
+    "kudos": "{{name}} gave kudos on {{hike}}",
+    "kudosMore_one": "{{name}} and {{count}} other gave kudos on {{hike}}",
+    "kudosMore_other": "{{name}} and {{count}} others gave kudos on {{hike}}",
+    "comment": "{{name}} commented on {{hike}}",
+    "commentMore_one": "{{name}} and {{count}} other commented on {{hike}}",
+    "commentMore_other": "{{name}} and {{count}} others commented on {{hike}}",
+    "tagged": "{{name}} tagged you on {{hike}}",
+    "friend_request": "{{name}} sent you a friend request",
+    "friend_accepted": "{{name}} accepted your friend request"
+  },
   "comments": {
     "title": "Comments",
     "comment": "Comment",

@@ -23,6 +23,7 @@ import { boundsBetween } from '@/features/hike-detail/profile'
 import { FitBounds } from '@/features/hikes/FitBounds'
 import { useHikes, useMarkHikeDone, useUploadHikes } from '@/features/hikes/useHikes'
 import { LayeredMap } from '@/features/map/LayeredMap'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { codeMessage, errorMessage } from '@/lib/errors'
 import { formatClock, formatDate, formatDistance, formatElevation } from '@/lib/format'
 
@@ -50,8 +51,9 @@ export function RecordPage() {
 
   return (
     <>
-      <div className="absolute top-2 left-2 z-10">
+      <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
         <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
+        <NotificationBell className="bg-background shadow-sm" variant="outline" />
       </div>
       <LayeredMap className="size-full" center={here ? [here.lon, here.lat] : undefined} zoom={here ? 15 : 2}>
         {plan && <PlannedRouteLine profile={plan} />}

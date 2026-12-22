@@ -29,6 +29,8 @@ type Deps struct {
 	// Social serves the routes shared with the other kipit-labs apps.
 	Social  *handler.SocialHandler
 	Summits *handler.SummitHandler
+	// Notifications tell what others did about someone's hikes and friendships.
+	Notifications *handler.NotificationHandler
 	// MCP serves AI agents their tools, once the accounts module let them in.
 	MCP http.Handler
 	// OIDC is the provider (kipitid) people sign in at; no Issuer for none.
@@ -100,6 +102,9 @@ func newRouter(d Deps) (*api, http.Handler) {
 	own("GET /api/tiles", d.Hikes.Tiles)
 	own("GET /api/summits", d.Summits.Mine)
 	own("GET /api/feed", d.Hikes.Feed)
+	own("GET /api/notifications", d.Notifications.List)
+	own("GET /api/notifications/unread-count", d.Notifications.UnreadCount)
+	own("POST /api/notifications/read", d.Notifications.Read)
 	own("PATCH /api/hikes/{id}", d.Hikes.Update)
 	own("POST /api/hikes/{id}/done", d.Hikes.MarkDone)
 	own("DELETE /api/hikes/{id}", d.Hikes.Delete)

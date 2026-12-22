@@ -11,6 +11,7 @@ import {
 } from '@kipit-labs/kipitidy/breadcrumb'
 import { Separator } from '@kipit-labs/kipitidy/separator'
 import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +28,7 @@ type Props = {
 }
 
 /**
- * The one header every page uses: sidebar button, breadcrumb and actions, with
+ * The one header every page uses: sidebar button, breadcrumb, actions and notifications, with
  * the page's tabs or filters below, all above a single divider. On phones only
  * the current page's crumb shows.
  */
@@ -78,6 +79,7 @@ export function PageHeader({ crumbs, actions, children, className }: Props) {
           </BreadcrumbList>
         </Breadcrumb>
         {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+        {signedIn && <NotificationBell />}
       </div>
       {children}
     </header>
