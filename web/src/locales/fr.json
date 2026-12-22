@@ -578,6 +578,12 @@
       "profile_public": "Quiconque a le lien voit vos randonnées, même sans compte."
     }
   },
+  "install": {
+    "title": "Installer l'app",
+    "description": "Ouvrez kipitrek depuis l'écran d'accueil, en plein écran, et enregistrez une randonnée même sans réseau.",
+    "ios": "Dans Safari, touchez Partager, puis Sur l'écran d'accueil.",
+    "install": "Installer"
+  },
   "accounts": {
     "account": {
       "deleteDescription": "Supprimer votre compte efface définitivement vos randonnées, identifications, amis, bravos et commentaires. C'est irréversible.",
