@@ -578,6 +578,10 @@
       "profile_public": "Quiconque a le lien voit vos randonnées, même sans compte."
     }
   },
+  "agents": {
+    "read": "Lire vos randonnées, notes, statistiques et sommets, jamais les traces",
+    "write": "Modifier le nom, les notes et les étiquettes de vos randonnées"
+  },
   "install": {
     "title": "Installer l'app",
     "description": "Ouvrez kipitrek depuis l'écran d'accueil, en plein écran, et enregistrez une randonnée même sans réseau.",

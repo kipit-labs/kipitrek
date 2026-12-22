@@ -39,6 +39,7 @@ func emptied(t *testing.T) (*gorm.DB, func(t *testing.T) accountstest.Fixture[do
 func TestAccountsContract(t *testing.T) {
 	_, fixture := emptied(t)
 	accountstest.Run(t, fixture)
+	accountstest.RunAgents(t, fixture)
 }
 
 // kipitid is the storage half of the app's accounts.Kipitid: what the store keeps of kipitid's world.

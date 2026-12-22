@@ -6,6 +6,7 @@ import { Link, Navigate, NavLink, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import {
+  Agents,
   AtProvider,
   DeleteAccount,
   EmailSection,
@@ -77,6 +78,7 @@ export function SettingsPage() {
                   {!state?.passwordsOff && !state?.localOff && !atProvider && <PasswordSection />}
                   {atProvider ? <AtProvider /> : <SecondFactors />}
                   <Sessions />
+                  <Agents />
                 </>
               )}
               {current.value === 'preferences' && <ThemeCard />}

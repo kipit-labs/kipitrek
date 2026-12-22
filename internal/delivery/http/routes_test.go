@@ -26,6 +26,7 @@ const (
 	public access = iota // anyone, signed in or not
 	user                 // signed in
 	admin                // signed in as an admin past their second factor
+	agent                // an AI agent's token alone: a session is no way in
 )
 
 // routeAccess is the security contract of kipitrek's own routes: each declares who may call it. A new route fails
@@ -83,6 +84,8 @@ var routeAccess = map[string]access{
 // moduleAccess is who may call a route of the accounts module, as it declares it.
 func moduleAccess(route string) access {
 	switch {
+	case route == accounts.MCPPath:
+		return agent
 	case accountshttp.Public(route):
 		return public
 	case strings.Contains(route, " /api/admin/"):
@@ -113,7 +116,7 @@ func fakeAccounts(t *testing.T, home *accounts.Provider, sessions map[string][]s
 	}
 	return accounts.New[domain.User](store, accounts.Options[domain.User]{Account: accountOf, Hasher: accountstest.Hasher{},
 		Mailer: &accountstest.Mailer{}, Name: "kipitrek", Secrets: accountstest.Secrets{}, Passkeys: &accountstest.WebAuthn{},
-		Home: home})
+		Home: home, Agents: store, AgentScopes: []string{"read"}, AgentDocument: func(context.Context, string) ([]byte, error) { return nil, accounts.ErrNotFound }})
 }
 
 // fullRouter serves every route, the provider's included: "user" is a plain user's session, "admin" an admin's with
@@ -122,7 +125,7 @@ func fullRouter(t *testing.T) (*api, http.Handler) {
 	t.Helper()
 	issuer := "http://127.0.0.1:1"
 	svc := fakeAccounts(t, &accounts.Provider{Name: "id", Issuer: issuer}, map[string][]string{"user": nil, "admin": {accounts.GroupAdmin}})
-	return newRouter(Deps{Accounts: svc, Poke: func(http.ResponseWriter, *http.Request) {},
+	return newRouter(Deps{Accounts: svc, Poke: func(http.ResponseWriter, *http.Request) {}, MCP: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
 		OIDC: client.Config{Issuer: issuer, ClientID: "kipitrek", ClientSecret: "s", AppURL: "http://localhost"}})
 }
 
@@ -173,7 +176,10 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 	a, h := fullRouter(t)
 	for _, r := range a.routes {
 		method, pattern, ok := strings.Cut(r, " ")
-		if !ok {
+		switch {
+		case r == accounts.MCPPath: // any method
+			method, pattern = http.MethodPost, r
+		case !ok:
 			method, pattern = http.MethodGet, r+"nothing-here"
 		}
 		path := strings.NewReplacer("{id}", uuid.NewString(), "{commentId}", uuid.NewString(), "{userId}", uuid.NewString(),
@@ -190,11 +196,14 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 		}
 		acc, _ := accessOf(t, a, r)
 		switch acc {
-		case user:
+		case user, agent:
 			for _, s := range []string{"", "expired"} {
 				if got := call(s); got != http.StatusUnauthorized {
 					t.Errorf("%s with session %q: %d, want 401", r, s, got)
 				}
+			}
+			if got := call("user"); acc == agent && got != http.StatusUnauthorized {
+				t.Errorf("%s with a person's session: %d, want 401", r, got)
 			}
 		case admin:
 			if got := call(""); got != http.StatusUnauthorized {

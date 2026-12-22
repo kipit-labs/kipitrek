@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -20,6 +21,7 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitrek/internal/delivery/http"
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
+	"github.com/kipit-labs/kipitrek/internal/delivery/mcp"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/gpx"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/ogimage"
@@ -154,7 +156,8 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
 		Hasher: security.NewBcryptHasher(0), Mailer: mailer, Log: log, NewID: uuid.NewString, Name: "kipitrek",
 		KeyName: "SECRET_KEY", SetupToken: cfg.SetupToken, SetupTokenName: "SETUP_TOKEN", AppURL: cfg.AppURL,
-		Registration: cfg.RegistrationEnabled, LocalOff: cfg.LocalLoginOff}
+		Registration: cfg.RegistrationEnabled, LocalOff: cfg.LocalLoginOff, AgentScopes: mcp.Scopes,
+		AgentDocument: accountshttp.AgentDocument(cfg.AppURL)}
 	if v, err := passkeys.New(cfg.AppURL); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
@@ -208,6 +211,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 			log.Info("connected to kipitid: people, friends and profiles are its")
 		}
 	}
+	opts.Agents = accountsRepo
 	repo := accountsRepo
 	if a.puller != nil {
 		repo = accountsRepo.Connected()
@@ -227,6 +231,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
 		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, profiles),
 		Summits:        handler.NewSummitHandler(summitSvc),
+		MCP:            mcp.Handler(mcp.Services{Hikes: hikeSvc, Summits: summitSvc}, log),
 		OIDC:           oidc,
 		Kipitid:        a.puller != nil,
 		Poke:           poke,

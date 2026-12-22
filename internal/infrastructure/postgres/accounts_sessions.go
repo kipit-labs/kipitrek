@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
+	"gorm.io/gorm"
 )
 
 // sessionRow is a sessions row; amr is space-separated.
@@ -98,7 +99,12 @@ func (a *Accounts) DeleteUserSessions(ctx context.Context, userID, keepTokenHash
 	if !ok {
 		return nil
 	}
-	return a.db.WithContext(ctx).Exec("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", user, keepTokenHash).Error
+	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", user, keepTokenHash).Error; err != nil {
+			return err
+		}
+		return tx.Exec("DELETE FROM agents WHERE user_id = ?", user).Error
+	})
 }
 
 func (a *Accounts) DeleteExpiredSessions(ctx context.Context) error {

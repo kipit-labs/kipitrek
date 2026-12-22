@@ -124,6 +124,31 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
     for every app.
   - kipitrek sends no friend notifications (it never did): kipitid notifies.
 
+### AI agents
+
+kipitrek is an [MCP](https://modelcontextprotocol.io) server at `<APP_URL>/mcp`: an AI agent can read your hikes, once
+you let it in by signing in. No token to copy.
+
+```sh
+claude mcp add --transport http kipitrek https://trek.example.com/mcp
+```
+
+Then run `/mcp` in Claude Code and pick kipitrek: your browser opens, you sign in if you aren't, and choose whether it
+may read, change, or both. Settings › Security lists the agents connected and disconnects them; one not used for 30
+days, or a new password, disconnects them too. The agent must describe itself by a client ID metadata document, as
+Claude Code does.
+
+An agent reaches your own hikes alone, not those a friend tagged you on. It never gets a track or coordinates, but
+names, notes and summits can tell where you were. It can't import, delete or share anything.
+
+| Tool | Needs | Does |
+|---|---|---|
+| `list_hikes` | read | Your hikes by date, label, name, distance or elevation, with their totals. |
+| `get_hike` | read | A hike's figures, best times, notes, labels and summits. |
+| `hike_stats` | read | Totals by year, or by month in a year, and records. |
+| `list_summits` | read | The summits you reached, how often and when. |
+| `update_hike` | write | Changes a hike's name, notes or labels. |
+
 ## Development
 
 Requires Go 1.26+, Node 24+, pnpm and Docker.
@@ -180,6 +205,7 @@ internal/
     gpx/                    GPX parsing (tkrajina/gpxgo)
     security/               bcrypt password hashing, the sealing of authenticator apps' keys
     smtp/                   SMTP mailer (net/smtp, STARTTLS or implicit TLS on 465)
+  delivery/mcp/             the tools AI agents call, over the use cases
   delivery/http/            router (net/http), the accounts module's routes (accountshttp), handlers, DTOs, SPA
 web/                        React app; web/embed.go embeds web/dist. Its sign-in, account and admin pages are the
                             shared @kipit-labs/accounts package, its friends, kudos and comments the shared
@@ -190,7 +216,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` and `sessions_revoked_at`; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` and `sessions_revoked_at`; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `agents` and `agent_tokens` (the AI agents let in; only the SHA-256 of their tokens), `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Upgrading from 1.8.0 moves the accounts into those tables, keeping passwords, admins, bans, kipitid links and owed links, sign-out times and pending reset and invite links (an invite stays an account with a reset link; its 1.8.0 link opens "Choose a new password"); sessions end. Sign-ups 1.8.0 still held for their email link, with nothing of their own, are deleted: the module doesn't check verification, so they would sign in.
 - **Take a backup of the database before upgrading. To roll back, restore that backup: never start 1.8.0 on the migrated database**, which it would corrupt (AutoMigrate re-adds its columns, the kipitid sync makes the people again, and a new admin is promoted). Deploy this upgrade with `strategy: Recreate`, not a rolling update, so no 1.8.0 pod runs on the migrated schema. The migration's goose Down (tested, but no command runs it) would lose sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`.
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
@@ -209,6 +235,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/auth/state` | the accounts module's state (`setupRequired`, `registrationOpen`, `emailEnabled`, `passkeys`, `localOff`, `user?`, `adminAccess?`, `mfa?`…) with `oidc`, the provider's issuer when set, `kipitid` true when it is kipitid, and `account`, kipitid's account page (`<issuer>/account?from=<client id>`) |
+| | `/mcp`, `/.well-known/oauth-…` | the AI agents' tools (`delivery/mcp`), for an agent's token alone, and how agents get one (the accounts module's) |
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log (`/api/admin/audit`, which no page shows yet). JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
 | GET | `/api/auth/oidc/start` | `?next=/page`: sends the browser to the provider to sign in |

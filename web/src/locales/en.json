@@ -563,6 +563,10 @@
       "profile_public": "Anyone with the link can see your hikes, even without an account."
     }
   },
+  "agents": {
+    "read": "Read your hikes, notes, stats and summits, never the tracks",
+    "write": "Change the name, notes and labels of your hikes"
+  },
   "install": {
     "title": "Install the app",
     "description": "Open kipitrek from your home screen, full screen, and record a hike even with no signal.",
