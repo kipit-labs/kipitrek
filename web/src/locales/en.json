@@ -563,9 +563,6 @@
       "profile_public": "Anyone with the link can see your hikes, even without an account."
     }
   },
-  "people": {
-    "notJoined": "Not on kipitrek yet"
-  },
   "accounts": {
     "account": {
       "deleteDescription": "Deleting your account removes your hikes, tags, friends, kudos and comments for good. It cannot be undone.",
