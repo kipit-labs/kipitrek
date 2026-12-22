@@ -147,13 +147,14 @@ export function HikePage() {
         {profile.data ? <HikeStats
             summary={profile.data.summary}
             planned={hike.data?.planned}
+            pace={hike.data?.pace}
             startedAt={hike.data?.startedAt}
             start={start}
             timeZone={timeZone}
             weather={hike.data?.weather}
           /> : <Skeleton className="h-20 w-full" />}
         {hike.data?.planned && profile.data && start && (
-          <PlannedStart distanceM={profile.data.summary.distanceM} start={start} timeZone={timeZone} />
+          <PlannedStart distanceM={profile.data.summary.distanceM} pace={hike.data?.pace} start={start} timeZone={timeZone} />
         )}
         {hike.data && (
           <div className="space-y-2">

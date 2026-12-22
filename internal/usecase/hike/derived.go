@@ -11,20 +11,25 @@ import (
 
 // DerivedVersion is bumped whenever derive computes something new, so stored
 // hikes get recomputed by RefreshDerived.
-const DerivedVersion = 3
+const DerivedVersion = 4
 
 const refreshBatchSize = 20
 
 // derive computes the statistics stored alongside a hike from its parsed track
 // and raw samples.
 func derive(parsed *domain.ParsedTrack, samples []domain.Sample) domain.HikeDerived {
-	d := domain.HikeDerived{ElevationLossM: parsed.ElevationLossM}
+	d := domain.HikeDerived{ElevationGainM: parsed.ElevationGainM, ElevationLossM: parsed.ElevationLossM}
 	if len(samples) == 0 {
 		return d
 	}
 	p := BuildProfile(samples, 0)
 	s := p.Summary
 	d.MinEleM, d.MaxEleM = s.MinEle, s.MaxEle
+	if p.Has.Ele {
+		// As the hike's page says, rather than the file parser's own smoothing.
+		d.ElevationGainM, d.ElevationLossM = math.Round(s.ElevationGainM*10)/10, math.Round(s.ElevationLossM*10)/10
+	}
+	d.Pace = paceBuckets(p.Points, p.Has.Time)
 	d.BestEfforts = bestEfforts(p.Points)
 	d.Tiles = tiles(samples)
 	if s.MovingS != nil {

@@ -10,7 +10,7 @@ import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { ProfileHeader, useProfile, type Profile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { doneHikes, type Hike } from '@/features/hikes/api'
-import { estimateNote, estimatedDurationS } from '@/features/hikes/estimate'
+import { useEstimate } from '@/features/hikes/useEstimate'
 import { HikesMapView } from '@/features/hikes/HikesMapView'
 import { TaggedBy } from '@/features/hikes/TaggedBy'
 import { ApiError } from '@/lib/api'
@@ -144,6 +144,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function HikeList({ hikes, userId }: { hikes: Hike[] | undefined; userId: string }) {
   const { t } = useTranslation()
+  const estimate = useEstimate()
   if (hikes && hikes.length === 0) {
     return <p className="text-muted-foreground py-8 text-center text-sm">{t('profile.noHikes')}</p>
   }
@@ -171,8 +172,8 @@ function HikeList({ hikes, userId }: { hikes: Hike[] | undefined; userId: string
                         {formatElevation(h.elevationGainM)}
                       </span>
                       {h.planned ? (
-                        <span className="inline-flex items-center gap-1" title={estimateNote()}>
-                          <Clock className="size-3" />~{formatDuration(estimatedDurationS(h.distanceM))}
+                        <span className="inline-flex items-center gap-1" title={estimate.note}>
+                          <Clock className="size-3" />~{formatDuration(estimate.durationS(h))}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1">

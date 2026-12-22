@@ -24,6 +24,7 @@ type Bounds struct {
 // HikeDerived holds statistics computed from the original GPX. Pointers are
 // nil when the track lacks the data (no elevation or no timestamps).
 type HikeDerived struct {
+	ElevationGainM float64
 	ElevationLossM float64
 	MinEleM        *float64
 	MaxEleM        *float64
@@ -31,6 +32,8 @@ type HikeDerived struct {
 	// BestEfforts are the fastest times over standard distances the hike
 	// covers, shortest distance first. Empty without timestamps.
 	BestEfforts []BestEffort
+	// Pace is the ground the track covers by gradient, steepest descent first. Empty without elevation.
+	Pace []PaceBucket
 	// Tiles are the zoom-14 map tiles the track passes through.
 	Tiles []Tile
 }
@@ -50,14 +53,13 @@ type BestEffort struct {
 }
 
 type Hike struct {
-	ID             uuid.UUID
-	UserID         uuid.UUID
-	Name           string
-	DistanceM      float64
-	ElevationGainM float64
-	StartedAt      *time.Time
-	DurationS      int64
-	Notes          string
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	DistanceM float64
+	StartedAt *time.Time
+	DurationS int64
+	Notes     string
 	// Planned hikes are routes not walked yet: they show on the map but
 	// count toward no stats, records, tiles, summits or repeated routes.
 	Planned bool
@@ -154,6 +156,8 @@ type HikeRepository interface {
 	// private through them, or that userID was tagged on by someone else.
 	// Loaded like ListByUser.
 	ListFeed(ctx context.Context, userID uuid.UUID, after *FeedCursor, limit int) ([]Hike, error)
+	// SumPace adds up the pace of the done, timed hikes a user owns or is tagged on.
+	SumPace(ctx context.Context, userID uuid.UUID) ([]PaceBucket, error)
 	// ListTiles returns the tiles of each done hike a user owns or is tagged on, by hike.
 	ListTiles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]Tile, error)
 }

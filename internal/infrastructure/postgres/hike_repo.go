@@ -67,6 +67,7 @@ func (r *HikeRepository) Create(ctx context.Context, h *domain.Hike) error {
 		MinEleM:        h.MinEleM,
 		MaxEleM:        h.MaxEleM,
 		MovingS:        h.MovingS,
+		Pace:           h.Pace,
 		DerivedVersion: h.DerivedVersion,
 		MinLon:         h.Bounds.MinLon,
 		MinLat:         h.Bounds.MinLat,

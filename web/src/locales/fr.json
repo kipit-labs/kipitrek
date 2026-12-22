@@ -119,7 +119,8 @@
   },
   "hike": {
     "gainValue": "{{value}} D+",
-    "estimateNote": "Estimé à {{speed}} km/h",
+    "estimateYours": "Selon votre allure, sans les pauses",
+    "estimateAverage": "Selon un randonneur moyen, sans les pauses",
     "distance": "Distance",
     "elevationGain": "Dénivelé positif",
     "estTime": "Durée est.",
@@ -460,6 +461,17 @@
     "vs": "{{percent}} % vs {{year}}",
     "showTable": "Afficher en tableau",
     "weeks_many": "{{count}} semaines"
+  },
+  "pace": {
+    "title": "Allure selon la pente",
+    "speed": "Vitesse",
+    "vertical": "Vitesse verticale",
+    "you": "Vous",
+    "average": "Randonneur moyen",
+    "gradient": "Pente",
+    "at": "Pente de {{gradient}}",
+    "climbing": "Vous montez de {{rate}} m par heure sur les pentes d'environ {{gradient}}.",
+    "empty": "Importez au moins une heure de randonnées avec horaires et altitude pour voir votre vitesse en montée et en descente."
   },
   "map": {
     "streets": "Plan",

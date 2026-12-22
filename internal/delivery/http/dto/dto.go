@@ -67,8 +67,10 @@ type Hike struct {
 	// WeatherHours is set on single-hike reads.
 	WeatherHours []domain.WeatherHour `json:"weatherHours,omitempty"`
 	// Bounds is [minLon, minLat, maxLon, maxLat].
-	Bounds    [4]float64 `json:"bounds"`
-	CreatedAt time.Time  `json:"createdAt"`
+	Bounds [4]float64 `json:"bounds"`
+	// Pace is the ground a planned route covers by gradient, to estimate how long it takes.
+	Pace      []domain.PaceBucket `json:"pace,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
 	// Owner is omitted on hikes just created by an upload.
 	Owner *PublicUser `json:"owner,omitempty"`
 	// Participants is omitted on hikes just created by an upload.
@@ -89,7 +91,12 @@ func NewHike(h *domain.Hike) Hike {
 	if labels == nil {
 		labels = []string{}
 	}
+	var pace []domain.PaceBucket
+	if h.Planned {
+		pace = h.Pace
+	}
 	return Hike{
+		Pace:           pace,
 		Owner:          owner,
 		ID:             h.ID.String(),
 		UserID:         h.UserID.String(),

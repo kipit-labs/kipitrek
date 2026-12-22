@@ -26,6 +26,7 @@ type HikeService interface {
 	Labels(ctx context.Context, userID uuid.UUID) ([]string, error)
 	Tracks(ctx context.Context, viewer, owner uuid.UUID) ([]domain.HikeTrack, error)
 	Tiles(ctx context.Context, viewer, owner uuid.UUID) (map[uuid.UUID][]domain.Tile, error)
+	Pace(ctx context.Context, userID uuid.UUID) ([]domain.PaceBucket, error)
 	Similar(ctx context.Context, viewer, id uuid.UUID) ([]domain.Hike, error)
 	Feed(ctx context.Context, userID uuid.UUID, after *domain.FeedCursor) ([]domain.Hike, *domain.FeedCursor, error)
 	Card(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, []domain.Segment, error)
@@ -306,6 +307,16 @@ func (h *HikeHandler) Tiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, dto.NewHikeTiles(tiles))
+}
+
+// Pace returns the ground the signed-in user walked by gradient, and the time it took.
+func (h *HikeHandler) Pace(w http.ResponseWriter, r *http.Request) {
+	pace, err := h.svc.Pace(r.Context(), middleware.ViewerID(r.Context()))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pace)
 }
 
 // Tracks returns the signed-in user's simplified hike geometries.

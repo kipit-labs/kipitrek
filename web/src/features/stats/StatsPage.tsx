@@ -17,6 +17,7 @@ import { exploredTiles, maxSquare } from '@/features/map/tiles'
 import { dateFormat, formatDate, formatDistance, formatDuration, formatElevation, formatNumber } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
 
+import { PaceCard } from './PaceCard'
 import { personalRecords } from './records'
 import { firstVisit, summitsOn } from './summits'
 
@@ -149,6 +150,7 @@ export function StatsPage() {
                 <PeriodChart bars={bars} metric={metric} />
                 <PeriodTable bars={bars} />
               </section>
+              <PaceCard />
               {records.length > 0 && (
                 <section className="space-y-2">
                   <h2 className="text-sm font-medium">{year === null ? t('stats.records') : t('stats.bestOf', { year })}</h2>

@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { estimateNote, estimatedDurationS } from '@/features/hikes/estimate'
+import { useEstimate } from '@/features/hikes/useEstimate'
+import type { PaceBucket } from '@/features/hikes/estimate'
 import { conditionIcons, conditionOf, tempRange, weatherDetails, type WeatherSummary } from '@/features/hikes/weather'
 import i18n from '@/i18n'
 import { formatDistance, formatDuration, formatElevation, formatNumber, formatTime } from '@/lib/format'
@@ -14,6 +15,8 @@ type Stat = { label: string; value: string; hint?: string; icon?: LucideIcon }
 type Props = {
   summary: ProfileSummary
   planned?: boolean
+  /** The ground a planned route covers by gradient. */
+  pace?: PaceBucket[]
   startedAt?: string | null
   /** Where the hike starts, [lon, lat], for its sunrise and sunset. */
   start?: [number, number]
@@ -35,9 +38,10 @@ function daylightStat(startedAt: string, [lon, lat]: [number, number], timeZone?
   }
 }
 
-/** A planned route has no times of its own, so its duration is estimated from its distance. */
-export function HikeStats({ summary, planned = false, startedAt = null, start, timeZone, weather }: Props) {
+/** A planned route has no times of its own, so its duration is estimated from its distance and slopes. */
+export function HikeStats({ summary, planned = false, pace, startedAt = null, start, timeZone, weather }: Props) {
   const { t } = useTranslation()
+  const estimate = useEstimate()
   const s = summary
   const oneDecimal = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const stats = [
@@ -49,8 +53,8 @@ export function HikeStats({ summary, planned = false, startedAt = null, start, t
     },
     planned && {
       label: t('stat.estDuration'),
-      value: `~${formatDuration(estimatedDurationS(s.distanceM))}`,
-      hint: estimateNote(),
+      value: `~${formatDuration(estimate.durationS({ distanceM: s.distanceM, pace }))}`,
+      hint: estimate.note,
     },
     s.elapsedS !== null && {
       label: t('hikes.columns.duration'),

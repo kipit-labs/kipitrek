@@ -15,10 +15,10 @@ func TestSearch(t *testing.T) {
 	me, friend := uuid.New(), uuid.New()
 	day := func(d int) *time.Time { at := time.Date(2026, 7, d, 8, 0, 0, 0, time.UTC); return &at }
 	repo := &fakeRepo{hikes: []*domain.Hike{ // newest first, as the repository lists them
-		{ID: uuid.New(), UserID: me, Name: "Lac Blanc", DistanceM: 12000, ElevationGainM: 900, StartedAt: day(20), DurationS: 100, Labels: []string{"snow"}},
+		{ID: uuid.New(), UserID: me, Name: "Lac Blanc", DistanceM: 12000, HikeDerived: domain.HikeDerived{ElevationGainM: 900}, StartedAt: day(20), DurationS: 100, Labels: []string{"snow"}},
 		{ID: uuid.New(), UserID: friend, Name: "Tagged", DistanceM: 50000, StartedAt: day(15)},
-		{ID: uuid.New(), UserID: me, Name: "Crêtes", DistanceM: 20000, ElevationGainM: 300, StartedAt: day(10), DurationS: 300},
-		{ID: uuid.New(), UserID: me, Name: "Undated lac", DistanceM: 5000, ElevationGainM: 100},
+		{ID: uuid.New(), UserID: me, Name: "Crêtes", DistanceM: 20000, HikeDerived: domain.HikeDerived{ElevationGainM: 300}, StartedAt: day(10), DurationS: 300},
+		{ID: uuid.New(), UserID: me, Name: "Undated lac", DistanceM: 5000, HikeDerived: domain.HikeDerived{ElevationGainM: 100}},
 		{ID: uuid.New(), UserID: me, Name: "Someday", DistanceM: 30000, Planned: true},
 	}}
 	_ = repo.AddParticipant(context.Background(), repo.hikes[1].ID, me, time.Now())
@@ -55,7 +55,7 @@ func TestSumAndBest(t *testing.T) {
 	later := at.Add(3 * time.Hour)
 	moving, high, low := int64(50), 2000.0, -3.0
 	hikes := []domain.Hike{ // newest first
-		{Name: "new", DistanceM: 10, ElevationGainM: 5, StartedAt: &later, DurationS: 100, HikeDerived: domain.HikeDerived{MovingS: &moving, MaxEleM: &low,
+		{Name: "new", DistanceM: 10, StartedAt: &later, DurationS: 100, HikeDerived: domain.HikeDerived{ElevationGainM: 5, MovingS: &moving, MaxEleM: &low,
 			BestEfforts: []domain.BestEffort{{DistanceM: 1000, DurationS: 600}, {DistanceM: 5000, DurationS: 4000}}}},
 		{Name: "old", DistanceM: 10, StartedAt: &at, DurationS: 80, HikeDerived: domain.HikeDerived{MaxEleM: &high,
 			BestEfforts: []domain.BestEffort{{DistanceM: 1000, DurationS: 600}, {DistanceM: 5000, DurationS: 5000}}}},

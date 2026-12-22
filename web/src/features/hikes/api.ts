@@ -6,6 +6,7 @@ import type { Person } from '@/features/account/displayName'
 import type { HikeTiles } from '@/features/map/tiles'
 import { api, ApiError } from '@/lib/api'
 
+import type { PaceBucket } from './estimate'
 import type { WeatherHour, WeatherSummary } from './weather'
 
 export type Bounds = [minLon: number, minLat: number, maxLon: number, maxLat: number]
@@ -43,6 +44,8 @@ export type Hike = {
   /** Hourly along the track, on single-hike reads. */
   weatherHours?: WeatherHour[]
   bounds: Bounds
+  /** The ground a planned route covers by gradient, when its elevation is known. */
+  pace?: PaceBucket[]
   createdAt: string
   /** Omitted on hikes just returned by an upload. */
   owner?: Person

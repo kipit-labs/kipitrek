@@ -138,13 +138,9 @@ func summarize(pts []domain.ProfilePoint) domain.ProfileSummary {
 			continue
 		}
 		a, b := pts[i-1], pts[i]
-		if a.ElapsedS == nil || b.ElapsedS == nil || a.Segment != b.Segment {
-			continue
-		}
-		dt, dd := *b.ElapsedS-*a.ElapsedS, b.DistM-a.DistM
-		if dt > 0 && dd/dt >= movingThresholdMS && dd/dt <= maxPlausibleSpeed {
+		if dt := movingTime(a, b); dt > 0 {
 			moving += dt
-			movingDist += dd
+			movingDist += b.DistM - a.DistM
 		}
 	}
 	if hasTime {
@@ -162,32 +158,49 @@ func summarize(pts []domain.ProfilePoint) domain.ProfileSummary {
 	return s
 }
 
-// elevationStats computes gain/loss on a moving average to limit GPS noise.
+// movingTime is the time from a to the next point b spent walking: 0 when stopped, too fast to be true, or unknown.
+func movingTime(a, b domain.ProfilePoint) float64 {
+	if a.ElapsedS == nil || b.ElapsedS == nil || a.Segment != b.Segment {
+		return 0
+	}
+	dt := *b.ElapsedS - *a.ElapsedS
+	if v := (b.DistM - a.DistM) / dt; dt <= 0 || v < movingThresholdMS || v > maxPlausibleSpeed {
+		return 0
+	}
+	return dt
+}
+
+// smoothedEle returns the points with an elevation and that elevation, a moving average to limit GPS noise.
+func smoothedEle(pts []domain.ProfilePoint) (idx []int, smoothed []float64) {
+	for i := range pts {
+		if pts[i].Ele != nil {
+			idx = append(idx, i)
+		}
+	}
+	smoothed = make([]float64, len(idx))
+	for k := range idx {
+		// Symmetric window that shrinks at the ends so endpoints are not biased.
+		r := min(eleSmoothRadius, k, len(idx)-1-k)
+		sum := 0.0
+		for j := k - r; j <= k+r; j++ {
+			sum += *pts[idx[j]].Ele
+		}
+		smoothed[k] = sum / float64(2*r+1)
+	}
+	return idx, smoothed
+}
+
+// elevationStats computes gain and loss from smoothedEle.
 func elevationStats(pts []domain.ProfilePoint) (gain, loss, minEle, maxEle float64, ok bool) {
-	var idx []int
 	for i := range pts {
 		if e := pts[i].Ele; e != nil {
 			if !ok {
 				minEle, maxEle, ok = *e, *e, true
 			}
 			minEle, maxEle = min(minEle, *e), max(maxEle, *e)
-			idx = append(idx, i)
 		}
 	}
-	if !ok {
-		return
-	}
-	smoothed := make([]float64, len(idx))
-	for k := range idx {
-		// Symmetric window that shrinks at the ends so endpoints are not biased.
-		r := min(eleSmoothRadius, k, len(idx)-1-k)
-		sum, n := 0.0, 0
-		for j := k - r; j <= k+r; j++ {
-			sum += *pts[idx[j]].Ele
-			n++
-		}
-		smoothed[k] = sum / float64(n)
-	}
+	idx, smoothed := smoothedEle(pts)
 	for k := 1; k < len(smoothed); k++ {
 		if pts[idx[k]].Segment != pts[idx[k-1]].Segment {
 			continue

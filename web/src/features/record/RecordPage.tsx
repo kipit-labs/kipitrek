@@ -21,6 +21,7 @@ import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
 import { useProfile } from '@/features/hike-detail/api'
 import { boundsBetween } from '@/features/hike-detail/profile'
 import { FitBounds } from '@/features/hikes/FitBounds'
+import { useEstimate } from '@/features/hikes/useEstimate'
 import { useHikes, useMarkHikeDone, useUploadHikes } from '@/features/hikes/useHikes'
 import { LayeredMap } from '@/features/map/LayeredMap'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
@@ -43,7 +44,9 @@ export function RecordPage() {
   const here = useRecord((s) => s.here)
   const plannedId = useRecord((s) => s.plannedId)
   const plan = useProfile(plannedId ?? '', plannedId !== null).data
-  const planName = useHikes().data?.find((h) => h.id === plannedId)?.name
+  const planned = useHikes().data?.find((h) => h.id === plannedId)
+  const planName = planned?.name
+  const estimate = useEstimate()
   const progress = useRouteProgress(plan, here)
   const [follow, setFollow] = useState(true)
   const walked = useMemo(() => totals(segments), [segments])
@@ -81,7 +84,7 @@ export function RecordPage() {
           </div>
         )}
         <RecordStats walked={walked} />
-        {plan && <RoutePanel profile={plan} progress={progress} walked={walked} />}
+        {plan && <RoutePanel profile={plan} estimatedS={estimate.durationS(planned ?? plan.summary)} progress={progress} walked={walked} />}
         <GpsStatus />
         <RecordButtons />
         {status !== 'idle' && <p className="text-muted-foreground text-center text-xs">{t('record.screenOn')}</p>}

@@ -219,6 +219,8 @@ func (f *fakeRepo) GetTrack(ctx context.Context, id uuid.UUID, _ float64) ([]dom
 	return h.Segments, nil
 }
 
+func (f *fakeRepo) SumPace(context.Context, uuid.UUID) ([]domain.PaceBucket, error) { return nil, nil }
+
 func (f *fakeRepo) ListTiles(_ context.Context, userID uuid.UUID) (map[uuid.UUID][]domain.Tile, error) {
 	out := map[uuid.UUID][]domain.Tile{}
 	for _, h := range f.hikes {

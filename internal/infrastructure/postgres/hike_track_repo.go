@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -70,14 +71,20 @@ func (r *HikeRepository) ListOutdated(ctx context.Context, version, limit int) (
 }
 
 func (r *HikeRepository) SaveDerived(ctx context.Context, id uuid.UUID, d domain.HikeDerived, version int) error {
+	pace, err := paceJSON(d.Pace)
+	if err != nil {
+		return err
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := tx.Model(&HikeModel{}).
 			Where("id = ?", id).
 			Updates(map[string]any{
+				"elevation_gain_m": d.ElevationGainM,
 				"elevation_loss_m": d.ElevationLossM,
 				"min_ele_m":        d.MinEleM,
 				"max_ele_m":        d.MaxEleM,
 				"moving_s":         d.MovingS,
+				"pace":             pace,
 				"derived_version":  version,
 			}).Error
 		if err != nil {
@@ -101,6 +108,10 @@ func (r *HikeRepository) ReplaceTrack(ctx context.Context, userID, id uuid.UUID,
 	if err != nil {
 		return err
 	}
+	pace, err := paceJSON(h.Pace)
+	if err != nil {
+		return err
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&HikeModel{}).
 			Where("user_id = ? AND id = ?", userID, id).
@@ -114,6 +125,7 @@ func (r *HikeRepository) ReplaceTrack(ctx context.Context, userID, id uuid.UUID,
 				"min_ele_m":        h.MinEleM,
 				"max_ele_m":        h.MaxEleM,
 				"moving_s":         h.MovingS,
+				"pace":             pace,
 				"derived_version":  h.DerivedVersion,
 				"weather":          nil,
 				"weather_at":       nil,
@@ -141,6 +153,22 @@ func (r *HikeRepository) ReplaceTrack(ctx context.Context, userID, id uuid.UUID,
 		}
 		return createTiles(tx, id, h.Tiles)
 	})
+}
+
+// paceJSON is p as its jsonb column takes it in an update by map, which the model's serializer doesn't see.
+func paceJSON(p []domain.PaceBucket) (string, error) {
+	b, err := json.Marshal(p)
+	return string(b), err
+}
+
+func (r *HikeRepository) SumPace(ctx context.Context, userID uuid.UUID) ([]domain.PaceBucket, error) {
+	out := []domain.PaceBucket{}
+	err := r.db.WithContext(ctx).Raw(`SELECT b.gradient, SUM(b."distanceM") AS distance_m, SUM(b."movingS") AS moving_s
+FROM hikes, jsonb_to_recordset(CASE jsonb_typeof(pace) WHEN 'array' THEN pace ELSE '[]' END)
+	AS b(gradient int, "distanceM" float8, "movingS" float8)
+WHERE NOT planned AND (`+ownedOrTagged+`) AND b."movingS" > 0
+GROUP BY b.gradient ORDER BY b.gradient`, userID, userID).Scan(&out).Error
+	return out, err
 }
 
 func (r *HikeRepository) ListTiles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]domain.Tile, error) {
