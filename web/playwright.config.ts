@@ -8,6 +8,7 @@ export const oidcURL = `http://localhost:${oidcPort}`
 export const connectedURL = `http://localhost:${port + 1}`
 const kipitidPort = port - 5399
 export const kipitidURL = `http://localhost:${kipitidPort}`
+const routerPort = port - 5398
 export const databaseURL = process.env.DATABASE_URL ?? 'postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable'
 // The first admin's, on a database with no account yet (e2e/global-setup.ts).
 export const SETUP_TOKEN = 'e2e-setup-token'
@@ -33,15 +34,17 @@ export default defineConfig({
   webServer: [
     // A fake kipitid (e2e/oidc.mjs) to sign in at, next to passwords.
     { command: `exec node e2e/oidc.mjs ${oidcPort} http://localhost:${port}`, port: oidcPort, reuseExistingServer: false },
-    app(port, oidcPort),
+    // A fake router, for the route planner; the other app has none.
+    { command: `exec node e2e/router.mjs ${routerPort}`, port: routerPort, reuseExistingServer: false },
+    app(port, oidcPort, `http://localhost:${routerPort}/brouter`),
     // Started after the first app, which migrated the database they share.
     { command: `exec node e2e/oidc.mjs ${kipitidPort} ${connectedURL} kipitid`, port: kipitidPort, reuseExistingServer: false },
     app(port + 1, kipitidPort),
   ],
 })
 
-/** The app on port, signing in at the fake provider on providerPort. */
-function app(port: number, providerPort: number) {
+/** The app on port, signing in at the fake provider on providerPort, planning routes with the router at routerURL. */
+function app(port: number, providerPort: number, routerURL = '') {
   return {
     command: '../bin/kipitrek',
     url: `http://localhost:${port}/api/health`,
@@ -52,6 +55,7 @@ function app(port: number, providerPort: number) {
       PORT: String(port),
       DATABASE_URL: databaseURL,
       WEATHER_URL: '',
+      ROUTER_URL: routerURL,
       SMTP_HOST: '',
       REAL_IP_HEADER: 'X-Client-IP',
       TRUSTED_PROXIES: '127.0.0.1/32,::1/128',

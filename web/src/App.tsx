@@ -38,6 +38,7 @@ import { MapPage } from '@/features/hikes/MapPage'
 import { AppLayout } from '@/features/layout/AppLayout'
 import { GuestLayout } from '@/features/layout/GuestLayout'
 import { Logo } from '@/features/layout/Logo'
+import { PlanPage } from '@/features/plan/PlanPage'
 import { FriendsPage } from '@/features/social/FriendsPage'
 import { RecordPage } from '@/features/record/RecordPage'
 import { UserProfilePage } from '@/features/social/UserProfilePage'
@@ -109,6 +110,7 @@ function AppRoutes() {
         <Route path="/" element={<MapPage />} />
         <Route path="/hikes" element={<HikesPage />} />
         <Route path="/record" element={<RecordPage />} />
+        <Route path="/plan" element={<Planner />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/stats" element={<StatsPage />} />
         <Route path="/feed" element={<FeedPage />} />
@@ -204,6 +206,11 @@ function Social({ children }: { children: ReactNode }) {
       {children}
     </SocialProvider>
   )
+}
+
+/** The route planner, where the server has a router. */
+function Planner() {
+  return useAuthState().data?.planner ? <PlanPage /> : <Navigate to="/" replace />
 }
 
 function ConnectAgentPage() {

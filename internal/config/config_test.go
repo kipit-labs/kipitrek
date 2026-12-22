@@ -69,6 +69,25 @@ func TestLoadWeatherURL(t *testing.T) {
 	}
 }
 
+// Nothing goes to a router unless one is named.
+func TestLoadRouterURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	if c, err := Load(); err != nil || c.RouterURL != "" || c.RouterProfile != "hiking-mountain" {
+		t.Fatalf("default router %q, %q, %v", c.RouterURL, c.RouterProfile, err)
+	}
+	t.Setenv("ROUTER_URL", "http://brouter:17777/brouter")
+	t.Setenv("ROUTER_PROFILE", "trekking")
+	if c, err := Load(); err != nil || c.RouterURL != "http://brouter:17777/brouter" || c.RouterProfile != "trekking" {
+		t.Fatalf("router %+v, %v", c, err)
+	}
+	for _, bad := range []string{"brouter:17777", "ftp://brouter", "http://brouter/brouter?profile=x"} {
+		t.Setenv("ROUTER_URL", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("ROUTER_URL %q taken", bad)
+		}
+	}
+}
+
 // The provider's three settings go together, and only a provider lets passwords go.
 func TestLoadOIDC(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")

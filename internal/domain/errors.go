@@ -13,6 +13,9 @@ var (
 	ErrInvalidGPX   = errors.New("invalid gpx or fit file")
 	ErrUnauthorized = social.ErrUnauthorized
 	ErrConflict     = social.ErrConflict
+	// ErrNoRoute is no path leading from one place to another, ErrRouterUnavailable a router that can't tell.
+	ErrNoRoute           = errors.New("no path between these points")
+	ErrRouterUnavailable = errors.New("the router can't be reached")
 )
 
 // DuplicateError refuses to import a hike the user has already: Hike, theirs or one they are tagged on.

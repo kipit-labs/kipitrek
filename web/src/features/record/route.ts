@@ -2,6 +2,9 @@ import type { Profile } from '@/features/hike-detail/profile'
 
 import { distanceM } from './track'
 
+/** A planned route's line, on the map and in its elevation. */
+export const ROUTE_COLOR = '#2e86ab'
+
 /** How far behind and ahead of the last match a position is looked for along the route. */
 const BACK_M = 200
 const AHEAD_M = 2000

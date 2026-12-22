@@ -11,9 +11,10 @@ export type User = Account & { visibility: Visibility }
 
 /**
  * The accounts module's state, with kipitrek's: oidc is the provider's issuer, when there is one; kipitid that it is
- * kipitid (it keeps people, friends and profiles); account kipitid's account page, which links back here.
+ * kipitid (it keeps people, friends and profiles); account kipitid's account page, which links back here;
+ * planner that routes can be drawn along paths.
  */
-export type AuthState = AccountsState<User> & { oidc?: string; kipitid?: true; account?: string }
+export type AuthState = AccountsState<User> & { oidc?: string; kipitid?: true; account?: string; planner?: true }
 
 /** The sign-in state; the accounts package reads the same query. */
 export const authQuery = { queryKey: ['auth'], queryFn: () => api<AuthState>('/auth/state'), staleTime: Infinity } as const

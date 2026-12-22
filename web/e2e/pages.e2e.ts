@@ -120,6 +120,8 @@ test('every view of a hike opens, planned and recording too', async ({ page, acc
 
   await page.goto('/record')
   await renders(page, page.getByRole('button', { name: 'Start recording' }))
+  await page.goto('/plan')
+  await renders(page, page.getByText('Click the map where the route starts.'))
   await page.goto(`/hikes/${planned.id}`)
   await renders(page, h1(page, planned.name))
   await page.getByRole('button', { name: 'Mark as done' }).click()

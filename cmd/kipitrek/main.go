@@ -23,6 +23,7 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/handler"
 	"github.com/kipit-labs/kipitrek/internal/delivery/mcp"
 	"github.com/kipit-labs/kipitrek/internal/domain"
+	"github.com/kipit-labs/kipitrek/internal/infrastructure/brouter"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/gpx"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/ogimage"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/openmeteo"
@@ -245,6 +246,11 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		a.weather = weather.NewService(postgres.NewWeatherRepository(db), gpx.NewParser(), openmeteo.NewClient(cfg.WeatherURL))
 	}
 
+	var routes *handler.RouteHandler
+	if cfg.RouterURL != "" {
+		routes = handler.NewRouteHandler(hike.NewPlanner(brouter.NewClient(cfg.RouterURL, cfg.RouterProfile)))
+		log.Info("route planner on", "router", hostOf(cfg.RouterURL))
+	}
 	a.router = httpdelivery.NewRouter(httpdelivery.Deps{
 		Accounts:       a.accounts,
 		Profile:        profiles,
@@ -252,6 +258,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, profiles),
 		Summits:        handler.NewSummitHandler(summitSvc),
 		Notifications:  handler.NewNotificationHandler(postgres.NewNotificationRepository(db, a.puller == nil)),
+		Routes:         routes,
 		MCP:            mcp.Handler(mcp.Services{Hikes: hikeSvc, Summits: summitSvc}, log),
 		OIDC:           oidc,
 		Kipitid:        a.puller != nil,
