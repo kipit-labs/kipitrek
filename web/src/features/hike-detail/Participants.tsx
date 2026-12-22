@@ -14,8 +14,9 @@ import {
   DialogTrigger,
 } from '@kipit-labs/kipitidy/dialog'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
+import { PersonRow } from '@kipit-labs/kipitidy/person-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@kipit-labs/kipitidy/tooltip'
-import { useConnections } from '@kipit-labs/social'
+import { useConnections, useNotJoined } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import type { Hike } from '@/features/hikes/api'
 import { errorMessage } from '@/lib/errors'
@@ -84,6 +85,7 @@ export function Participants({ hike, isOwner, viewerId }: Props) {
 function TagDialog({ hike }: { hike: Hike }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const notJoined = useNotJoined()
   const friends = useConnections().data?.friends
   const tag = useTagFriend()
   const untag = useUntag()
@@ -125,8 +127,7 @@ function TagDialog({ hike }: { hike: Hike }) {
               const isTagged = taggedIds.has(f.id)
               return (
                 <li key={f.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
-                  <PersonAvatar person={{ id: f.id, name: displayName(f) }} className="size-8" />
-                  <span className="min-w-0 flex-1 truncate font-medium">{displayName(f)}</span>
+                  <PersonRow person={{ id: f.id, name: displayName(f) }} meta={notJoined(f)} className="flex-1" />
                   <Button
                     size="sm"
                     variant={isTagged ? 'outline' : 'default'}

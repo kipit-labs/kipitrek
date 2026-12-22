@@ -44,7 +44,14 @@ func socialDB(t *testing.T) (*gorm.DB, func(name string, v social.Visibility) st
 func TestFriendshipRepository(t *testing.T) {
 	socialtest.Run(t, func(t *testing.T) socialtest.Fixture {
 		db, newPerson := socialDB(t)
-		return socialtest.Fixture{Repo: NewFriendshipRepository(db), NewPerson: newPerson}
+		return socialtest.Fixture{Repo: NewFriendshipRepository(db), NewPerson: newPerson,
+			NewNotJoined: func(name string, v social.Visibility) string {
+				id := newPerson(name, v)
+				if err := db.Model(&UserModel{}).Where("id = ?", id).Update("email", nil).Error; err != nil {
+					t.Fatal(err)
+				}
+				return id
+			}}
 	})
 }
 

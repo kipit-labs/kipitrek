@@ -578,9 +578,6 @@
       "profile_public": "Quiconque a le lien voit vos randonnées, même sans compte."
     }
   },
-  "people": {
-    "notJoined": "Pas encore sur kipitrek"
-  },
   "accounts": {
     "account": {
       "deleteDescription": "Supprimer votre compte efface définitivement vos randonnées, identifications, amis, bravos et commentaires. C'est irréversible.",

@@ -82,7 +82,11 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await bo.page.goto(`/u/${ana.id}`)
   await expect(bo.page.getByText('Not on kipitrek yet')).toBeVisible()
   await bo.page.goto('/friends')
-  await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
+  const friends = bo.page.getByRole('list', { name: '1 friend' })
+  await expect(friends.getByRole('link', { name: 'Ana K' })).toBeVisible()
+  await expect(friends.getByText('Not on kipitrek yet')).toBeVisible()
+  await bo.page.getByLabel('Friend ID').fill(ana.id)
+  await expect(bo.page.getByRole('main').getByText('Not on kipitrek yet')).toHaveCount(2)
 })
 
 test('the admin pages send to kipitid for what is managed there', async ({ visitor, request }) => {
