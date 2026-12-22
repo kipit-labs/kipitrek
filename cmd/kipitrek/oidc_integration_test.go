@@ -120,6 +120,18 @@ func TestAPIOIDCLink(t *testing.T) {
 	if me := phone.me(); me.ID != ana.id || me.IsAdmin() {
 		t.Errorf("signed in again as %+v", me)
 	}
+
+	// An admin makes her no link: it would never work.
+	boss := "boss-" + ana.email
+	idp.SignIn(&clienttest.User{Subject: "sub-" + boss, Email: boss, Groups: []string{"admin"}, AMR: []string{"pwd", "mfa"}})
+	admin := a.browser(t)
+	admin.visit(kipitid.StartPath)
+	t.Cleanup(func() { a.db.Delete(&postgres.UserModel{}, "email = ?", boss) })
+	for _, link := range []string{"password-link", "recovery-link"} {
+		if code := admin.errorCode(http.MethodPost, "/api/admin/users/"+ana.id+"/"+link, map[string]string{}, http.StatusForbidden); code != accounts.CodeAtProvider {
+			t.Errorf("%s: %q", link, code)
+		}
+	}
 	phone.do(http.MethodDelete, "/api/me", map[string]string{"password": ""}, nil, http.StatusNoContent)
 }
 
