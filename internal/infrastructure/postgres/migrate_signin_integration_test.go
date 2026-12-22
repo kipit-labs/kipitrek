@@ -53,7 +53,7 @@ func TestMigratedCredentialsWork(t *testing.T) {
 	if u, _, err := svc.Login(ctx, "ana@example.com", "old password 1", ""); err != nil || u.ID != oldAdmin {
 		t.Errorf("sign-in with the 1.8.0 password: %+v, %v", u, err)
 	}
-	if u, _, err := svc.ResetPassword(ctx, "old-reset-token", "new password 22"); err != nil || u.ID != oldBanned {
+	if u, _, err := svc.ResetPassword(ctx, "old-reset-token", "new password 22", ""); err != nil || u.ID != oldBanned {
 		t.Fatalf("the 1.8.0 reset link: %+v, %v", u, err)
 	}
 	if _, _, err := svc.Login(ctx, "bo@example.com", "new password 22", ""); err != nil {

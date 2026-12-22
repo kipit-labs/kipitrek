@@ -41,8 +41,13 @@ import (
 
 func main() {
 	run := run
-	if len(os.Args) > 1 && os.Args[1] == "import-peaks" {
-		run = func() error { return importPeaks(os.Args[2:]) }
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "import-peaks":
+			run = func() error { return importPeaks(os.Args[2:]) }
+		case "leave-kipitid":
+			run = func() error { return leaveCmd(os.Args[2:]) }
+		}
 	}
 	if err := run(); err != nil {
 		slog.Error("fatal", "err", err)
@@ -65,6 +70,12 @@ func run() error {
 	}
 	if err := postgres.Migrate(ctx, db); err != nil {
 		return err
+	}
+
+	if cfg.OIDCIssuer == "" {
+		if err := stillOnKipitid(ctx, db); err != nil {
+			return err
+		}
 	}
 
 	// Without SMTP, sign-ups aren't verified and admins hand out the links.
@@ -149,15 +160,24 @@ type app struct {
 // providerHTTP reaches the sign-in provider; nil is the client module's default. Tests make it fail.
 var providerHTTP *http.Client
 
+// accountOptions are the accounts module's options any use of it here needs, the leave command's too.
+func accountOptions(cfg *config.Config, log *slog.Logger) accounts.Options[domain.User] {
+	return accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
+		Hasher: security.NewBcryptHasher(0), Log: log, NewID: uuid.NewString, Name: "kipitrek", AppURL: cfg.AppURL}
+}
+
+func homeProvider(issuer string) *accounts.Provider {
+	return &accounts.Provider{Name: hostOf(issuer), Issuer: issuer}
+}
+
 // wire builds the application on db. mailer may be nil (no SMTP). With kipitid as the provider, people, friendships
 // and profiles are kipitid's, and the app keeps a copy (a.puller).
 func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.Mailer) (*app, error) {
 	log := slog.Default()
-	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
-		Hasher: security.NewBcryptHasher(0), Mailer: mailer, Log: log, NewID: uuid.NewString, Name: "kipitrek",
-		KeyName: "SECRET_KEY", SetupToken: cfg.SetupToken, SetupTokenName: "SETUP_TOKEN", AppURL: cfg.AppURL,
-		Registration: cfg.RegistrationEnabled, LocalOff: cfg.LocalLoginOff, AgentScopes: mcp.Scopes,
-		AgentDocument: accountshttp.AgentDocument(cfg.AppURL)}
+	opts := accountOptions(cfg, log)
+	opts.Mailer, opts.Registration, opts.LocalOff = mailer, cfg.RegistrationEnabled, cfg.LocalLoginOff
+	opts.KeyName, opts.SetupToken, opts.SetupTokenName = "SECRET_KEY", cfg.SetupToken, "SETUP_TOKEN"
+	opts.AgentScopes, opts.AgentDocument = mcp.Scopes, accountshttp.AgentDocument(cfg.AppURL)
 	if v, err := passkeys.New(cfg.AppURL); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
@@ -187,7 +207,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	oidc := kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
 		AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure, HTTPClient: providerHTTP}
 	if cfg.OIDCIssuer != "" {
-		opts.Home = &accounts.Provider{Name: hostOf(cfg.OIDCIssuer), Issuer: cfg.OIDCIssuer}
+		opts.Home = homeProvider(cfg.OIDCIssuer)
 		log.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
 		if w := registrationWarning(cfg); w != "" {
 			log.Warn(w)
@@ -204,7 +224,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 				return nil, err
 			}
 		} else {
-			a.puller = c.Puller(people, friendships)
+			a.puller = c.Puller(people, postgres.SyncedFriendships{FriendshipRepository: friendships})
 			a.people = people
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
 			opts.Kipitid = kipitidWorld{a.puller, accountsRepo}

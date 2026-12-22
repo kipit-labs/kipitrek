@@ -57,18 +57,43 @@ func TestAccountsKipitidContract(t *testing.T) {
 		a := NewAccounts(db)
 		fx.Repo = a.Connected() // the Repo the app hands the service, connected to kipitid
 		people := NewPeople(db, contractIssuer)
-		return accountstest.KipitidFixture[domain.User]{Fixture: fx, Kipitid: kipitid{a},
-			Sync: func(t *testing.T, subject, name string) domain.User {
+		// A sync bringing one person, as the puller writes it: them, then the cursor.
+		pull := func(t *testing.T, subject, name string) error {
+			ctx := t.Context()
+			if err := people.UpsertUser(ctx, client.User{Subject: subject, Name: name}); err != nil {
+				return err
+			}
+			return people.SetCursor(ctx, client.Cursor{Epoch: "e", Seq: 1})
+		}
+		return accountstest.KipitidFixture[domain.User]{Fixture: fx, Kipitid: kipitid{a}, Pull: pull,
+			Connected: func(t *testing.T) bool {
 				t.Helper()
-				ctx := context.Background()
-				if err := people.UpsertUser(ctx, client.User{Subject: subject, Name: name}); err != nil {
-					t.Fatal(err)
-				}
-				id, err := people.UserID(ctx, subject)
+				c, err := people.Cursor(t.Context())
 				if err != nil {
 					t.Fatal(err)
 				}
-				u, err := a.GetUser(ctx, id)
+				return c != client.Cursor{}
+			},
+			Ban: func(t *testing.T, id string) {
+				t.Helper()
+				subject, err := people.Subject(t.Context(), id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := people.UpsertUser(t.Context(), client.User{Subject: subject, Name: subject, Banned: true}); err != nil {
+					t.Fatal(err)
+				}
+			},
+			Sync: func(t *testing.T, subject, name string) domain.User {
+				t.Helper()
+				if err := pull(t, subject, name); err != nil {
+					t.Fatal(err)
+				}
+				id, err := people.UserID(t.Context(), subject)
+				if err != nil {
+					t.Fatal(err)
+				}
+				u, err := a.GetUser(t.Context(), id)
 				if err != nil {
 					t.Fatal(err)
 				}

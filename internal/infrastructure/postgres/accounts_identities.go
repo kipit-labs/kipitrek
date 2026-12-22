@@ -141,10 +141,10 @@ func (a *Accounts) IdentityUsed(ctx context.Context, id, email string, at time.T
 }
 
 // signsIn holds when the account of identities row i has another way in: a password, a passkey, or an identity at
-// another issuer.
-const signsIn = `(EXISTS (SELECT 1 FROM users w WHERE w.id = i.user_id AND w.password_hash <> '')
+// another issuer the app hasn't left.
+var signsIn = `(EXISTS (SELECT 1 FROM users w WHERE w.id = i.user_id AND w.password_hash <> '')
 	OR EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = i.user_id)
-	OR EXISTS (SELECT 1 FROM identities j WHERE j.user_id = i.user_id AND j.issuer <> i.issuer))`
+	OR EXISTS (SELECT 1 FROM identities j WHERE j.user_id = i.user_id AND j.issuer <> i.issuer AND ` + linked("j") + `))`
 
 // UnlinkIdentity refuses, in the statement itself, to take the account's last way to sign in.
 func (a *Accounts) UnlinkIdentity(ctx context.Context, userID, id string) (accounts.ExternalIdentity, error) {

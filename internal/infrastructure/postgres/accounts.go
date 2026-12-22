@@ -209,13 +209,15 @@ func (a *Accounts) GetUserByEmail(ctx context.Context, email string) (domain.Use
 	return a.one(ctx, "u.email = ?", email)
 }
 
-// ListUsers lists the accounts, not the people of kipitid who haven't signed in here.
+// ListUsers lists the accounts, not the people of kipitid who haven't signed in here; once the app left kipitid, them
+// too: they are its own, and get a way in from its admins.
 func (a *Accounts) ListUsers(ctx context.Context) ([]domain.User, error) {
 	var rows []accountRow
 	// The audit log keeps the email, not the account: audit_events_email_kind_at serves the lookup.
 	err := a.db.WithContext(ctx).Raw(selectAccounts+`,
 		(SELECT max(e.at) FROM audit_events e WHERE e.email = u.email AND e.kind IN ?) AS last_sign_in_at
-		FROM users u WHERE u.email IS NOT NULL ORDER BY lower(u.name), u.id`, accounts.SignInKinds).Scan(&rows).Error
+		FROM users u WHERE u.email IS NOT NULL OR EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer LIKE ?)
+		ORDER BY lower(u.name), u.id`, accounts.SignInKinds, accounts.LeftIssuer("%")).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -421,11 +423,11 @@ func (a *Accounts) remove(ctx context.Context, id string, leave bool) error {
 			return errConflict
 		}
 		if !leave && a.leaves {
-			var linked int64
-			if err := tx.Raw("SELECT count(*) FROM identities WHERE user_id = ?", u).Scan(&linked).Error; err != nil {
+			var at int64
+			if err := tx.Raw("SELECT count(*) FROM identities i WHERE user_id = ? AND "+linked("i"), u).Scan(&at).Error; err != nil {
 				return err
 			}
-			leave = linked > 0
+			leave = at > 0
 		}
 		if leave {
 			return leaveTx(tx, u)

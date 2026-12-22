@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/kipit-labs/kipitid/accounts"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
+	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/domain"
@@ -56,9 +58,26 @@ func neverKipitid(ctx context.Context, people *postgres.People, issuer string) e
 		return err
 	}
 	slog.Error("the sign-in provider synced as kipitid before but doesn't say it is kipitid now: not starting "+
-		"disconnected; check its discovery (kipitid_changes_endpoint), or delete its row of kipitid_cursors to go on "+
-		"without kipitid", "issuer", issuer)
+		"disconnected; check its discovery (kipitid_changes_endpoint), or leave kipitid and keep everyone: "+
+		"kipitrek leave-kipitid <email of the admin to be>", "issuer", issuer)
 	return fmt.Errorf("%s was kipitid and isn't any more", issuer)
+}
+
+// stillOnKipitid refuses to start without a provider an app that synced with kipitid and didn't leave it, as
+// neverKipitid.
+func stillOnKipitid(ctx context.Context, db *gorm.DB) error {
+	var issuers []string
+	if err := db.WithContext(ctx).Model(&postgres.KipitidCursorModel{}).Order("issuer").Pluck("issuer", &issuers).Error; err != nil {
+		return err
+	}
+	for _, i := range issuers {
+		if !accounts.IsLeftIssuer(i) {
+			return fmt.Errorf("this database holds the people and friendships of kipitid at %s: it runs connected to it only, "+
+				"until it leaves. To leave and keep everyone, set the OIDC_* settings back and run: "+
+				"kipitrek leave-kipitid <email of the admin to be>", i)
+		}
+	}
+	return nil
 }
 
 // kipitidWorld is kipitid's world as the accounts module's accounts.Kipitid: the puller, and the store's people the
