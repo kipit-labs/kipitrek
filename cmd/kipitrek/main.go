@@ -186,9 +186,12 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	if cfg.OIDCIssuer != "" {
 		opts.Home = &accounts.Provider{Name: hostOf(cfg.OIDCIssuer), Issuer: cfg.OIDCIssuer}
 		log.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
+		if w := registrationWarning(cfg); w != "" {
+			log.Warn(w)
+		}
 		// The sync's own client: the API's signs people in.
 		c := kipitid.New(oidc, nil)
-		connected, err := isKipitid(ctx, c)
+		connected, err := waitForIssuer(ctx, c.IsKipitid)
 		if err != nil {
 			return nil, err
 		}

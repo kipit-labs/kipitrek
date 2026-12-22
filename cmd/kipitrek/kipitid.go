@@ -10,25 +10,42 @@ import (
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 )
 
-// isKipitid asks the provider whether it is kipitid, waiting a minute at most for it to answer: what the app serves
-// depends on it.
-func isKipitid(ctx context.Context, c *kipitid.Client) (bool, error) {
-	for attempt := 1; ; attempt++ {
-		on, err := c.IsKipitid(ctx)
-		if err == nil || attempt == 12 {
-			return on, err
+// issuerWait is how long the start waits for the provider, as kipitfit does: kipitiny gives an app 3 minutes to be ready.
+const issuerWait = 2 * time.Minute
+
+// waitForIssuer asks the provider whether it is kipitid (probe) until it answers, for issuerWait at most: what the app
+// serves depends on it.
+func waitForIssuer(ctx context.Context, probe func(context.Context) (bool, error)) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, issuerWait)
+	defer cancel()
+	for {
+		on, err := probe(ctx)
+		if err == nil {
+			return on, nil
 		}
-		slog.Warn("sign-in provider not reachable, retrying", "attempt", attempt, "err", err)
+		slog.Warn("sign-in provider not reachable", "err", err)
 		select {
 		case <-ctx.Done():
-			return false, ctx.Err()
+			return false, err
 		case <-time.After(5 * time.Second):
 		}
 	}
+}
+
+// registrationWarning says what REGISTRATION_ENABLED doesn't do with a sign-in provider, "" when there is nothing to say.
+func registrationWarning(cfg *config.Config) string {
+	switch {
+	case cfg.LocalLoginOff && cfg.RegistrationSet:
+		return "REGISTRATION_ENABLED has no effect with LOCAL_LOGIN=false: who can join is up to the sign-in provider"
+	case !cfg.RegistrationEnabled:
+		return "REGISTRATION_ENABLED=false closes sign-up with a password only: whoever the sign-in provider lets in can join"
+	}
+	return ""
 }
 
 // neverKipitid refuses to start disconnected an app that synced with issuer as kipitid: its copy of kipitid's people

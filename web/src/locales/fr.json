@@ -112,7 +112,9 @@
     "hikeCount_other": "{{count}} randonnées",
     "copied": "Copié",
     "copy": "Copier",
-    "hikeCount_many": "{{count}} randonnées"
+    "hikeCount_many": "{{count}} randonnées",
+    "atKipitid": "Les comptes qui se connectent avec {{provider}} ont leur mot de passe, leur second facteur et leurs droits d'administration là-bas. Les bannissements, déconnexions et suppressions faits ici ne valent que pour kipitrek.",
+    "manageAtKipitid": "Gérer les personnes sur {{provider}}"
   },
   "hike": {
     "gainValue": "{{value}} D+",

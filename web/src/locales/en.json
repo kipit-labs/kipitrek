@@ -110,7 +110,9 @@
     "hikeCount_one": "{{count}} hike",
     "hikeCount_other": "{{count}} hikes",
     "copied": "Copied",
-    "copy": "Copy"
+    "copy": "Copy",
+    "atKipitid": "Accounts that sign in with {{provider}} have their password, second factor and admin rights there. Bans, sign-outs and deletions here only apply to kipitrek.",
+    "manageAtKipitid": "Manage people at {{provider}}"
   },
   "hike": {
     "gainValue": "{{value}} D+",

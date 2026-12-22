@@ -70,7 +70,7 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
   - **Logs.** Links, sign-ins and admin actions are recorded in `audit_events` (no page shows them yet). The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
   - An account the provider signs in has its password and second factors at the provider (settings link there), and deleting it here needs a fresh sign-in at the provider (`reauth_required`).
   - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
-- **Connected to kipitid** (its discovery names `kipitid_changes_endpoint`, checked at start, for a minute at most
+- **Connected to kipitid** (its discovery names `kipitid_changes_endpoint`, checked at start, for two minutes at most
   while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
   `client` module's puller: it pulls at start, every 5 minutes, and when kipitid pokes `POST /api/kipitid/poke` (give
   kipitid's client `"poke": "$APP_URL/api/kipitid/poke"`, over the project network). Any other provider only signs
@@ -110,6 +110,9 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
     `code: banned` at sign-in, a held link's included), nor from a sign-in at kipitid before the sign-out, one waiting
     in the link step included (`code: sign_in_revoked` or `link_expired`, nothing linked), or one that saved its session while the
     sync ended the others (it is deleted, so lifting a ban doesn't bring it back). Lifting the ban lets them sign in again.
+  - **How long a session outlives a sign-out or ban at kipitid**: until the next pull. A poke pulls within seconds;
+    when none arrives (no `poke` URL set, or the network refuses it), it is 5 minutes at most, the pull interval (fixed
+    in the `client` module). While kipitid can't be reached, sessions stay usable until a pull gets through.
   - **Signed out of one kipitid session** (signing out of kipitid or of another app in one browser, or ending one
     session from kipitid's list): only the sessions signed in here from that kipitid session end (`sessions.sid`),
     and those that recorded none (from before kipitrek kept it). The person's other kipitid sessions stay signed in
@@ -256,7 +259,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `PORT` | `8080` | |
 | `COOKIE_SECURE` | `false` | set `true` behind HTTPS |
 | `MAX_UPLOAD_MB` | `20` | per file |
-| `REGISTRATION_ENABLED` | `true` | `false` makes the instance invite-only: once the admin exists, only invites add people |
+| `REGISTRATION_ENABLED` | `true` | `false` makes the instance invite-only: once the admin exists, only invites add people. It covers sign-up with a password only: with a sign-in provider, whoever the provider lets in can still join, and with `LOCAL_LOGIN=false` it has no effect. kipitrek logs a warning at start in both cases |
 | `SETUP_TOKEN` | random | token required to create the first admin, instead of the one printed in the logs |
 | `SECRET_KEY` | empty | any long random string: seals the authenticator apps' keys and signs the known-device cookies. Admin pages need a second factor; without this key only a passkey can be one, and passkeys need `APP_URL` at a host name (HTTPS or localhost). With neither, kipitrek logs an error at start and no admin can open the admin pages. Keep it: changing it breaks the authenticator apps turned on |
 | `APP_URL` | `http://localhost:$PORT` | public URL, used in emailed links, canonical and Open Graph links, and the sitemap. Passkeys are bound to its host name: off at an IP address |

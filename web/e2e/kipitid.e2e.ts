@@ -84,3 +84,20 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await bo.page.goto('/friends')
   await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
 })
+
+test('the admin pages send to kipitid for what is managed there', async ({ visitor, request }) => {
+  const page = await visitor(connectedURL)
+  const email = `e2e-${crypto.randomUUID()}@test.local`
+  await page.goto('/login')
+  await page.getByRole('link', { name: /^Continue with localhost:\d+$/ }).click()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Name').fill('Kit')
+  await page.getByLabel('Admin of kipitrek').check()
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('region', { name: 'Map' })).toBeVisible()
+  await page.waitForLoadState('networkidle') // as member does
+
+  await page.goto('/admin')
+  await expect(page.getByRole('link', { name: /^Manage people at localhost:\d+$/ })).toHaveAttribute('href', `${kipitidURL}/admin`)
+  expect((await request.post(`${kipitidURL}/test/delete`, { data: { subject: `sub-${email}` } })).ok()).toBeTruthy()
+})

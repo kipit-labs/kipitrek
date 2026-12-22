@@ -18,6 +18,8 @@ type Config struct {
 	// RegistrationEnabled lets anyone create an account. When false, only
 	// the first account can sign up and admins invite the others.
 	RegistrationEnabled bool
+	// RegistrationSet is whether REGISTRATION_ENABLED is set.
+	RegistrationSet bool
 	// RealIPHeader names the header a reverse proxy sets to the client's IP,
 	// e.g. CF-Connecting-IP or X-Forwarded-For. Empty trusts no header.
 	RealIPHeader string
@@ -115,7 +117,7 @@ func Load() (*Config, error) {
 		if err != nil {
 			return nil, fmt.Errorf("REGISTRATION_ENABLED: %w", err)
 		}
-		c.RegistrationEnabled = b
+		c.RegistrationEnabled, c.RegistrationSet = b, true
 	}
 	c.OIDCIssuer = strings.TrimRight(strings.TrimSpace(os.Getenv("OIDC_ISSUER")), "/")
 	c.OIDCClientID, c.OIDCClientSecret = os.Getenv("OIDC_CLIENT_ID"), os.Getenv("OIDC_CLIENT_SECRET")
