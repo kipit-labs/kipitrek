@@ -251,6 +251,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
 		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, profiles),
 		Summits:        handler.NewSummitHandler(summitSvc),
+		Notifications:  handler.NewNotificationHandler(postgres.NewNotificationRepository(db, a.puller == nil)),
 		MCP:            mcp.Handler(mcp.Services{Hikes: hikeSvc, Summits: summitSvc}, log),
 		OIDC:           oidc,
 		Kipitid:        a.puller != nil,

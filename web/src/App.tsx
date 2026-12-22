@@ -196,7 +196,8 @@ function Social({ children }: { children: ReactNode }) {
       signInHref="/login"
       navigate={navigate}
       // Kudos and comment counts show in the feed and on hikes, friendships decide which hikes show: all under ['hikes'].
-      onChange={() => qc.invalidateQueries({ queryKey: ['hikes'] })}
+      // A friend request answered is no longer a notification.
+      onChange={() => Promise.all([['hikes'], ['notifications']].map((queryKey) => qc.invalidateQueries({ queryKey })))}
       fetcher={fetcher}
       displayName={displayName}
     >

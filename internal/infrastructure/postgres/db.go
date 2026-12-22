@@ -59,6 +59,9 @@ func Migrate(ctx context.Context, db *gorm.DB) error {
 	if err := db.AutoMigrate(&UserModel{}, &HikeModel{}, &FriendshipModel{}, &HikeParticipantModel{}, &HikeLabelModel{}, &HikeBestEffortModel{}, &HikeTileModel{}, &PeakModel{}, &HikeKudosModel{}, &HikeCommentModel{}, &KipitidCursorModel{}); err != nil {
 		return err
 	}
+	if err := migrateNotifications(db); err != nil {
+		return err
+	}
 	// One friendship per pair, whichever side sent the request.
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair
 		ON friendships (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id))`).Error; err != nil {

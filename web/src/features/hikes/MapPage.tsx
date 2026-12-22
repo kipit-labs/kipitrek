@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/lib/auth'
 
 import { FilterBar } from './FilterBar'
@@ -29,6 +30,7 @@ export function MapPage() {
     <>
       <div className="absolute top-2 right-14 left-2 z-10 flex items-center gap-1.5">
         <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
+        <NotificationBell className="bg-background shadow-sm" variant="outline" />
         {all.length > 0 && <FilterBar hikes={all} userId={userId} matched={shown.length} className="min-w-0" />}
       </div>
       {all.length > 0 && shown.length === 0 && (
