@@ -8,6 +8,9 @@ the homelab k3s cluster (ArgoCD). `README.md` has the architecture, data model, 
   `usecase` holds the logic; `infrastructure` the adapters (GORM/PostGIS, GPX, SMTP, Open-Meteo, Overpass);
   `delivery/http` the handlers and DTOs. Wiring only in `cmd/kipitrek/main.go`. Handlers never touch GORM.
   depguard in `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
+- AI agents reach the app through `/mcp` alone (`delivery/mcp`): thin tools over the use cases, on the person's own
+  hikes. A tool never answers with a track or coordinates; one that writes needs the `write` scope; none imports, deletes
+  or touches accounts. Letting agents in is the accounts module's.
 - Interfaces only where the code meets the outside (database, mail, HTTP APIs, files, clock when it matters), declared
   by the side that uses them. No interface for code with one implementation inside the app.
 - Files stay under 500 lines (revive, oxlint); split by concern, not by size. `web/src/components/ui/` is vendored

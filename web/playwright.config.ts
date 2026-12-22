@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 // E2E_PORT moves the app when 8091 is taken (another checkout running its tests); the fake provider follows.
 const port = Number(process.env.E2E_PORT ?? 8091)
 const oidcPort = port - 5400
+export const oidcURL = `http://localhost:${oidcPort}`
 // A second app, connected to a fake kipitid (e2e/oidc.mjs kipitid): its friends and profiles are kipitid's.
 export const connectedURL = `http://localhost:${port + 1}`
 const kipitidPort = port - 5399

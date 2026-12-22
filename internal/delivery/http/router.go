@@ -29,6 +29,8 @@ type Deps struct {
 	// Social serves the routes shared with the other kipit-labs apps.
 	Social  *handler.SocialHandler
 	Summits *handler.SummitHandler
+	// MCP serves AI agents their tools, once the accounts module let them in.
+	MCP http.Handler
 	// OIDC is the provider (kipitid) people sign in at; no Issuer for none.
 	OIDC client.Config
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
@@ -121,7 +123,11 @@ func newRouter(d Deps) (*api, http.Handler) {
 	})
 
 	root := http.NewServeMux()
-	root.Handle("/api/", a.acc.Protect(mux))
+	protected := a.acc.Protect(mux)
+	root.Handle("/api/", protected)
+	for _, p := range accountshttp.AgentPaths {
+		root.Handle(p, protected)
+	}
 	root.HandleFunc("GET /robots.txt", robotsHandler(d.AppURL))
 	root.HandleFunc("GET /sitemap.xml", sitemapHandler(d.AppURL))
 	if d.Static != nil {

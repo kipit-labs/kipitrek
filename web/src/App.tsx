@@ -1,12 +1,14 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { useEffect, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 
 import {
   AcceptInvite,
   AccountsProvider,
   ConfirmEmail,
+  ConnectAgent,
   ForgotPassword,
   Invites,
   LinkAccount,
@@ -101,6 +103,8 @@ function AppRoutes() {
       <Route path="/invite" element={<AcceptInvite />} />
       {/* Where the provider's sign-in lands when its email is an account's made here. */}
       <Route path="/link-account" element={<LinkAccount />} />
+      {/* Where an AI agent sends the browser: signed out, its request waits behind the sign-in, on this address. */}
+      <Route path="/connect-agent" element={<ConnectAgentPage />} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="/" element={<MapPage />} />
         <Route path="/hikes" element={<HikesPage />} />
@@ -130,6 +134,7 @@ const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng)
 
 /** The accounts package's pages on kipitrek's router and requests; the provider, when there is one, is its home. */
 function Accounts({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const state = useAuthState().data
   const home = state?.oidc
@@ -145,6 +150,7 @@ function Accounts({ children }: { children: ReactNode }) {
       home={home}
       providers={false}
       usernames={false}
+      agentScopes={{ read: t('agents.read'), write: t('agents.write') }}
       onLanguage={onLanguage}
     >
       {children}
@@ -197,6 +203,12 @@ function Social({ children }: { children: ReactNode }) {
       {children}
     </SocialProvider>
   )
+}
+
+function ConnectAgentPage() {
+  const me = useMe()
+  if (me.isPending) return null
+  return me.data ? <ConnectAgent /> : <SignInPage />
 }
 
 /** The sign-in, or what it waits for: the first admin's setup, the second step of a sign-in. */
