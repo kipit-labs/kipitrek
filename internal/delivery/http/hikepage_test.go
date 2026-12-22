@@ -28,7 +28,7 @@ func (p publicHikes) Get(_ context.Context, viewer, id uuid.UUID) (*domain.Hike,
 
 func TestHikePageMeta(t *testing.T) {
 	started := time.Date(2026, 9, 20, 7, 0, 0, 0, time.UTC)
-	public := &domain.Hike{ID: uuid.New(), Name: `Lac "Blanc" <3`, DistanceM: 12345, ElevationGainM: 850, StartedAt: &started, Owner: &domain.User{Account: accounts.Account{Name: "Ana"}}}
+	public := &domain.Hike{ID: uuid.New(), Name: `Lac "Blanc" <3`, DistanceM: 12345, HikeDerived: domain.HikeDerived{ElevationGainM: 850}, StartedAt: &started, Owner: &domain.User{Account: accounts.Account{Name: "Ana"}}}
 	h := NewRouter(Deps{
 		Accounts: fakeAccounts(t, nil, nil),
 		AppURL:   "https://hikes.example/",

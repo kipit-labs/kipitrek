@@ -57,6 +57,7 @@ var routeAccess = map[string]access{
 	"POST /api/hikes/delete":                       user,
 	"GET /api/labels":                              user,
 	"GET /api/tiles":                               user,
+	"GET /api/pace":                                user,
 	"GET /api/summits":                             user,
 	"GET /api/feed":                                user,
 	"GET /api/notifications":                       user,

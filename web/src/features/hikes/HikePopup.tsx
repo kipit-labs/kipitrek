@@ -7,7 +7,7 @@ import { MapPopup } from '@/components/ui/map'
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format'
 
 import type { Hike } from './api'
-import { estimateNote, estimatedDurationS } from './estimate'
+import { useEstimate } from './useEstimate'
 import { PlannedBadge } from './PlannedBadge'
 import { TaggedBy } from './TaggedBy'
 
@@ -29,6 +29,7 @@ type Props = {
 
 export function HikePopup({ hike, userId, popup, color, onClose }: Props) {
   const { t } = useTranslation()
+  const estimate = useEstimate()
   const date = formatDate(hike.startedAt)
   return (
     <MapPopup
@@ -52,7 +53,7 @@ export function HikePopup({ hike, userId, popup, color, onClose }: Props) {
           <Stat label={t('hike.distance')} value={formatDistance(hike.distanceM)} />
           <Stat label={t('hikes.columns.gain')} value={formatElevation(hike.elevationGainM)} />
           {hike.planned ? (
-            <Stat label={t('hike.estTime')} value={`~${formatDuration(estimatedDurationS(hike.distanceM))}`} title={estimateNote()} />
+            <Stat label={t('hike.estTime')} value={`~${formatDuration(estimate.durationS(hike))}`} title={estimate.note} />
           ) : (
             <Stat label={t('hikes.columns.duration')} value={formatDuration(hike.durationS)} />
           )}

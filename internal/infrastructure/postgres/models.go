@@ -116,6 +116,7 @@ type HikeModel struct {
 	MinEleM        *float64              `gorm:"type:double precision"`
 	MaxEleM        *float64              `gorm:"type:double precision"`
 	MovingS        *int64
+	Pace           []domain.PaceBucket  `gorm:"type:jsonb;serializer:json"`
 	DerivedVersion int                  `gorm:"not null;default:0;index"`
 	Weather        []domain.WeatherHour `gorm:"type:jsonb;serializer:json"`
 	// WeatherAt is when weather was fetched; null until then.
@@ -196,20 +197,21 @@ func (m HikeModel) toDomain() domain.Hike {
 		owner = m.User.toDomain()
 	}
 	return domain.Hike{
-		Owner:          owner,
-		ID:             m.ID,
-		UserID:         m.UserID,
-		Name:           m.Name,
-		DistanceM:      m.DistanceM,
-		ElevationGainM: m.ElevationGainM,
-		StartedAt:      m.StartedAt,
-		DurationS:      m.DurationS,
-		Notes:          m.Notes,
-		Planned:        m.Planned,
-		Visibility:     social.Visibility(deref(m.Visibility)),
-		Labels:         labels,
+		Owner:      owner,
+		ID:         m.ID,
+		UserID:     m.UserID,
+		Name:       m.Name,
+		DistanceM:  m.DistanceM,
+		StartedAt:  m.StartedAt,
+		DurationS:  m.DurationS,
+		Notes:      m.Notes,
+		Planned:    m.Planned,
+		Visibility: social.Visibility(deref(m.Visibility)),
+		Labels:     labels,
 		HikeDerived: domain.HikeDerived{
+			ElevationGainM: m.ElevationGainM,
 			ElevationLossM: m.ElevationLossM,
+			Pace:           m.Pace,
 			MinEleM:        m.MinEleM,
 			MaxEleM:        m.MaxEleM,
 			MovingS:        m.MovingS,

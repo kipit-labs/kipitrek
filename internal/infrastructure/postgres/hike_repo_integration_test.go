@@ -272,3 +272,50 @@ func TestHikeRepositoryDeleteMany(t *testing.T) {
 		t.Errorf("empty = %d, %v", n, err)
 	}
 }
+
+// A person's pace adds up their done, timed hikes and those they are tagged on, and follows what is recomputed.
+func TestSumPace(t *testing.T) {
+	db, newPerson := socialDB(t)
+	ctx := context.Background()
+	repo := NewHikeRepository(db)
+	ana, bo := uuid.MustParse(newPerson("Ana", social.VisibilityPublic)), uuid.MustParse(newPerson("Bo", social.VisibilityPublic))
+	add := func(owner uuid.UUID, planned bool, pace ...domain.PaceBucket) uuid.UUID {
+		t.Helper()
+		h := &domain.Hike{ID: uuid.New(), UserID: owner, Planned: planned, CreatedAt: time.Now(), HikeDerived: domain.HikeDerived{Pace: pace},
+			Segments: []domain.Segment{{{Lon: 6, Lat: 45}, {Lon: 6.01, Lat: 45.01}}}}
+		if err := repo.Create(ctx, h); err != nil {
+			t.Fatal(err)
+		}
+		return h.ID
+	}
+	want := func(when string, user uuid.UUID, want ...domain.PaceBucket) {
+		t.Helper()
+		if got, err := repo.SumPace(ctx, user); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %+v, %v; want %+v", when, got, err, want)
+		}
+	}
+	add(ana, false, domain.PaceBucket{Gradient: -5, DistanceM: 100, MovingS: 80}, domain.PaceBucket{Gradient: 10, DistanceM: 500, MovingS: 900})
+	add(ana, true, domain.PaceBucket{Gradient: 10, DistanceM: 9000})
+	add(ana, true, domain.PaceBucket{Gradient: 10, DistanceM: 9000, MovingS: 9000}) // planned from someone's recording
+	add(ana, false, domain.PaceBucket{Gradient: 0, DistanceM: 700})                 // walked, without times
+	add(ana, false)
+	bos := add(bo, false, domain.PaceBucket{Gradient: 10, DistanceM: 500, MovingS: 600})
+	want("her own", ana, domain.PaceBucket{Gradient: -5, DistanceM: 100, MovingS: 80}, domain.PaceBucket{Gradient: 10, DistanceM: 500, MovingS: 900})
+
+	if err := repo.AddParticipant(ctx, bos, ana, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	want("tagged", ana, domain.PaceBucket{Gradient: -5, DistanceM: 100, MovingS: 80}, domain.PaceBucket{Gradient: 10, DistanceM: 1000, MovingS: 1500})
+
+	if err := repo.SaveDerived(ctx, bos, domain.HikeDerived{ElevationGainM: 77, Pace: []domain.PaceBucket{{Gradient: 20, DistanceM: 50, MovingS: 90}}}, 1); err != nil {
+		t.Fatal(err)
+	}
+	want("recomputed", bo, domain.PaceBucket{Gradient: 20, DistanceM: 50, MovingS: 90})
+	if h, err := repo.Find(ctx, bos); err != nil || h.ElevationGainM != 77 || len(h.Pace) != 1 {
+		t.Errorf("recomputed hike %+v, %v", h, err)
+	}
+	if err := repo.SaveDerived(ctx, bos, domain.HikeDerived{}, 1); err != nil {
+		t.Fatal(err)
+	}
+	want("no elevation any more", bo)
+}

@@ -30,7 +30,7 @@ func TestImportDerivesStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.DerivedVersion != DerivedVersion || h.ElevationLossM != 42 {
+	if h.DerivedVersion != DerivedVersion || h.ElevationGainM != 100 || h.ElevationLossM != 0 {
 		t.Errorf("derived = %+v, version %d", h.HikeDerived, h.DerivedVersion)
 	}
 	if h.MinEleM == nil || *h.MinEleM != 1000 || h.MaxEleM == nil || *h.MaxEleM != 1100 {
@@ -66,10 +66,10 @@ func TestRefreshDerived(t *testing.T) {
 	if n != refreshBatchSize+2 {
 		t.Errorf("refreshed %d hikes", n)
 	}
-	if stale.DerivedVersion != DerivedVersion || stale.ElevationLossM != 7 || stale.MovingS == nil {
+	if stale.DerivedVersion != DerivedVersion || stale.ElevationGainM != 100 || stale.MovingS == nil {
 		t.Errorf("stale hike = %+v", stale.HikeDerived)
 	}
-	if current.ElevationLossM != 0 {
+	if current.ElevationGainM != 0 {
 		t.Errorf("current hike recomputed")
 	}
 }

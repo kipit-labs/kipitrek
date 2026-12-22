@@ -100,6 +100,7 @@ func newRouter(d Deps) (*api, http.Handler) {
 	own("POST /api/hikes/delete", d.Hikes.DeleteMany)
 	own("GET /api/labels", d.Hikes.Labels)
 	own("GET /api/tiles", d.Hikes.Tiles)
+	own("GET /api/pace", d.Hikes.Pace)
 	own("GET /api/summits", d.Summits.Mine)
 	own("GET /api/feed", d.Hikes.Feed)
 	own("GET /api/notifications", d.Notifications.List)

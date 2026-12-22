@@ -252,6 +252,9 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
   Only what was read is stored (`notification_reads`). The app asks for the unread count every minute.
 - Hike tracks are stored as `geometry(MultiLineStringZ, 4326)` with a GiST index; the original GPX is kept in `gpx_raw`. A FIT file is turned into GPX first, and only that GPX is kept.
 - Stats derived from the GPX (elevation loss, min/max elevation, moving time, and best efforts: the fastest 1, 5, 10, 21.1 and 42.2 km in `hike_best_efforts`, and the zoom-14 tiles crossed in `hike_tiles`) are computed on import and stamped with `derived_version`; on startup a background job recomputes hikes stored by an older version (bump `hike.DerivedVersion` when adding one).
+- A planned route's duration is estimated from its slopes (5 % steps), at the pace of your own timed hikes on each
+  (`hikes.pace`, `GET /api/pace`, `web/src/features/hikes/estimate.ts`). Under an hour of them, it is an average hiker's:
+  Tobler's hiking function. Breaks aren't counted.
 - `GET /api/hikes/tracks` returns a simplified GeoJSON `FeatureCollection` (`ST_SimplifyPreserveTopology`) for the map.
 - A hike with `planned` set is a route not walked yet: it shows (dashed) on the map but is left out of stats, records, tiles, summits and repeated routes until marked done. Only the route of a planned GPX is kept: timestamps and sensor data (heart rate, cadence, temperature) are dropped, since they belong to whoever recorded it. Marking it done can take the GPX recorded on the walk, which replaces the route.
 - Peaks come from OpenStreetMap (`natural=peak` nodes with a name) and are loaded per region with `kipitrek import-peaks -bbox minLon,minLat,maxLon,maxLat` (same environment as the server; `-overpass` picks another Overpass instance). Summits are matched on demand, so new peaks apply to past hikes too.

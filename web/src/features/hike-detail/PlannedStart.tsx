@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
-import { estimateNote, estimatedDurationS } from '@/features/hikes/estimate'
+import type { PaceBucket } from '@/features/hikes/estimate'
+import { useEstimate } from '@/features/hikes/useEstimate'
 import { formatDuration, formatTime } from '@/lib/format'
 
 import { plannedFinish } from './sun'
@@ -11,6 +12,8 @@ import { fromLocalInput, toLocalInput } from './timezone'
 
 type Props = {
   distanceM: number
+  /** The ground the route covers by gradient. */
+  pace?: PaceBucket[]
   /** Where the route starts, [lon, lat]. */
   start: [number, number]
   /** The route's own time zone; the viewer's when undefined. */
@@ -23,11 +26,12 @@ function defaultStart(timeZone?: string): string {
 }
 
 /** Picks a start time for a planned route and tells whether it ends before dark. */
-export function PlannedStart({ distanceM, start: [lon, lat], timeZone }: Props) {
+export function PlannedStart({ distanceM, pace, start: [lon, lat], timeZone }: Props) {
   const { t } = useTranslation()
   const [value, setValue] = useState(() => defaultStart(timeZone))
   const startAt = fromLocalInput(value, timeZone)
-  const durationS = estimatedDurationS(distanceM)
+  const estimate = useEstimate()
+  const durationS = estimate.durationS({ distanceM, pace })
   const f = startAt && plannedFinish(startAt, durationS, lat, lon)
 
   return (
@@ -44,7 +48,7 @@ export function PlannedStart({ distanceM, start: [lon, lat], timeZone }: Props) 
         <div className="space-y-0.5 text-sm">
           <p className="tabular-nums">
             {t('planned.finish', { time: formatTime(f.finish, timeZone) })}
-            <span className="text-muted-foreground" title={estimateNote()}>
+            <span className="text-muted-foreground" title={estimate.note}>
               {' '}
               {t('planned.after', { duration: formatDuration(durationS) })}
             </span>

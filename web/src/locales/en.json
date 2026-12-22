@@ -117,7 +117,8 @@
   },
   "hike": {
     "gainValue": "{{value}} D+",
-    "estimateNote": "Estimated at {{speed}} km/h",
+    "estimateYours": "Based on your pace, without breaks",
+    "estimateAverage": "Based on an average hiker, without breaks",
     "distance": "Distance",
     "elevationGain": "Elevation gain",
     "estTime": "Est. time",
@@ -440,6 +441,17 @@
     "maxSquare": "Max square",
     "vs": "{{percent}}% vs {{year}}",
     "showTable": "Show as table"
+  },
+  "pace": {
+    "title": "Pace by slope",
+    "speed": "Speed",
+    "vertical": "Vertical speed",
+    "you": "You",
+    "average": "Average hiker",
+    "gradient": "Slope",
+    "at": "Slope of {{gradient}}",
+    "climbing": "You climb {{rate}} m an hour on slopes around {{gradient}}.",
+    "empty": "Import at least an hour of timed hikes with elevation to see how fast you walk uphill and downhill."
   },
   "map": {
     "streets": "Streets",

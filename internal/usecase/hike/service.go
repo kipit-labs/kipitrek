@@ -143,7 +143,6 @@ func (s *Service) buildTrack(data []byte) (*domain.Hike, string, error) {
 	}
 	return &domain.Hike{
 		DistanceM:      parsed.DistanceM,
-		ElevationGainM: parsed.ElevationGainM,
 		StartedAt:      parsed.StartedAt,
 		DurationS:      parsed.DurationS,
 		HikeDerived:    derive(parsed, samples),

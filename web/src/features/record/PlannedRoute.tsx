@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 
 import { MapRoute } from '@/components/ui/map'
 import { linesBetween, type Profile } from '@/features/hike-detail/profile'
-import { ESTIMATED_SPEED_KMH } from '@/features/hikes/estimate'
 import { formatDistance, formatElevation, formatTime } from '@/lib/format'
 
 import { gainAfter, type RouteProgress } from './route'
@@ -11,7 +10,7 @@ import type { Totals } from './track'
 import { useNow } from './useNow'
 
 const ROUTE_COLOR = '#2e86ab'
-/** Below this the walk so far says little about the pace; the default estimate is used. */
+/** Below this the walk so far says little about the pace; the route's estimate is used. */
 const MIN_PACE_DISTANCE_M = 1000
 
 /** The planned route under the recorded track. */
@@ -22,18 +21,28 @@ export function PlannedRouteLine({ profile }: { profile: Profile }) {
   ))
 }
 
-type Props = { profile: Profile; progress: RouteProgress | null; walked: Totals }
+type Props = {
+  profile: Profile
+  /** How long the whole route is estimated to take. */
+  estimatedS: number
+  progress: RouteProgress | null
+  walked: Totals
+}
 
 /** Distance and climb left on the route, the arrival time and the elevation ahead. */
-export function RoutePanel({ profile, progress, walked }: Props) {
+export function RoutePanel({ profile, estimatedS, progress, walked }: Props) {
   const { t } = useTranslation()
   const total = profile.dist[profile.dist.length - 1] ?? 0
   const index = progress?.index ?? 0
   const leftM = Math.max(0, total - profile.dist[index])
-  const speedMS =
-    walked.distanceM >= MIN_PACE_DISTANCE_M && walked.durationS > 0 ? walked.distanceM / walked.durationS : ESTIMATED_SPEED_KMH / 3.6
+  const leftS =
+    walked.distanceM >= MIN_PACE_DISTANCE_M && walked.durationS > 0
+      ? (leftM / walked.distanceM) * walked.durationS
+      : total > 0
+        ? (leftM / total) * estimatedS
+        : 0
   const now = useNow(30_000)
-  const arrival = new Date(now + (leftM / speedMS) * 1000)
+  const arrival = new Date(now + leftS * 1000)
 
   return (
     <div className="space-y-1">
