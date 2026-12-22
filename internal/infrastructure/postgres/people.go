@@ -17,7 +17,8 @@ import (
 )
 
 // People is the copy of kipitid's people (client.People): a user for every person of its world, by issuer and
-// subject, with no email until they sign in here. Its friendships go through FriendshipRepository.
+// subject, with no email until they sign in here. Its friendships go through SyncedFriendships. It
+// writes nothing once the app left kipitid (synced).
 type People struct {
 	db     *gorm.DB
 	issuer string
@@ -44,7 +45,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	}
 	args := map[string]any{"issuer": p.issuer, "subject": u.Subject, "name": u.Name, "visibility": string(vis),
 		"language": string(lang), "banned": u.Banned}
-	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return synced(ctx, p.db, func(tx *gorm.DB) error {
 		// Locked first: a link, or a hike or tag added meanwhile, waits for the caps (foreign keys lock it too).
 		var ids []uuid.UUID
 		if err := tx.Raw("SELECT id FROM users WHERE "+of("id")+" FOR UPDATE", args).Scan(&ids).Error; err != nil {
@@ -98,7 +99,9 @@ func (p *People) OweProfiles(ctx context.Context) error {
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
 func (p *People) DeleteUser(ctx context.Context, subject string) error {
-	return p.db.WithContext(ctx).Exec("DELETE FROM users WHERE "+of("id"), map[string]any{"issuer": p.issuer, "subject": subject}).Error
+	return synced(ctx, p.db, func(tx *gorm.DB) error {
+		return tx.Exec("DELETE FROM users WHERE "+of("id"), map[string]any{"issuer": p.issuer, "subject": subject}).Error
+	})
 }
 
 // RevokeSessions ends the sessions made before before; a session from a sign-in at kipitid is dated when kipitid
@@ -107,7 +110,7 @@ func (p *People) DeleteUser(ctx context.Context, subject string) error {
 // them, and before is kept for the sign-ins to come (domain.User.SessionsRevokedAt): a sid's isn't, or it would
 // refuse the person's other kipitid sessions.
 func (p *People) RevokeSessions(ctx context.Context, subject, sid string, before time.Time) error {
-	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return synced(ctx, p.db, func(tx *gorm.DB) error {
 		args := map[string]any{"at": before, "issuer": p.issuer, "subject": subject, "sid": sid}
 		if sid == "" {
 			if err := tx.Exec(`UPDATE users SET sessions_revoked_at = GREATEST(COALESCE(sessions_revoked_at, @at), @at)
@@ -164,7 +167,9 @@ func (p *People) Cursor(ctx context.Context) (client.Cursor, error) {
 }
 
 func (p *People) SetCursor(ctx context.Context, c client.Cursor) error {
-	return p.db.WithContext(ctx).Save(&KipitidCursorModel{Issuer: p.issuer, Epoch: c.Epoch, Seq: c.Seq}).Error
+	return synced(ctx, p.db, func(tx *gorm.DB) error {
+		return tx.Save(&KipitidCursorModel{Issuer: p.issuer, Epoch: c.Epoch, Seq: c.Seq}).Error
+	})
 }
 
 // HandOver links i to account i.UserID in place of the person kipitid's sync made for i, who never signed in here, if
@@ -274,13 +279,13 @@ func leaveTx(tx *gorm.DB, id uuid.UUID) error {
 		return mapErr(err)
 	}
 	var is []identityRow
-	if err := tx.Raw("SELECT * FROM identities WHERE user_id = ?", id).Scan(&is).Error; err != nil {
+	if err := tx.Raw("SELECT * FROM identities i WHERE user_id = ? AND "+linked("i"), id).Scan(&is).Error; err != nil {
 		return err
 	}
 	// The friendships kipitid holds: with accounts made here, not linked, they go with the account.
 	var fs []FriendshipModel
 	if err := tx.Raw(`SELECT f.* FROM friendships f WHERE (f.requester_id = @id OR f.addressee_id = @id)
-		AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = `+fmt.Sprintf(other, "f", "@id")+`)`,
+		AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = `+fmt.Sprintf(other, "f", "@id")+` AND `+linked("o")+`)`,
 		map[string]any{"id": id}).Scan(&fs).Error; err != nil {
 		return err
 	}

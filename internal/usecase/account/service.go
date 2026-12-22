@@ -4,6 +4,7 @@ package account
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -46,7 +47,8 @@ func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (doma
 		if err != nil {
 			return domain.User{}, err
 		}
-		if len(ids) > 0 {
+		// One kept from a kipitid the app left links no one.
+		if slices.ContainsFunc(ids, func(i accounts.ExternalIdentity) bool { return !accounts.IsLeftIssuer(i.Issuer) }) {
 			return domain.User{}, domain.ErrNotFound
 		}
 	}

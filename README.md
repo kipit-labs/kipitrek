@@ -75,9 +75,9 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
   while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
   `client` module's puller: it pulls at start, every 5 minutes, and when kipitid pokes `POST /api/kipitid/poke` (give
   kipitid's client `"poke": "$APP_URL/api/kipitid/poke"`, over the project network). Any other provider only signs
-  people in, and kipitrek keeps its own friends. Once synced with kipitid, kipitrek refuses to start if the same
-  issuer stops saying it is kipitid, as its copy would pass for kipitrek's own friends; deleting the issuer's row of
-  `kipitid_cursors` goes on without kipitid.
+  people in, and kipitrek keeps its own friends. Once synced with kipitid, kipitrek refuses to start with no
+  `OIDC_ISSUER`, or if the same issuer stops saying it is kipitid, as its copy would pass for kipitrek's own friends,
+  until it leaves kipitid (below).
   - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
     "Not on kipitrek yet" on their profile and on the admin pages, and can be asked as friends by the ID in their
     profile link. Their first sign-in makes them on kipitrek, as the same user.
@@ -123,6 +123,32 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
   - kipitrek sends no friend notifications (it never did): kipitid notifies.
+- **Leaving kipitid.** One command takes kipitrek off kipitid and keeps everyone, with their hikes and friends. It asks
+  kipitid nothing, so it works once kipitid is gone.
+  1. Stop kipitrek and back up its database.
+  2. With the `OIDC_*` settings still there, run it with the email of the person who will be admin. They must have signed
+     in to kipitrek before:
+
+     ```sh
+     docker compose run --rm app leave-kipitid ana@example.com
+     ```
+
+  3. Remove `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `LOCAL_LOGIN` from the settings, and start
+     kipitrek. Started with them, it connects to kipitid again: run the command again.
+  4. The admin opens the link the command printed, within 24 hours, and chooses a password. Run again, the command gives
+     a new link. The admin pages need a second factor made here: see `SECRET_KEY`.
+  5. On **Admin → People**, everyone marked *Pending* has no way in yet: *Password link* makes theirs, emailed with
+     `SMTP_HOST`, else to copy. Someone who had never signed in to kipitrek gives their email with it.
+
+  What changes: everyone is signed out and their AI agents disconnected; kipitid's other admins are members (kipitrek's
+  own stay); who kipitid banned is banned here, until an admin lifts it. Hikes, tags, friendships, visibilities and caps
+  stay as they are, so nobody sees a hike they didn't.
+
+  **Coming back**: set the same `OIDC_*` again and restart. Whoever chose no password or passkey meanwhile signs in at
+  kipitid as before; the others are asked to link their account once. Profiles are kipitid's again, and hikes from before
+  keep to who saw them, as for any profile taken from kipitid. So are friendships: those made meanwhile go to kipitid, and
+  one removed meanwhile comes back if kipitid still has it, showing friends-only hikes again. A ban taken over when leaving
+  stays until an admin lifts it here too.
 
 ### AI agents
 
