@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -34,6 +35,9 @@ type Config struct {
 	// Its recent days come from forecast models until reanalysis replaces
 	// them about five days later.
 	WeatherURL string
+	// RouterURL is a BRouter server's /brouter, which draws planned routes along paths by RouterProfile; empty (the
+	// default) turns the route planner off.
+	RouterURL, RouterProfile string
 	// OIDC* is the OpenID Connect provider (kipitid) people sign in at; with no issuer, they sign in with passwords.
 	OIDCIssuer, OIDCClientID, OIDCClientSecret string
 	// LocalLoginOff (LOCAL_LOGIN=false) stops passwords signing in: the provider is the only way in.
@@ -90,6 +94,11 @@ func Load() (*Config, error) {
 	c.WeatherURL = "https://archive-api.open-meteo.com/v1/archive"
 	if v, ok := os.LookupEnv("WEATHER_URL"); ok {
 		c.WeatherURL = strings.TrimSpace(v)
+	}
+	c.RouterURL = strings.TrimSpace(os.Getenv("ROUTER_URL"))
+	c.RouterProfile = cmp.Or(strings.TrimSpace(os.Getenv("ROUTER_PROFILE")), "hiking-mountain")
+	if u, err := url.Parse(c.RouterURL); c.RouterURL != "" && (err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" || u.RawQuery != "") {
+		return nil, fmt.Errorf("ROUTER_URL %q isn't a BRouter server's address, e.g. http://brouter:17777/brouter", c.RouterURL)
 	}
 	c.RealIPHeader = http.CanonicalHeaderKey(strings.TrimSpace(os.Getenv("REAL_IP_HEADER")))
 	for _, v := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {

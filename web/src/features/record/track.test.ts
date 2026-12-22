@@ -40,4 +40,8 @@ describe('toGpx', () => {
     expect(gpx).toContain('<name>A &#38; B</name>')
     expect(gpx).toContain('<trkpt lat="45.0000000" lon="6.0000000"><ele>1000.0</ele><time>1970-01-01T00:00:00.000Z</time></trkpt>')
   })
+
+  it('leaves the times out of a route not walked yet', () => {
+    expect(toGpx([[{ lat: 45, lon: 6, ele: null }]], 'Route')).toContain('<trkpt lat="45.0000000" lon="6.0000000"></trkpt>')
+  })
 })

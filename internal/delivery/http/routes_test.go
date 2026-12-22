@@ -63,6 +63,7 @@ var routeAccess = map[string]access{
 	"GET /api/notifications":                       user,
 	"GET /api/notifications/unread-count":          user,
 	"POST /api/notifications/read":                 user,
+	"POST /api/routes/preview":                     user,
 	"PATCH /api/hikes/{id}":                        user,
 	"POST /api/hikes/{id}/done":                    user,
 	"DELETE /api/hikes/{id}":                       user,
@@ -129,7 +130,7 @@ func fullRouter(t *testing.T) (*api, http.Handler) {
 	t.Helper()
 	issuer := "http://127.0.0.1:1"
 	svc := fakeAccounts(t, &accounts.Provider{Name: "id", Issuer: issuer}, map[string][]string{"user": nil, "admin": {accounts.GroupAdmin}})
-	return newRouter(Deps{Accounts: svc, Poke: func(http.ResponseWriter, *http.Request) {}, MCP: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
+	return newRouter(Deps{Accounts: svc, Routes: handler.NewRouteHandler(nil), Poke: func(http.ResponseWriter, *http.Request) {}, MCP: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
 		OIDC: client.Config{Issuer: issuer, ClientID: "kipitrek", ClientSecret: "s", AppURL: "http://localhost"}})
 }
 

@@ -31,6 +31,8 @@ type Deps struct {
 	Summits *handler.SummitHandler
 	// Notifications tell what others did about someone's hikes and friendships.
 	Notifications *handler.NotificationHandler
+	// Routes draws planned routes along paths; nil without a router.
+	Routes *handler.RouteHandler
 	// MCP serves AI agents their tools, once the accounts module let them in.
 	MCP http.Handler
 	// OIDC is the provider (kipitid) people sign in at; no Issuer for none.
@@ -106,6 +108,9 @@ func newRouter(d Deps) (*api, http.Handler) {
 	own("GET /api/notifications", d.Notifications.List)
 	own("GET /api/notifications/unread-count", d.Notifications.UnreadCount)
 	own("POST /api/notifications/read", d.Notifications.Read)
+	if d.Routes != nil {
+		own("POST /api/routes/preview", d.Routes.Preview)
+	}
 	own("PATCH /api/hikes/{id}", d.Hikes.Update)
 	own("POST /api/hikes/{id}/done", d.Hikes.MarkDone)
 	own("DELETE /api/hikes/{id}", d.Hikes.Delete)

@@ -37,7 +37,8 @@
     "yourHikes": "Your hikes",
     "social": "Social",
     "record": "Record",
-    "recording": "Recording"
+    "recording": "Recording",
+    "plan": "Plan"
   },
   "theme": {
     "light": "Light",
@@ -105,7 +106,10 @@
     "kipitid_refused": "kipitid refused the change. Try again later.",
     "oidc_unavailable": "The sign-in provider can't be reached: try again later.",
     "oidc_expired": "This sign-in expired or was started in another browser: start again.",
-    "oidc_refused": "The sign-in provider refused the sign-in."
+    "oidc_refused": "The sign-in provider refused the sign-in.",
+    "no_route": "No path leads there. Move the point, or go straight.",
+    "router_unavailable": "The route server doesn't answer. Try again later, or go straight.",
+    "leg_too_long": "These points are more than {{max}} km apart: add one between them."
   },
   "admin": {
     "hikeCount_one": "{{count}} hike",
@@ -585,6 +589,24 @@
     "left": "{{distance}} left · {{gain}} D+",
     "arrival": "Arrival around {{time}}",
     "elevationAhead": "Elevation along the route"
+  },
+  "plan": {
+    "title": "Plan a route",
+    "mode": "Way to the next point",
+    "paths": "Along paths",
+    "straight": "Straight",
+    "undo": "Undo",
+    "start": "Click the map where the route starts.",
+    "next": "Click where it goes next. Drag a point to move it, click it to remove it.",
+    "remove": "Remove point {{number}}",
+    "removeHint": "Drag to move, click to remove",
+    "addCentre": "Add a point at the centre of the map",
+    "failed": "No way found to one of the points.",
+    "retry": "Try again",
+    "name": "Name",
+    "defaultName": "Planned route",
+    "save": "Save",
+    "saveFailed": "Couldn't save the route. Try again."
   },
   "social": {
     "friends": {

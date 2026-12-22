@@ -59,6 +59,16 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
 
 ### Self-hosting
 
+- **Drawing routes** needs a BRouter server, best your own: it learns where people plan to hike. It needs the map data of
+  your region, 5° squares from [brouter.de/brouter/segments4](https://brouter.de/brouter/segments4/) (`E5_N45.rd5` holds
+  the northern Alps up to 10° E), and little else:
+
+  ```sh
+  docker run -d --name brouter -p 127.0.0.1:17777:17777 -v ./segments4:/segments4 ghcr.io/abrensch/brouter:latest
+  ```
+
+  Then set `ROUTER_URL=http://localhost:17777/brouter`, or `http://brouter:17777/brouter` from a container on the same
+  network, and *Plan* shows in the menu.
 - **Email is optional.** Without `SMTP_HOST`, nothing is emailed and sign-ups don't confirm their email. Invites and password resets become links the admin copies from the admin pages. With it, a sign-up confirms its address by a link before the account exists, and "Forgot password?" mails a reset link.
 - **Changing the email.** Settings › Profile changes the address an account made here signs in with, after its password. With `SMTP_HOST`, a link goes to the new address; opened within an hour, signed in to that account, it makes the change and the old address is told. Without, the change is immediate. An account kipitid signs in changes it there. Admins can't change someone else's.
 - **Behind a reverse proxy**, set `REAL_IP_HEADER` to the header it puts the client IP in and `TRUSTED_PROXIES` to the proxy's addresses. Rate limits and sessions then see real clients. The header is ignored on requests from anywhere else, so clients cannot fake it. Examples:
@@ -326,6 +336,8 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `REAL_IP_HEADER` | empty | header a reverse proxy sets to the client IP, e.g. `CF-Connecting-IP`, `X-Real-IP` or `X-Forwarded-For` (read right to left, past the trusted proxies) |
 | `TRUSTED_PROXIES` | empty | comma-separated IPs or CIDRs allowed to set `REAL_IP_HEADER`; required with it |
 | `WEATHER_URL` | `https://archive-api.open-meteo.com/v1/archive` | Open-Meteo historical API; hikes with timestamps get hourly weather along the track a day after they end. Set empty for no outbound calls |
+| `ROUTER_URL` | empty | a [BRouter](https://github.com/abrensch/brouter) server's `/brouter`, for the route planner (see Self-hosting); empty: no planner, nothing is sent anywhere |
+| `ROUTER_PROFILE` | `hiking-mountain` | the BRouter profile that picks the paths |
 | `SMTP_HOST` | empty | mail server; without it email is off (see Self-hosting) |
 | `SMTP_PORT` | `587` | `465` uses implicit TLS, other ports STARTTLS when offered |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | no auth when empty; never sent unencrypted except to localhost |

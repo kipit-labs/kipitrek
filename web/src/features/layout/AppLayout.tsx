@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, ChartColumn, Footprints, Map as MapIcon, TableProperties, UsersRound } from 'lucide-react'
+import { Activity, CalendarDays, ChartColumn, Footprints, Map as MapIcon, Route, TableProperties, UsersRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
@@ -22,6 +22,7 @@ import { SidebarBrand } from '@kipit-labs/kipitidy/sidebar-brand'
 import { useConnections } from '@kipit-labs/social'
 import { NavUser } from '@/features/account/NavUser'
 import { UploadDialog } from '@/features/hikes/UploadDialog'
+import { useAuthState } from '@/lib/auth'
 import { useRecord } from '@/features/record/store'
 import { useGps } from '@/features/record/useGps'
 
@@ -34,6 +35,7 @@ const groups = [
     items: [
       { to: '/', label: 'map', icon: MapIcon },
       { to: '/hikes', label: 'hikes', icon: TableProperties },
+      { to: '/plan', label: 'plan', icon: Route },
       { to: '/record', label: 'record', icon: Footprints },
       { to: '/calendar', label: 'calendar', icon: CalendarDays },
       { to: '/stats', label: 'stats', icon: ChartColumn },
@@ -90,10 +92,12 @@ function ViewNav({ items }: { items: (typeof groups)[number]['items'] }) {
   const { setOpenMobile } = useSidebar()
   const requests = useConnections().data?.incoming.length ?? 0
   const recording = useRecord((s) => s.status !== 'idle')
+  const planner = useAuthState().data?.planner
+  const shown = items.filter(({ to }) => to !== '/plan' || planner)
 
   return (
     <SidebarMenu>
-      {items.map(({ to, label, icon: Icon }) => (
+      {shown.map(({ to, label, icon: Icon }) => (
         <SidebarMenuItem key={to}>
           <SidebarMenuButton asChild isActive={pathname === to}>
             <NavLink to={to} onClick={() => setOpenMobile(false)}>

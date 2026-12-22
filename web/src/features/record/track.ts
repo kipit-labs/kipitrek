@@ -55,7 +55,8 @@ function escapeXml(s: string): string {
   return s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
-export function toGpx(segments: Segments, name: string): string {
+/** A track file; a route not walked yet has no times. */
+export function toGpx(segments: { lat: number; lon: number; ele: number | null; t?: number }[][], name: string): string {
   const segs = segments
     .filter((s) => s.length > 0)
     .map(
@@ -66,7 +67,8 @@ export function toGpx(segments: Segments, name: string): string {
             (f) =>
               `<trkpt lat="${f.lat.toFixed(7)}" lon="${f.lon.toFixed(7)}">` +
               (f.ele === null ? '' : `<ele>${f.ele.toFixed(1)}</ele>`) +
-              `<time>${new Date(f.t).toISOString()}</time></trkpt>`,
+              (f.t === undefined ? '' : `<time>${new Date(f.t).toISOString()}</time>`) +
+              '</trkpt>',
           )
           .join('') +
         '</trkseg>',

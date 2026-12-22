@@ -38,7 +38,8 @@
     "yourHikes": "Mes randonnées",
     "social": "Social",
     "record": "Enregistrer",
-    "recording": "Enregistrement en cours"
+    "recording": "Enregistrement en cours",
+    "plan": "Tracer"
   },
   "theme": {
     "light": "Clair",
@@ -106,7 +107,10 @@
     "kipitid_refused": "kipitid a refusé la modification. Réessayez plus tard.",
     "oidc_unavailable": "Le fournisseur de connexion est injoignable : réessayez plus tard.",
     "oidc_expired": "Cette connexion a expiré ou a été lancée dans un autre navigateur : recommencez.",
-    "oidc_refused": "Le fournisseur de connexion a refusé la connexion."
+    "oidc_refused": "Le fournisseur de connexion a refusé la connexion.",
+    "no_route": "Aucun chemin ne mène là. Déplacez le point, ou allez tout droit.",
+    "router_unavailable": "Le serveur d'itinéraires ne répond pas. Réessayez plus tard, ou allez tout droit.",
+    "leg_too_long": "Ces points sont à plus de {{max}} km l'un de l'autre : ajoutez-en un entre les deux."
   },
   "admin": {
     "hikeCount_one": "{{count}} randonnée",
@@ -605,6 +609,24 @@
     "left": "Reste {{distance}} · {{gain}} D+",
     "arrival": "Arrivée vers {{time}}",
     "elevationAhead": "Dénivelé de l'itinéraire"
+  },
+  "plan": {
+    "title": "Tracer un itinéraire",
+    "mode": "Chemin vers le point suivant",
+    "paths": "Par les chemins",
+    "straight": "Tout droit",
+    "undo": "Annuler",
+    "start": "Cliquez sur la carte là où l'itinéraire commence.",
+    "next": "Cliquez là où il va ensuite. Faites glisser un point pour le déplacer, cliquez dessus pour l'enlever.",
+    "remove": "Enlever le point {{number}}",
+    "removeHint": "Glisser pour déplacer, cliquer pour enlever",
+    "addCentre": "Ajouter un point au centre de la carte",
+    "failed": "Aucun chemin trouvé vers l'un des points.",
+    "retry": "Réessayer",
+    "name": "Nom",
+    "defaultName": "Itinéraire prévu",
+    "save": "Enregistrer",
+    "saveFailed": "Impossible d'enregistrer l'itinéraire. Réessayez."
   },
   "social": {
     "friends": {

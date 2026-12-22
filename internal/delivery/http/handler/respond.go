@@ -54,6 +54,10 @@ func errorBody(r *http.Request, err error) (int, dto.Error) {
 		return http.StatusBadRequest, dto.Error{Error: err.Error(), Code: accountshttp.CodeInvalid}
 	case errors.Is(err, domain.ErrInvalidGPX):
 		return http.StatusBadRequest, dto.Error{Error: err.Error(), Code: "invalid_gpx"}
+	case errors.Is(err, domain.ErrNoRoute):
+		return http.StatusUnprocessableEntity, dto.Error{Error: err.Error(), Code: "no_route"}
+	case errors.Is(err, domain.ErrRouterUnavailable):
+		return http.StatusBadGateway, dto.Error{Error: err.Error(), Code: "router_unavailable"}
 	case errors.As(err, &ce): // kipitid can't be reached
 		slog.Warn("kipitid unavailable", "method", r.Method, "path", r.URL.Path, "err", err)
 		return http.StatusServiceUnavailable, dto.Error{Error: ce.Msg, Code: ce.Code}

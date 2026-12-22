@@ -78,7 +78,8 @@ func (a *api) state(_ context.Context, st accounts.State[domain.User]) any {
 		OIDC    string `json:"oidc,omitempty"`
 		Kipitid bool   `json:"kipitid,omitempty"`
 		Account string `json:"account,omitempty"`
-	}{State: st, OIDC: a.d.OIDC.Issuer, Kipitid: a.d.Kipitid}
+		Planner bool   `json:"planner,omitempty"`
+	}{Planner: a.d.Routes != nil, State: st, OIDC: a.d.OIDC.Issuer, Kipitid: a.d.Kipitid}
 	if a.d.Kipitid {
 		out.Account = strings.TrimSuffix(a.d.OIDC.Issuer, "/") + "/account?" + url.Values{"from": {a.d.OIDC.ClientID}}.Encode()
 	}
