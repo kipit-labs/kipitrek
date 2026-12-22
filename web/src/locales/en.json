@@ -563,6 +563,12 @@
       "profile_public": "Anyone with the link can see your hikes, even without an account."
     }
   },
+  "install": {
+    "title": "Install the app",
+    "description": "Open kipitrek from your home screen, full screen, and record a hike even with no signal.",
+    "ios": "In Safari, tap Share, then Add to Home Screen.",
+    "install": "Install"
+  },
   "accounts": {
     "account": {
       "deleteDescription": "Deleting your account removes your hikes, tags, friends, kudos and comments for good. It cannot be undone.",

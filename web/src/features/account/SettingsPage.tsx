@@ -18,6 +18,7 @@ import {
 } from '@kipit-labs/accounts'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
+import { InstallCard } from '@kipit-labs/kipitidy/install-card'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { VisibilityPicker } from '@kipit-labs/social'
 import { PageHeader } from '@/features/layout/PageHeader'
@@ -60,6 +61,15 @@ export function SettingsPage() {
                     <ProfileSettings user={me.data} />
                   </ProfileSection>
                 ))}
+              {current.value === 'profile' && (
+                <InstallCard
+                  title={t('install.title')}
+                  description={t('install.description')}
+                  iosDescription={t('install.ios')}
+                  installLabel={t('install.install')}
+                  failedLabel={t('errors.generic')}
+                />
+              )}
               {current.value === 'security' && (
                 <>
                   {!state?.passwordsOff && !state?.localOff && !atProvider && <PasswordSection />}

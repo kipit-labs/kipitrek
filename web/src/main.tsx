@@ -1,8 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+
+import { listenForInstall } from '@kipit-labs/kipitidy/use-install'
 import './index.css'
 import './i18n'
 import App from './App.tsx'
+
+listenForInstall() // the browser's install prompt can come before the card mounts
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
