@@ -61,10 +61,16 @@ function leaveOnceImported(page: Page) {
     importing.delete(r)
     settled(r)
   })
+  const imported = () => expect.poll(() => importing.size, { message: "the map's workers have their modules" }).toBe(0)
   const goto = page.goto.bind(page)
   page.goto = async (...args) => {
-    await expect.poll(() => importing.size, { message: "the map's workers have their modules" }).toBe(0)
+    await imported()
     return goto(...args)
+  }
+  const reload = page.reload.bind(page)
+  page.reload = async (...args) => {
+    await imported()
+    return reload(...args)
   }
 }
 
