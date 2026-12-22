@@ -130,10 +130,10 @@ func (l *leaving) link(name, secret string) *client {
 	return b
 }
 
-func newLeaving(t *testing.T) *leaving {
+// setUp is a new database with its admin, Root, so that people can sign up.
+func setUp(t *testing.T) *gorm.DB {
 	t.Helper()
-	ctx := t.Context()
-	db := tempDB(t)
+	ctx, db := t.Context(), tempDB(t)
 	if err := postgres.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +141,12 @@ func newLeaving(t *testing.T) *leaving {
 		PasswordHash: "x", Groups: []string{accounts.GroupAdmin}}}); err != nil {
 		t.Fatal(err)
 	}
+	return db
+}
+
+func newLeaving(t *testing.T) *leaving {
+	t.Helper()
+	db := setUp(t)
 	l := &leaving{t: t, db: db, app: serve(t, db), k: clienttest.NewKipitid(t, "kipitrek", oidcSecret), hikes: map[string]string{}}
 	fay := l.app.signUp(t)
 	if err := db.Exec("UPDATE users SET email = ?, name = 'fay' WHERE id = ?", mail("fay"), fay.id).Error; err != nil {
