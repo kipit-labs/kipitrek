@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { test as base, expect, request, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { test as base, expect, request, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test'
 
 export { expect }
 
@@ -43,6 +43,31 @@ function watchErrors(page: Page, errors: string[]) {
   })
 }
 
+// WebKit may also report the map's workers whose module a navigation cuts short ("Importing a module script failed."),
+// which a broken build says too, so it is not let through: a page is left once each worker has its own file, then the
+// module that file imports. Nothing is in flight between the two, so workers are counted rather than requests.
+function leaveOnceImported(page: Page) {
+  const importing = new Set<Request>()
+  const file = (r: Request) => path.posix.basename(new URL(r.url()).pathname)
+  page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) importing.clear()
+    if (file(r) === 'maplibre-gl-worker.mjs') importing.add(r)
+  })
+  const settled = (r: Request) => {
+    if (file(r) === 'maplibre-gl-shared.mjs') importing.delete([...importing][0])
+  }
+  page.on('requestfinished', settled)
+  page.on('requestfailed', (r) => {
+    importing.delete(r)
+    settled(r)
+  })
+  const goto = page.goto.bind(page)
+  page.goto = async (...args) => {
+    await expect.poll(() => importing.size, { message: "the map's workers have their modules" }).toBe(0)
+    return goto(...args)
+  }
+}
+
 type Account = { email: string; id: string }
 
 type Fixtures = {
@@ -70,6 +95,7 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
   },
   page: async ({ page, errors }, use) => {
     watchErrors(page, errors)
+    leaveOnceImported(page)
     await use(page)
   },
   phone: async ({ isMobile }, use) => use(isMobile),
@@ -80,6 +106,7 @@ export const test = base.extend<Fixtures & { errors: string[] }>({
       contexts.push(context)
       const page = await context.newPage()
       watchErrors(page, errors)
+      leaveOnceImported(page)
       return page
     })
     await Promise.all(contexts.map((c) => c.close()))
