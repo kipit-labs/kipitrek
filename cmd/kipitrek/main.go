@@ -16,7 +16,6 @@ import (
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/accounts/passkeys"
 	"github.com/kipit-labs/kipitid/accounts/security"
-	"github.com/kipit-labs/kipitid/accounts/smtp"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -80,17 +79,11 @@ func run() error {
 	}
 
 	// Without SMTP, sign-ups aren't verified and admins hand out the links.
-	var mailer accounts.Mailer
-	if cfg.SMTP != nil {
-		// shortcut: with no STARTTLS on offer, emails go in clear text as they always did (never the password, except to
-		// localhost); refuse it behind a setting if a relay across the internet needs it.
-		m, err := smtp.New(smtp.Config{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, Username: cfg.SMTP.Username,
-			Password: cfg.SMTP.Password, From: cfg.SMTP.From, Security: smtp.Auto, Insecure: true})
-		if err != nil {
-			return err
-		}
-		mailer = m
-	} else {
+	mailer, err := openMailer(cfg.SMTP)
+	if err != nil {
+		return err
+	}
+	if mailer == nil {
 		slog.Info("SMTP not configured: sign-ups aren't verified and no email is sent")
 	}
 

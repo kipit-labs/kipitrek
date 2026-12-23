@@ -61,6 +61,19 @@ func TestLoadWithoutSMTP(t *testing.T) {
 	}
 }
 
+// Only the word true lets email go in clear text.
+func TestLoadSMTPInsecure(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("SMTP_HOST", "mail.example.com")
+	t.Setenv("SMTP_FROM", "noreply@example.com")
+	for v, want := range map[string]bool{"": false, "false": false, "1": false, "TRUE": false, "true": true} {
+		t.Setenv("SMTP_INSECURE", v)
+		if c, err := Load(); err != nil || c.SMTP.Insecure != want {
+			t.Errorf("SMTP_INSECURE=%q: %+v, %v", v, c, err)
+		}
+	}
+}
+
 func TestLoadWeatherURL(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
 	if c, err := Load(); err != nil || c.WeatherURL == "" {

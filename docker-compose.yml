@@ -43,6 +43,8 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-kipitrek <noreply@gpx.local>}
+      # "true" for Mailpit alone, which has no STARTTLS: with SMTP_HOST_DOCKER set the default is another word, so off.
+      SMTP_INSECURE: ${SMTP_INSECURE:-true${SMTP_HOST_DOCKER:+-for-mailpit-only}}
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:
