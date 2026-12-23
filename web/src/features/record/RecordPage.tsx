@@ -54,6 +54,7 @@ export function RecordPage() {
 
   return (
     <>
+      <h1 className="sr-only">{t('nav.record')}</h1>
       <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
         <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
         <NotificationBell className="bg-background shadow-sm" variant="outline" />

@@ -28,6 +28,7 @@ export function MapPage() {
 
   return (
     <>
+      <h1 className="sr-only">{t('nav.map')}</h1>
       <div className="absolute top-2 right-14 left-2 z-10 flex items-center gap-1.5">
         <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
         <NotificationBell className="bg-background shadow-sm" variant="outline" />
