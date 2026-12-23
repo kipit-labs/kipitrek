@@ -93,6 +93,33 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await expect(bo.page.getByRole('main').getByText('Not on kipitrek yet')).toHaveCount(2)
 })
 
+test('pictures come from kipitid, and blocks go there', async ({ member, request }) => {
+  const ana = await member('Ana')
+  const bo = await member('Bo')
+  const change = async (data: object) => expect((await request.post(`${kipitidURL}/test/profile`, { data })).ok()).toBeTruthy()
+  await change({ subject: `sub-${ana.email}`, picture: 'v1', visibility: 'public' })
+
+  // Over the generated avatar, on her profile and next to her own name.
+  await bo.page.goto(`/u/${ana.id}`)
+  await expect(bo.page.locator('img[src$="/picture?v=v1"]').first()).toHaveJSProperty('naturalWidth', 8)
+  await ana.page.goto('/settings')
+  await expect(ana.page.locator('img[src$="/picture?v=v1"]').first()).toBeAttached()
+  await change({ subject: `sub-${ana.email}`, picture: '' })
+  await bo.page.reload()
+  await expect(bo.page.getByRole('heading', { name: 'Ana', level: 2 })).toBeVisible()
+  await expect(bo.page.locator('img[src*="/picture"]')).toHaveCount(0)
+
+  await bo.page.getByRole('button', { name: 'Block' }).click()
+  await bo.page.getByRole('alertdialog', { name: 'Block Ana?' }).getByRole('button', { name: 'Block' }).click()
+  await expect(bo.page.getByText('You blocked Ana.')).toBeVisible()
+  const blocks = async () => (await (await request.get(`${kipitidURL}/test/blocks`)).json()) as { blocker: string; blocked: string }[]
+  const theirs = async () => (await blocks()).filter((b) => b.blocker === `sub-${bo.email}`).map((b) => b.blocked)
+  expect(await theirs()).toEqual([`sub-${ana.email}`])
+  await bo.page.getByRole('button', { name: 'Unblock' }).click()
+  await expect(bo.page.getByText('Ana is unblocked')).toBeVisible()
+  expect(await theirs()).toEqual([])
+})
+
 test('the admin pages send to kipitid for what is managed there', async ({ visitor, request }) => {
   const page = await visitor(connectedURL)
   const email = `e2e-${crypto.randomUUID()}@test.local`

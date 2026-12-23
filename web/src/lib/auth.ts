@@ -6,8 +6,8 @@ import { api } from './api'
 /** Who can see a user's profile and hikes. */
 export type Visibility = 'private' | 'friends' | 'public'
 
-/** The account of the accounts module, with kipitrek's own setting. */
-export type User = Account & { visibility: Visibility }
+/** The account of the accounts module, with kipitrek's own setting; picture is the version of their picture (usePicture). */
+export type User = Account & { visibility: Visibility; picture?: string }
 
 /**
  * The accounts module's state, with kipitrek's: oidc is the provider's issuer, when there is one; kipitid that it is

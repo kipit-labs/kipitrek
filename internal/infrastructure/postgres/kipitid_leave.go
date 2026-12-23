@@ -66,7 +66,7 @@ func (a *Accounts) Left(ctx context.Context) (bool, error) {
 	return issuer != "", err
 }
 
-// Leave takes the app off kipitid, as accounts.Kipitid says. Friendships, visibilities and caps stay as they are: who
+// Leave takes the app off kipitid, as accounts.Kipitid says. Friendships, blocks, visibilities and caps stay as they are: who
 // sees which hike doesn't change.
 func (a *Accounts) Leave(ctx context.Context, issuer, adminID string) error {
 	admin, err := uid(adminID)
@@ -106,6 +106,8 @@ func (a *Accounts) Leave(ctx context.Context, issuer, adminID string) error {
 			"DELETE FROM sessions WHERE user_id IN " + theirs,
 			"DELETE FROM agents WHERE user_id IN " + theirs,
 			"DELETE FROM password_resets WHERE user_id IN " + theirs,
+			// kipitid keeps the pictures.
+			"UPDATE users SET picture = '' WHERE id IN " + theirs,
 			// profile_owed_at with it: coming back dates it anew, for the hikes made meanwhile (Rejoin).
 			"UPDATE users SET import_owed_at = NULL, profile_owed_at = NULL WHERE id IN " + theirs,
 			// The app's ban from now on, which its admins lift: kipitid's would hold on after them.
@@ -147,6 +149,8 @@ func takeBeside(tx *gorm.DB, issuer string) error {
 				WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + them + ` <> @to
 				AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 					AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + them + `)`,
+			moveBlocks,
+			endBlocked,
 			`UPDATE hike_participants p SET user_id = @to, visibility = 'private' WHERE p.user_id = @from
 				AND NOT EXISTS (SELECT 1 FROM hike_participants q WHERE q.hike_id = p.hike_id AND q.user_id = @to)
 				AND NOT EXISTS (SELECT 1 FROM hikes h WHERE h.id = p.hike_id AND h.user_id = @to)`,
@@ -186,7 +190,7 @@ func (a *Accounts) Rejoin(ctx context.Context, issuer string) error {
 	})
 }
 
-// SyncedFriendships is the friendships as kipitid's sync writes them: not once the app left kipitid, while the app's
+// SyncedFriendships is the friendships and blocks as kipitid's sync writes them: not once the app left kipitid, while the app's
 // own changes go on.
 type SyncedFriendships struct{ *FriendshipRepository }
 
@@ -202,4 +206,12 @@ func (r SyncedFriendships) AcceptFriendship(ctx context.Context, requesterID, ad
 
 func (r SyncedFriendships) DeleteFriendship(ctx context.Context, a, b string) error {
 	return synced(ctx, r.db, func(tx *gorm.DB) error { return NewFriendshipRepository(tx).DeleteFriendship(ctx, a, b) })
+}
+
+func (r SyncedFriendships) CreateBlock(ctx context.Context, b social.Block) error {
+	return synced(ctx, r.db, func(tx *gorm.DB) error { return NewFriendshipRepository(tx).CreateBlock(ctx, b) })
+}
+
+func (r SyncedFriendships) DeleteBlock(ctx context.Context, blockerID, blockedID string) error {
+	return synced(ctx, r.db, func(tx *gorm.DB) error { return NewFriendshipRepository(tx).DeleteBlock(ctx, blockerID, blockedID) })
 }

@@ -61,3 +61,38 @@ func TestUpdateVisibility(t *testing.T) {
 		}
 	}
 }
+
+// A block between a hike's owner and someone hides it from them, tagged friends of theirs or not, but not from each
+// other when both are on it.
+func TestGetBlocked(t *testing.T) {
+	ctx := context.Background()
+	owner, tagged, other := uuid.New(), uuid.New(), uuid.New()
+	repo := &fakeRepo{public: map[uuid.UUID]bool{owner: true, tagged: true}}
+	access := ownerOnly{blocks: map[[2]uuid.UUID]bool{}}
+	svc := NewService(repo, fakeParser{res: &domain.ParsedTrack{Segments: twoPoints}}, access)
+	h, err := svc.Import(ctx, owner, "a.gpx", []byte("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.tags = map[uuid.UUID][]uuid.UUID{h.ID: {tagged}}
+	for _, c := range []struct {
+		name             string
+		blocker, blocked uuid.UUID
+		viewer           uuid.UUID
+		sees             bool
+	}{
+		{"who blocked the owner", other, owner, other, false},
+		{"who the owner blocked", owner, other, other, false},
+		{"who blocked someone tagged", other, tagged, other, true}, // the owner still shows it
+		{"tagged, the owner blocked", owner, tagged, tagged, true},
+		{"tagged, blocked the owner", tagged, owner, tagged, true},
+		{"the owner, who blocked someone tagged", owner, tagged, owner, true},
+		{"a visitor", owner, other, uuid.Nil, true},
+	} {
+		clear(access.blocks)
+		access.blocks[[2]uuid.UUID{c.blocker, c.blocked}] = true
+		if _, err := svc.Get(ctx, c.viewer, h.ID); (err == nil) != c.sees || err != nil && !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%s: %v, want seen %v", c.name, err, c.sees)
+		}
+	}
+}

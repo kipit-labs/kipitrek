@@ -77,6 +77,10 @@ var routeAccess = map[string]access{
 	"GET /api/social/connections":                  user,
 	"PUT /api/social/friends/{id}":                 user,
 	"DELETE /api/social/friends/{id}":              user,
+	"GET /api/social/people/{id}/picture":          user,
+	"GET /api/social/blocks":                       user,
+	"PUT /api/social/blocks/{id}":                  user,
+	"DELETE /api/social/blocks/{id}":               user,
 	"/api/":                                        user, // no such route: signed out, it doesn't say so
 
 	// The accounts module's (moduleAccess declares the rest), pinned: an admin ends a member's sessions or deletes them.

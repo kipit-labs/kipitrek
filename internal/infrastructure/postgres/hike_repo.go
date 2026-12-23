@@ -24,7 +24,7 @@ const hikeOrder = "started_at DESC NULLS LAST, created_at DESC"
 // withOwner loads each hike's owner, minus their credentials.
 func withOwner(db *gorm.DB) *gorm.DB {
 	return db.Preload("User", func(db *gorm.DB) *gorm.DB {
-		return db.Select("id, email, name, visibility, created_at")
+		return db.Select("id, email, name, picture, visibility, created_at")
 	})
 }
 
@@ -39,14 +39,20 @@ func withDetails(db *gorm.DB) *gorm.DB {
 const ownedOrTagged = "user_id = ? OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = ?)"
 
 // shownThrough matches the hikes a user owns or is tagged on that show through them to a viewer who sees shown of
-// theirs: with no cap on the hike or on it through the user (domain.Hike.Visibility), or ones of shown.
-func shownThrough(userID uuid.UUID, shown []social.Visibility) func(*gorm.DB) *gorm.DB {
+// theirs: with no cap on the hike or on it through the user (domain.Hike.Visibility), or ones of shown, and no block
+// between its owner and the viewer, unless both are on it.
+func shownThrough(viewer, userID uuid.UUID, shown []social.Visibility) func(*gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
 		return db.Where(`(hikes.visibility IS NULL OR hikes.visibility IN @shown) AND (hikes.user_id = @user
-			OR hikes.id IN (SELECT p.hike_id FROM hike_participants p WHERE p.user_id = @user AND (p.visibility IS NULL OR p.visibility IN @shown)))`,
-			map[string]any{"user": userID, "shown": shown})
+			OR hikes.id IN (SELECT p.hike_id FROM hike_participants p WHERE p.user_id = @user AND (p.visibility IS NULL OR p.visibility IN @shown)))
+			AND (NOT `+blocked("hikes.user_id", "@viewer")+` OR `+viewerOn("hikes")+`)`,
+			map[string]any{"viewer": viewer, "user": userID, "shown": shown})
 	}
 }
+
+// seenBy is whether @viewer sees users on hike h, one of its participants: not with a block between them, unless
+// @viewer is on it too.
+var seenBy = "(NOT " + blocked("users.id", "@viewer") + " OR " + viewerOn("h") + ")"
 
 func (r *HikeRepository) Create(ctx context.Context, h *domain.Hike) error {
 	g, err := segmentsToGeom(h.Segments)
@@ -107,10 +113,10 @@ func createBestEfforts(tx *gorm.DB, id uuid.UUID, efforts []domain.BestEffort) e
 	return tx.Create(&ms).Error
 }
 
-func (r *HikeRepository) ListByUser(ctx context.Context, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
+func (r *HikeRepository) ListByUser(ctx context.Context, viewer, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
 	var ms []HikeModel
 	err := r.db.WithContext(ctx).
-		Scopes(withOwner, withDetails, shownThrough(userID, shown)).
+		Scopes(withOwner, withDetails, shownThrough(viewer, userID, shown)).
 		Omit("geom", "gpx_raw").
 		Order(hikeOrder).
 		Find(&ms).Error
@@ -121,14 +127,14 @@ func (r *HikeRepository) ListByUser(ctx context.Context, userID uuid.UUID, shown
 	for i, m := range ms {
 		out[i] = m.toDomain()
 	}
-	if err := r.loadParticipants(ctx, out); err != nil {
+	if err := r.loadParticipants(ctx, viewer, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// loadParticipants fills each hike's participants with one query.
-func (r *HikeRepository) loadParticipants(ctx context.Context, hikes []domain.Hike) error {
+// loadParticipants fills each hike's participants, those viewer sees (seenBy), with one query.
+func (r *HikeRepository) loadParticipants(ctx context.Context, viewer uuid.UUID, hikes []domain.Hike) error {
 	if len(hikes) == 0 {
 		return nil
 	}
@@ -145,9 +151,11 @@ func (r *HikeRepository) loadParticipants(ctx context.Context, hikes []domain.Hi
 	err := r.db.WithContext(ctx).
 		Table("users").
 		// Each as far as the hike shows through them.
-		Select("p.hike_id, users.id, users.email, users.name, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
+		Select("p.hike_id, users.id, users.email, users.name, users.picture, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
-		Where("p.hike_id IN ?", ids).
+		Joins("JOIN hikes h ON h.id = p.hike_id").
+		Where("h.id IN ?", ids).
+		Where(seenBy, map[string]any{"viewer": viewer}).
 		Order("p.created_at").
 		Scan(&rows).Error
 	if err != nil {
@@ -270,12 +278,14 @@ func (r *HikeRepository) DeleteMany(ctx context.Context, userID uuid.UUID, ids [
 	return res.RowsAffected, res.Error
 }
 
-func (r *HikeRepository) ListParticipants(ctx context.Context, hikeID uuid.UUID) ([]domain.User, error) {
+func (r *HikeRepository) ListParticipants(ctx context.Context, viewer, hikeID uuid.UUID) ([]domain.User, error) {
 	var ms []UserModel
 	err := r.db.WithContext(ctx).
-		Select("users.id, users.email, users.name, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
+		Select("users.id, users.email, users.name, users.picture, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
-		Where("p.hike_id = ?", hikeID).
+		Joins("JOIN hikes h ON h.id = p.hike_id").
+		Where("h.id = ?", hikeID).
+		Where(seenBy, map[string]any{"viewer": viewer}).
 		Order("p.created_at").
 		Find(&ms).Error
 	if err != nil {
@@ -342,12 +352,12 @@ ORDER BY h2.created_at LIMIT 1`
 // feedHikes selects the done hikes of friends who share their hikes, but those
 // capped private (domain.Hike.Visibility), and those the user was tagged on,
 // excluding the user's own.
-const feedHikes = `NOT planned AND user_id <> @user AND (
+var feedHikes = `NOT planned AND user_id <> @user AND (
   user_id IN (
     SELECT u.id FROM friendships f
     JOIN users u ON u.id = CASE WHEN f.requester_id = @user THEN f.addressee_id ELSE f.requester_id END
     WHERE f.accepted_at IS NOT NULL AND @user IN (f.requester_id, f.addressee_id)
-      AND u.visibility IN ('friends', 'public'))
+      AND u.visibility IN ('friends', 'public') AND NOT ` + blocked("u.id", "@user") + `)
     AND COALESCE(hikes.visibility, 'public') <> 'private'
   OR id IN (SELECT hike_id FROM hike_participants WHERE user_id = @user))`
 
@@ -369,7 +379,7 @@ func (r *HikeRepository) ListFeed(ctx context.Context, userID uuid.UUID, after *
 	for i, m := range ms {
 		out[i] = m.toDomain()
 	}
-	if err := r.loadParticipants(ctx, out); err != nil {
+	if err := r.loadParticipants(ctx, userID, out); err != nil {
 		return nil, err
 	}
 	return out, nil

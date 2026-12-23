@@ -107,6 +107,12 @@ func TestFeedVisibility(t *testing.T) {
 			if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: viewer, AddresseeID: owner, CreatedAt: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
+		case social.RelationBlocked, social.RelationHidden:
+			// Friends all the same, which a block ends: the feed must not count on it.
+			if err := friends.CreateBlock(ctx, blockOf(c.Relation, viewer, owner)); err != nil {
+				t.Fatal(err)
+			}
+			befriend(t, friends, viewer, owner, true)
 		case social.RelationIncoming:
 			if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: owner, AddresseeID: viewer, CreatedAt: time.Now()}); err != nil {
 				t.Fatal(err)

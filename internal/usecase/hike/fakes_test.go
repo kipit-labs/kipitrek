@@ -35,7 +35,7 @@ func (f *fakeRepo) Create(_ context.Context, h *domain.Hike) error {
 }
 
 // ListByUser applies the hike's own cap: the fakes cap nothing more through participants.
-func (f *fakeRepo) ListByUser(_ context.Context, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
+func (f *fakeRepo) ListByUser(_ context.Context, _, userID uuid.UUID, shown []social.Visibility) ([]domain.Hike, error) {
 	var out []domain.Hike
 	for _, h := range f.hikes {
 		uncapped := h.Visibility == "" || slices.Contains(shown, h.Visibility)
@@ -127,11 +127,11 @@ func (f *fakeRepo) GetRawGPX(ctx context.Context, userID, id uuid.UUID) ([]byte,
 	return h.RawGPX, nil
 }
 
-func (f *fakeRepo) ListTracks(context.Context, uuid.UUID, []social.Visibility, float64) ([]domain.HikeTrack, error) {
+func (f *fakeRepo) ListTracks(context.Context, uuid.UUID, uuid.UUID, []social.Visibility, float64) ([]domain.HikeTrack, error) {
 	return nil, nil
 }
 
-func (f *fakeRepo) ListParticipants(_ context.Context, id uuid.UUID) ([]domain.User, error) {
+func (f *fakeRepo) ListParticipants(_ context.Context, _, id uuid.UUID) ([]domain.User, error) {
 	var out []domain.User
 	for _, u := range f.tags[id] {
 		out = append(out, f.person(u))
@@ -234,7 +234,11 @@ func (f *fakeRepo) ListTiles(_ context.Context, userID uuid.UUID) (map[uuid.UUID
 // ownerOnly lets users see their own hikes, plus those of anyone in shared,
 // the users the fakeRepo has public. Everyone in friends is friends with
 // everyone else in it.
-type ownerOnly struct{ shared, friends map[uuid.UUID]bool }
+type ownerOnly struct {
+	shared, friends map[uuid.UUID]bool
+	// blocks are who blocked whom.
+	blocks map[[2]uuid.UUID]bool
+}
 
 func (a ownerOnly) CanView(_ context.Context, viewer, owner string) (bool, error) {
 	return viewer == owner || a.shared[uuid.MustParse(owner)], nil
@@ -243,6 +247,12 @@ func (a ownerOnly) CanView(_ context.Context, viewer, owner string) (bool, error
 func (a ownerOnly) Relation(_ context.Context, x, y string) (social.Relation, error) {
 	if x == y {
 		return social.RelationSelf, nil
+	}
+	if x != "" && a.blocks[[2]uuid.UUID{uuid.MustParse(x), uuid.MustParse(y)}] {
+		return social.RelationBlocked, nil
+	}
+	if x != "" && a.blocks[[2]uuid.UUID{uuid.MustParse(y), uuid.MustParse(x)}] {
+		return social.RelationHidden, nil
 	}
 	if x != "" && a.friends[uuid.MustParse(x)] && a.friends[uuid.MustParse(y)] {
 		return social.RelationFriends, nil

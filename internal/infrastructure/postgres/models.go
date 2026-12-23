@@ -29,14 +29,16 @@ type UserModel struct {
 	// ProfileOwedAt is set while its profile is still its own from before kipitid's: the first one kipitid's sync
 	// brings keeps the hikes that followed it from showing to more people (People.UpsertUser).
 	ImportOwedAt, ProfileOwedAt *time.Time
-	CreatedAt                   time.Time `gorm:"not null"`
+	// Picture is the version of the person's picture at kipitid, "" without one.
+	Picture   string    `gorm:"not null;default:''"`
+	CreatedAt time.Time `gorm:"not null"`
 }
 
 func (UserModel) TableName() string { return "users" }
 
 // toDomain is the user as hikes show them: who they are, not their account.
 func (m UserModel) toDomain() *domain.User {
-	u := &domain.User{Visibility: social.Visibility(m.Visibility)}
+	u := &domain.User{Visibility: social.Visibility(m.Visibility), Picture: m.Picture}
 	u.ID, u.Email, u.Name, u.CreatedAt = m.ID.String(), deref(m.Email), m.Name, m.CreatedAt
 	return u
 }
@@ -262,5 +264,5 @@ func (HikeCommentModel) TableName() string { return "hike_comments" }
 
 func (m HikeCommentModel) toSocial() social.Comment {
 	return social.Comment{ID: m.ID.String(), ItemID: m.HikeID.String(),
-		Author: social.Person{ID: m.UserID.String(), Name: m.User.Name}, Body: m.Body, CreatedAt: m.CreatedAt}
+		Author: social.Person{ID: m.UserID.String(), Name: m.User.Name, Picture: m.User.Picture}, Body: m.Body, CreatedAt: m.CreatedAt}
 }

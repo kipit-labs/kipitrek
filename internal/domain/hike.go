@@ -115,8 +115,9 @@ type HikeTrack struct {
 type HikeRepository interface {
 	Create(ctx context.Context, h *Hike) error
 	// ListByUser returns the hikes a user owns or is tagged on that show through them as far as one of shown
-	// (Hike.Visibility), with their participants but without geometry or raw GPX, newest first.
-	ListByUser(ctx context.Context, userID uuid.UUID, shown []social.Visibility) ([]Hike, error)
+	// (Hike.Visibility), to viewer (uuid.Nil signed out): not those whose owner has a block with them, unless both are
+	// on the hike. With their participants (ListParticipants) but without geometry or raw GPX, newest first.
+	ListByUser(ctx context.Context, viewer, userID uuid.UUID, shown []social.Visibility) ([]Hike, error)
 	GetByID(ctx context.Context, userID, id uuid.UUID) (*Hike, error)
 	// Find returns a hike whoever owns it, without geometry or raw GPX.
 	Find(ctx context.Context, id uuid.UUID) (*Hike, error)
@@ -131,8 +132,10 @@ type HikeRepository interface {
 	GetTrack(ctx context.Context, id uuid.UUID, tolerance float64) ([]Segment, error)
 	// ListTracks returns geometries of the hikes ListByUser returns,
 	// simplified with the given tolerance (degrees).
-	ListTracks(ctx context.Context, userID uuid.UUID, shown []social.Visibility, tolerance float64) ([]HikeTrack, error)
-	ListParticipants(ctx context.Context, hikeID uuid.UUID) ([]User, error)
+	ListTracks(ctx context.Context, viewer, userID uuid.UUID, shown []social.Visibility, tolerance float64) ([]HikeTrack, error)
+	// ListParticipants returns who is tagged on a hike, but those with a block between them and viewer, unless viewer is
+	// on it too.
+	ListParticipants(ctx context.Context, viewer, hikeID uuid.UUID) ([]User, error)
 	// AddParticipant is a no-op when the user is already tagged.
 	AddParticipant(ctx context.Context, hikeID, userID uuid.UUID, at time.Time) error
 	RemoveParticipant(ctx context.Context, hikeID, userID uuid.UUID) error

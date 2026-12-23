@@ -44,8 +44,8 @@ func NewNotificationRepository(db *gorm.DB, friends bool) *NotificationRepositor
 	return &NotificationRepository{db: db, friends: friends}
 }
 
-// notifications are @user's, as the table n: what others did, but the banned, grouped by type and hike or person.
-const notifications = `WITH events AS (
+// notifications are @user's, as the table n: what others did, but the banned and those with a block between them, grouped by type and hike or person.
+var notifications = `WITH events AS (
 	SELECT 'kudos' AS type, k.hike_id, k.user_id AS actor_id, k.created_at AS at
 		FROM hike_kudos k JOIN hikes h ON h.id = k.hike_id WHERE h.user_id = @user
 	UNION ALL SELECT 'comment', c.hike_id, c.user_id, c.created_at
@@ -60,7 +60,7 @@ const notifications = `WITH events AS (
 	SELECT e.type || ':' || COALESCE(e.hike_id, e.actor_id) AS id, e.type, e.hike_id, MAX(e.at) AS at,
 		COUNT(DISTINCT e.actor_id) AS actors, (ARRAY_AGG(e.actor_id ORDER BY e.at DESC, e.actor_id))[1] AS actor_id
 	FROM events e JOIN users u ON u.id = e.actor_id
-	WHERE e.actor_id <> @user AND u.banned_at IS NULL AND NOT u.kipitid_banned
+	WHERE e.actor_id <> @user AND u.banned_at IS NULL AND NOT u.kipitid_banned AND NOT ` + blocked("e.actor_id", "@user") + `
 	GROUP BY 1, 2, 3
 ), n AS (
 	SELECT g.*, EXISTS (SELECT 1 FROM notification_reads r
@@ -78,7 +78,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uuid.UUID, aft
 		args["at"], args["id"] = after.At, after.ID
 	}
 	var out []domain.Notification
-	err := r.db.WithContext(ctx).Raw(notifications+`SELECT n.*, u.name AS actor_name, h.name AS hike_name
+	err := r.db.WithContext(ctx).Raw(notifications+`SELECT n.*, u.name AS actor_name, u.picture AS actor_picture, h.name AS hike_name
 FROM n JOIN users u ON u.id = n.actor_id LEFT JOIN hikes h ON h.id = n.hike_id
 `+where+` ORDER BY n.at DESC, n.id DESC LIMIT @limit`, args).Scan(&out).Error
 	return out, err

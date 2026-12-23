@@ -8,8 +8,8 @@ require (
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/google/uuid v1.6.0
 	github.com/kipit-labs/kipitid/accounts v0.7.0
-	github.com/kipit-labs/kipitid/client v0.5.0
-	github.com/kipit-labs/kipitid/social v0.3.0
+	github.com/kipit-labs/kipitid/client v0.6.0
+	github.com/kipit-labs/kipitid/social v0.4.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/muktihari/fit v0.28.8
 	github.com/pressly/goose/v3 v3.28.0

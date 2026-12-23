@@ -26,7 +26,7 @@ func (r *HikeRepository) GetTrack(ctx context.Context, id uuid.UUID, tolerance f
 	return wkbToSegments(row.Geom)
 }
 
-func (r *HikeRepository) ListTracks(ctx context.Context, userID uuid.UUID, shown []social.Visibility, tolerance float64) ([]domain.HikeTrack, error) {
+func (r *HikeRepository) ListTracks(ctx context.Context, viewer, userID uuid.UUID, shown []social.Visibility, tolerance float64) ([]domain.HikeTrack, error) {
 	var rows []struct {
 		ID   uuid.UUID
 		Name string
@@ -35,7 +35,7 @@ func (r *HikeRepository) ListTracks(ctx context.Context, userID uuid.UUID, shown
 	err := r.db.WithContext(ctx).
 		Model(&HikeModel{}).
 		Select("id, name, ST_AsBinary(ST_Force2D(ST_SimplifyPreserveTopology(geom, ?))) AS geom", tolerance).
-		Scopes(shownThrough(userID, shown)).
+		Scopes(shownThrough(viewer, userID, shown)).
 		Order(hikeOrder).
 		Scan(&rows).Error
 	if err != nil {

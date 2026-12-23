@@ -91,6 +91,8 @@
     "comment_empty": "Écrivez d'abord un commentaire.",
     "comment_too_long": "Un commentaire fait au plus {{max}} caractères.",
     "self_friend": "Vous ne pouvez pas être votre propre ami.",
+    "self_block": "Vous ne pouvez pas vous bloquer vous-même.",
+    "unblock_first": "Vous avez bloqué cette personne : débloquez-la d'abord.",
     "search_too_long": "La recherche est trop longue.",
     "not_found": "Introuvable.",
     "unauthorized": "Veuillez vous reconnecter.",
@@ -630,6 +632,9 @@
   "social": {
     "friends": {
       "unfriendDescription": "Vous ne verrez plus vos randonnées réservées aux amis."
+    },
+    "blocks": {
+      "description": "Vous ne voyez plus les randonnées, commentaires et kudos l'un de l'autre. Si vous êtes amis, c'est terminé. La personne n'en est pas informée. Une randonnée où vous êtes tous les deux reste à vous deux, et les randonnées publiques restent publiques : elle peut encore les voir sans être connectée."
     },
     "profile": {
       "hidden_private": "{{name}} garde ses randonnées pour soi.",

@@ -8,6 +8,7 @@ import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@kipit-labs/kipitidy/popover'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { useErrorToast } from '@kipit-labs/accounts'
+import { usePicture } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { errorMessage } from '@/lib/errors'
 import { formatRelative } from '@/lib/format'
@@ -113,6 +114,7 @@ function NotificationList({ onLeave }: { onLeave: () => void }) {
 
 function Item({ notification: n, onOpen }: { notification: Notification; onOpen: () => void }) {
   const { t } = useTranslation()
+  const picture = usePicture()
   const name = displayName(n.actor)
   return (
     <Link
@@ -120,7 +122,7 @@ function Item({ notification: n, onOpen }: { notification: Notification; onOpen:
       onClick={onOpen}
       className="hover:bg-accent focus-visible:ring-ring flex items-start gap-2.5 rounded-md p-2 text-sm outline-none focus-visible:ring-2"
     >
-      <PersonAvatar person={{ id: n.actor.id, name }} className="size-8 shrink-0" />
+      <PersonAvatar person={{ id: n.actor.id, name }} src={picture(n.actor)} className="size-8 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className={cn('block wrap-break-word', !n.read && 'font-medium')}>
           {n.actors > 1
