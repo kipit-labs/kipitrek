@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -287,7 +288,7 @@ func TestVisibilityTrialUpgrade(t *testing.T) {
 			}
 		}
 		// As 2.6.0 left the database.
-		r.exec("ALTER TABLE users DROP COLUMN kipitid_visibility, DROP COLUMN visibility_from")
+		r.exec("ALTER TABLE users DROP COLUMN kipitid_visibility, DROP COLUMN visibility_from, DROP COLUMN link_visibility")
 		r.exec("DELETE FROM goose_db_version WHERE version_id >= 6")
 		must(t, postgres.Migrate(ctx, r.db))
 		for _, k := range ks {
@@ -303,6 +304,66 @@ func TestVisibilityTrialUpgrade(t *testing.T) {
 			}
 			must(t, p.UpsertUser(ctx, kipitid.User{Subject: k.s.subject, Name: "U", Visibility: v}))
 			r.noMore(k.name+": sync", k.before, r.seen(k.s.viewers, k.s.hikes))
+		}
+	}
+}
+
+// Settling a link takes what the person had at kipitid as the first sync, showing no hike to more people, tags included;
+// not over what a sync brought since, which is newer.
+func TestVisibilityTrialSettled(t *testing.T) {
+	ctx := context.Background()
+	r := newTrial(t)
+	acc, p := postgres.NewAccounts(r.db), postgres.NewPeople(r.db, trialIssuer)
+	for _, a := range allV {
+		for _, stub := range allV {
+			for _, newer := range append([]social.Visibility{""}, allV...) {
+				name := fmt.Sprintf("account %s, copy %s, newer %q", a, stub, newer)
+				s := r.scene(a, stub)
+				before := r.seen(s.viewers, s.hikes)
+				must(t, acc.HandOver(ctx, accounts.ExternalIdentity{UserID: s.account, Issuer: trialIssuer, Subject: s.subject}))
+				kipitids := stub
+				if newer != "" {
+					kipitids = newer
+					must(t, p.UpsertUser(ctx, kipitid.User{Subject: s.subject, Name: "U", Visibility: newer}))
+				}
+				must(t, acc.SettleLink(ctx, s.account))
+				want, from := a, "link"
+				if a == kipitids {
+					from = "kipitid"
+				} else if slices.Index(allV, kipitids) < slices.Index(allV, a) {
+					want = kipitids
+				}
+				if got, err := acc.GetUser(ctx, s.account); err != nil || got.Visibility != want || got.KipitidVisibility != kipitids || got.VisibilityFrom != from {
+					t.Errorf("%s: %+v, %v; want %s from %s", name, got, err, want, from)
+				}
+				r.noMore(name, before, r.seen(s.viewers, s.hikes))
+			}
+		}
+	}
+}
+
+// Accounts linked with 2.7.0, which didn't keep what the person had, get it from a snapshot at the next sync; not while a
+// link is still owed, whose friendships a snapshot would drop.
+func TestMigrateLinkedWith270(t *testing.T) {
+	ctx := context.Background()
+	for _, owed := range []bool{false, true} {
+		r := newTrial(t)
+		p := postgres.NewPeople(r.db, trialIssuer)
+		s := r.people(social.VisibilityPublic, "")
+		r.exec("INSERT INTO identities (id, user_id, issuer, subject, created_at) VALUES (?, ?, ?, ?, now())", uuid.NewString(), s.account, trialIssuer, s.subject)
+		must(t, p.SetCursor(ctx, kipitid.Cursor{Epoch: "e", Seq: 7}))
+		if owed {
+			r.exec("UPDATE users SET import_owed_at = now() WHERE id = ?", s.account)
+		}
+		r.exec("ALTER TABLE users DROP COLUMN link_visibility")
+		r.exec("DELETE FROM goose_db_version WHERE version_id >= 7")
+		must(t, postgres.Migrate(ctx, r.db))
+		want := kipitid.Cursor{Seq: 7}
+		if owed {
+			want.Epoch = "e"
+		}
+		if got, err := p.Cursor(ctx); err != nil || got != want {
+			t.Errorf("owed %v: %+v, %v", owed, got, err)
 		}
 	}
 }

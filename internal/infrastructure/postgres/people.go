@@ -60,16 +60,21 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 			_, err := insertIdentity(tx, accounts.ExternalIdentity{UserID: id.String(), Issuer: p.issuer, Subject: u.Subject})
 			return err
 		}
-		// The first one after a link: an account that shows its hikes otherwise keeps its own, or takes a stricter one.
-		return tx.Exec(`UPDATE users SET name = @name, kipitid_visibility = @visibility,
-			visibility_from = CASE WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NULL AND visibility <> @visibility
-				THEN 'link' ELSE visibility_from END,
-			visibility = CASE WHEN visibility_from = 'app' THEN visibility
-				WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NOT NULL THEN @visibility
-				ELSE `+stricter("visibility", "CAST(@visibility AS text)")+` END,
+		return tx.Exec(`UPDATE users SET name = @name, `+follow("CAST(@visibility AS text)")+`,
 			language = COALESCE(NULLIF(@language, ''), language),
 			kipitid_banned = @banned, picture = @picture WHERE `+of("id"), args).Error
 	})
+}
+
+// follow sets, in an UPDATE of users, v (in SQL) as the visibility kipitid gave. The first one after a link: an account
+// that shows its hikes otherwise keeps its own, or takes a stricter one.
+func follow(v string) string {
+	return `kipitid_visibility = ` + v + `,
+		visibility_from = CASE WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NULL AND visibility <> ` + v + `
+			THEN 'link' ELSE visibility_from END,
+		visibility = CASE WHEN visibility_from = 'app' THEN visibility
+			WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NOT NULL THEN ` + v + `
+			ELSE ` + stricter("visibility", v) + ` END`
 }
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
@@ -166,7 +171,9 @@ func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) er
 			map[string]any{"issuer": i.Issuer, "subject": i.Subject}).Scan(&people).Error; err != nil {
 			return err
 		}
+		var shown *string
 		if len(people) > 0 {
+			shown = people[0].KipitidVisibility
 			if err := takeOver(tx, people[0].ID, id); err != nil {
 				return err
 			}
@@ -174,7 +181,7 @@ func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) er
 		if _, err := linkFirst(tx, i); err != nil {
 			return err
 		}
-		return owe(tx, i.UserID)
+		return owe(tx, i.UserID, shown)
 	})
 }
 
@@ -232,12 +239,20 @@ func (a *Accounts) OwedLinks(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
+// SettleLink also takes what the person the sync had made showed at kipitid, when no sync gave the account its own since:
+// the one that just ended (kipitidWorld.Linked) had no change of theirs, so it is current, and none may come for long.
 func (a *Accounts) SettleLink(ctx context.Context, userID string) error {
 	id, err := uid(userID)
 	if err != nil {
 		return err
 	}
-	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET import_owed_at = NULL WHERE id = ?", id))
+	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("UPDATE users SET "+follow("link_visibility")+
+			" WHERE id = ? AND kipitid_visibility IS NULL AND link_visibility IS NOT NULL", id).Error; err != nil {
+			return err
+		}
+		return changed(tx.Exec("UPDATE users SET import_owed_at = NULL, link_visibility = NULL WHERE id = ?", id))
+	})
 }
 
 // LeaveUser deletes the user's data, as DeleteUser does, but keeps them a person of kipitid's world, not on kipitrek,

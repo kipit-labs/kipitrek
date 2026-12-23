@@ -268,14 +268,8 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 		t.Fatalf("Dee landed on %s", at)
 	}
 	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
-	if me := b.me(); me.ID != dee.id || me.Visibility != social.VisibilityPrivate {
+	if me := b.me(); me.ID != dee.id || me.Visibility != social.VisibilityPrivate || me.KipitidVisibility != social.VisibilityFriends || me.VisibilityFrom != "link" {
 		t.Fatalf("linked as %+v", me)
-	}
-
-	k.SetUser(deeAt) // her next change there: the link alone brings none
-	a.sync(t)
-	if me := b.me(); me.Visibility != social.VisibilityPrivate || me.KipitidVisibility != social.VisibilityFriends || me.VisibilityFrom != "link" {
-		t.Errorf("synced: %+v", me)
 	}
 	bo.do(http.MethodGet, "/api/users/"+dee.id+"/hikes", nil, nil, http.StatusNotFound)
 	bo.do(http.MethodGet, "/api/hikes/"+old.ID, nil, nil, http.StatusNotFound)
@@ -285,6 +279,33 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 	if list, tracks, feed := seesHikes(bo, dee.id); !slices.Equal(list, []string{old.ID}) ||
 		!slices.Equal(tracks, []string{old.ID}) || !slices.Equal(feed, []string{old.ID}) {
 		t.Errorf("Bo sees %v, %v, %v; want %s", list, tracks, feed, old.ID)
+	}
+}
+
+// Dee's hikes here are public, and she keeps to herself at kipitid, whose sync had made her already: from the link on her
+// hikes are hidden, though kipitid sends nothing more of her.
+func TestAPIKipitidLinkTakesTheStricter(t *testing.T) {
+	a, k := connected(t)
+	dee := a.signUp(t)
+	if err := a.db.Exec("UPDATE users SET visibility = 'public' WHERE id = ?", dee.id).Error; err != nil {
+		t.Fatal(err)
+	}
+	hike := "/api/hikes/" + dee.upload("track.gpx", "").ID
+	deeAt := person(k, "Dee")
+	deeAt.Visibility = social.VisibilityPrivate
+	k.SetUser(deeAt)
+	a.sync(t)
+	a.visitor(t).do(http.MethodGet, hike, nil, nil, http.StatusOK)
+
+	k.SignIn(&clienttest.User{Subject: deeAt.Subject, Email: dee.email, Name: "Dee"})
+	b := a.browser(t)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
+		t.Fatalf("Dee landed on %s", at)
+	}
+	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
+	a.visitor(t).do(http.MethodGet, hike, nil, nil, http.StatusNotFound)
+	if me := b.me(); me.Visibility != social.VisibilityPrivate || me.KipitidVisibility != social.VisibilityPrivate || me.VisibilityFrom != "link" {
+		t.Errorf("linked as %+v", me)
 	}
 }
 
