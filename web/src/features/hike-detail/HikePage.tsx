@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { Button } from '@kipit-labs/kipitidy/button'
+import { usePageTitle } from '@kipit-labs/kipitidy/page-title'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { KudosButton } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
@@ -66,10 +67,11 @@ export function HikePage() {
   const timeZone = useTimeZone(start)
 
   const notFound = [hike.error, profile.error].some((e) => e instanceof ApiError && e.status === 404)
+  usePageTitle(notFound ? t('hike.notFound') : hike.data?.name)
   if (notFound) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-4 text-center">
-        <p className="text-lg font-semibold">{t('hike.notFound')}</p>
+        <h1 className="text-lg font-semibold">{t('hike.notFound')}</h1>
         <Button asChild variant="outline">
           <Link to="/">
             <ArrowLeft /> {t('hike.backToMap')}
@@ -129,7 +131,7 @@ export function HikePage() {
         }
       />
 
-      <main className="mx-auto max-w-screen-2xl space-y-4 p-4 pb-20">
+      <div className="mx-auto max-w-screen-2xl space-y-4 p-4 pb-20">
         {hike.data && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {hike.data.planned && <PlannedBadge />}
@@ -197,7 +199,7 @@ export function HikePage() {
         </div>
 
         {hike.data && me.data && <SameRoute hike={hike.data} />}
-      </main>
+      </div>
       {hike.data && <CommentsPanel hike={hike.data} />}
 
       <DeleteHikesDialog

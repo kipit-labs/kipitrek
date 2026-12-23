@@ -23,6 +23,8 @@ import {
   SignIn,
   VerifyEmail,
 } from '@kipit-labs/accounts'
+import { usePageFocus } from '@kipit-labs/kipitidy/page-focus'
+import { usePageTitle } from '@kipit-labs/kipitidy/page-title'
 import { Toaster } from '@kipit-labs/kipitidy/sonner'
 import { SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
@@ -88,8 +90,34 @@ export default function App() {
   )
 }
 
+/** The tab's name for each page, a label of the menu. */
+const titles = {
+  '/': 'map',
+  '/hikes': 'hikes',
+  '/plan': 'plan',
+  '/record': 'record',
+  '/calendar': 'calendar',
+  '/stats': 'stats',
+  '/feed': 'activity',
+  '/friends': 'friends',
+  '/settings': 'settings',
+  '/admin': 'admin',
+  '/admin/invites': 'invites',
+} as const
+
+/** What the tab says at path: "" on the signed-out pages, undefined on a hike or a profile, which name it themselves. */
+function useTitle(path: string) {
+  const { t } = useTranslation()
+  if (/^\/(hikes|u)\/./.test(path)) return undefined
+  const page = titles[path.replace(/^\/settings\/.*/, '/settings') as keyof typeof titles]
+  return page ? t(`nav.${page}`) : ''
+}
+
 function AppRoutes() {
   const { pathname, search } = useLocation()
+  // Here rather than in a layout: a hike opened from a list is under another one, mounted anew.
+  usePageFocus(pathname)
+  usePageTitle(useTitle(pathname))
   const moved = movedLink(pathname, search)
   if (moved) return <Navigate to={moved} replace />
   return (

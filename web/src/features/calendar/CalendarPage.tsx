@@ -75,6 +75,7 @@ export function CalendarPage() {
 
   return (
     <div className="flex h-full flex-col">
+      <h1 className="sr-only">{t('nav.calendar')}</h1>
       <PageHeader
         crumbs={[
           { label: t('nav.calendar') },

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
+import { usePageTitle } from '@kipit-labs/kipitidy/page-title'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { ProfileHeader, useProfile, type Profile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
@@ -29,11 +30,12 @@ export function UserProfilePage() {
 
   const notFound = profile.error instanceof ApiError && profile.error.status === 404
   const name = profile.data ? displayName(profile.data.user) : null
+  usePageTitle(notFound ? t('profile.notFound') : (name ?? undefined))
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader crumbs={[{ label: name ?? t('nav.profile') }]} />
-      <main className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto">
         {notFound ? (
           <EmptyState icon={<Lock />} title={t('profile.notFound')}>
             {t('profile.notFoundDescription')}
@@ -55,7 +57,7 @@ export function UserProfilePage() {
             )}
           </div>
         )}
-      </main>
+      </div>
     </div>
   )
 }
