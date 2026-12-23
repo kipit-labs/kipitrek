@@ -51,7 +51,7 @@ export function SettingsPage() {
         <SectionNav />
       </PageHeader>
       <div className="flex min-h-0 flex-1 flex-col">
-        <main className="flex-1 overflow-y-auto">
+        <main data-page-scroll className="flex-1 overflow-y-auto">
           {me.data && (
             <div className="mx-auto max-w-2xl space-y-4 p-4">
               <h1 className="sr-only">{t(`settings.sections.${current.value}`)}</h1>

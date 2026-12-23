@@ -20,7 +20,7 @@ export function FriendsPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader crumbs={[{ label: t('nav.friends') }]} />
-      <main className="flex-1 overflow-y-auto">
+      <main data-page-scroll className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-2xl space-y-4 p-4">
           <MyIdCard />
           <AddByIdCard />

@@ -215,7 +215,7 @@ export function HikesPage() {
         )}
       </PageHeader>
 
-      <main ref={mainRef} className="flex-1 overflow-y-auto">
+      <main ref={mainRef} data-page-scroll className="flex-1 overflow-y-auto">
         {hikes.isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }, (_, i) => (
