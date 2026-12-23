@@ -63,6 +63,8 @@ type SMTP struct {
 	Username string
 	Password string
 	From     string
+	// Insecure (SMTP_INSECURE=true) sends in clear text to a server elsewhere that offers no STARTTLS.
+	Insecure bool
 }
 
 func Load() (*Config, error) {
@@ -86,6 +88,7 @@ func Load() (*Config, error) {
 			Username: os.Getenv("SMTP_USERNAME"),
 			Password: os.Getenv("SMTP_PASSWORD"),
 			From:     os.Getenv("SMTP_FROM"),
+			Insecure: os.Getenv("SMTP_INSECURE") == "true",
 		}
 		if c.SMTP.From == "" {
 			return nil, fmt.Errorf("SMTP_FROM is required with SMTP_HOST")
