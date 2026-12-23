@@ -37,7 +37,7 @@ test('a page opens at its top, and back or forward where it was left', async ({ 
   await link.click()
   await expect(page).toHaveURL(/\/hikes\/.+/)
   const first = page.url()
-  expect(await top(page)).toBe(0)
+  await expect.poll(() => top(page)).toBe(0)
 
   // Another hike along the same route: the same page, so the same scrolling element.
   await scrollTo(page, 400)
