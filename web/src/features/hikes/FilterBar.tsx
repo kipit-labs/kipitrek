@@ -7,6 +7,7 @@ import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { Label } from '@kipit-labs/kipitidy/label'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@kipit-labs/kipitidy/sheet'
+import { usePicture } from '@kipit-labs/social'
 import { displayName, type Person } from '@/features/account/displayName'
 import { cn } from '@/lib/utils'
 
@@ -68,6 +69,7 @@ export function FilterBar({ hikes, userId, matched, className }: Props) {
 
 function FilterSheet({ hikes, userId, matched }: Omit<Props, 'className'>) {
   const { t } = useTranslation()
+  const picture = usePicture()
   const { filters, setFilters, clearFilters } = useHikeFilters()
 
   // Labels by how often they are used; people by name.
@@ -138,7 +140,7 @@ function FilterSheet({ hikes, userId, matched }: Omit<Props, 'className'>) {
           <Chips label={t('filters.with')} hint={t('filters.withHint')}>
             {people.map((p) => (
               <Chip key={p.id} pressed={filters.people.includes(p.id)} onClick={() => toggle('people', p.id)}>
-                <PersonAvatar person={{ id: p.id, name: displayName(p) }} className="-ml-1 size-4" />
+                <PersonAvatar person={{ id: p.id, name: displayName(p) }} src={picture(p)} className="-ml-1 size-4" />
                 {displayName(p)}
               </Chip>
             ))}

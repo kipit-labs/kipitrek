@@ -186,18 +186,23 @@ func (s *Service) MarkDone(ctx context.Context, userID, id uuid.UUID, data []byt
 
 // Get returns a hike with its participants. Tagging a friend shares the hike
 // with them, so it is visible to whoever can see its owner or a participant,
-// each as far as the hike shows through them (domain.Hike.Visibility).
+// each as far as the hike shows through them (domain.Hike.Visibility). A block
+// between its owner and viewer hides it whoever is tagged, unless viewer is.
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, error) {
-	h, err := s.find(ctx, id)
+	h, err := s.find(ctx, viewer, id)
 	if err != nil {
 		return nil, err
 	}
 	people := append([]domain.User{{Visibility: h.Owner.Visibility}}, h.Participants...)
 	people[0].ID = h.UserID.String()
-	for _, p := range people {
+	on := slices.ContainsFunc(h.Participants, func(p domain.User) bool { return p.ID == viewer.String() })
+	for i, p := range people {
 		rel, err := s.access.Relation(ctx, socialID(viewer), p.ID)
 		if err != nil {
 			return nil, err
+		}
+		if i == 0 && !on && (rel == social.RelationBlocked || rel == social.RelationHidden) {
+			return nil, domain.ErrNotFound
 		}
 		if social.CanView(capped(h.Visibility, p.Visibility), rel) {
 			return h, nil
@@ -233,12 +238,12 @@ func (s *Service) Item(ctx context.Context, viewer uuid.UUID, id string) (social
 	return it, nil
 }
 
-func (s *Service) find(ctx context.Context, id uuid.UUID) (*domain.Hike, error) {
+func (s *Service) find(ctx context.Context, viewer, id uuid.UUID) (*domain.Hike, error) {
 	h, err := s.hikes.Find(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if h.Participants, err = s.hikes.ListParticipants(ctx, id); err != nil {
+	if h.Participants, err = s.hikes.ListParticipants(ctx, viewer, id); err != nil {
 		return nil, err
 	}
 	return h, nil
@@ -417,7 +422,7 @@ func (s *Service) Export(ctx context.Context, userID uuid.UUID, ids []uuid.UUID,
 			only[id] = true
 		}
 	}
-	hikes, err := s.hikes.ListByUser(ctx, userID, social.Visibilities)
+	hikes, err := s.hikes.ListByUser(ctx, userID, userID, social.Visibilities)
 	if err != nil {
 		return err
 	}

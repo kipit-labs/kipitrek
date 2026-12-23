@@ -34,6 +34,9 @@ func TestInteractionRepository(t *testing.T) {
 			Repo:      NewInteractionRepository(db),
 			NewPerson: newPerson,
 			NewItem:   func(owner string) string { return newHike(t, db, owner) },
+			Block: func(blocker, blocked string) error {
+				return NewFriendshipRepository(db).CreateBlock(context.Background(), social.Block{BlockerID: blocker, BlockedID: blocked, CreatedAt: time.Now()})
+			},
 		}
 	})
 }

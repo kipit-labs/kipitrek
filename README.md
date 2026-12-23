@@ -90,7 +90,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   - An account the provider signs in has its password and second factors at the provider (settings link there), and deleting it here needs a fresh sign-in at the provider (`reauth_required`).
   - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
 - **Connected to kipitid** (its discovery names `kipitid_changes_endpoint`, checked at start, for two minutes at most
-  while it doesn't answer), people, friendships and profiles are kipitid's, and kipitrek keeps a copy, through the
+  while it doesn't answer), people, friendships, blocks and profiles are kipitid's, and kipitrek keeps a copy, through the
   `client` module's puller: it pulls at start, every 5 minutes, and when kipitid pokes `POST /api/kipitid/poke` (give
   kipitid's client `"poke": "$APP_URL/api/kipitid/poke"`, over the project network). Any other provider only signs
   people in, and kipitrek keeps its own friends. Once synced with kipitid, kipitrek refuses to start with no
@@ -99,14 +99,17 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   - **Everyone of the world has a user here**, by issuer and subject, with no email until they sign in: they show as
     "Not on kipitrek yet" on their profile and on the admin pages, and can be asked as friends by the ID in their
     profile link. Their first sign-in makes them on kipitrek, as the same user.
-  - **Friend buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
-    once; the sync is the only writer of `friendships`. kipitid unreachable is `503` `code: oidc_unavailable`, a
+  - **Friend and block buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
+    once; the sync is the only writer of `friendships` and `blocks`. kipitid unreachable is `503` `code: oidc_unavailable`, a
     refusal `502` `code: kipitid_refused`.
   - **The profile** (name, language, visibility) is edited on kipitid's account page, for every app, and comes only
     from the sync: Settings link there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404` for an account kipitid signs
     in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
-    friendship from before, which kipitid doesn't hold (either side can).
-  - **The first sync** pushes the friendships between accounts already signed in at kipitid, which kipitid merges,
+    friendship from before, which kipitid doesn't hold (either side can). It can be blocked and block, here alone.
+  - **Pictures** are added on kipitid's account page (kipitid 0.10.0, with its S3 storage set) and shown everywhere
+    kipitrek shows a person. `users.picture` is only the version; the app fetches the picture from kipitid and serves it
+    to the signed-in, whose browser keeps it.
+  - **The first sync** pushes the friendships and blocks between accounts already signed in at kipitid, which kipitid merges,
     and gives them kipitid's profile (a language kipitid has none of stays).
   - **Taking kipitid's profile never shows old hikes to anyone new.** An account signed in before the first sync, or
     linked, has a profile of its own until kipitid's replaces it (`profile_owed_at`, also what 1.6.0 left for
@@ -119,7 +122,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     audience: the profile itself and the hikes from then on. The owner of a capped hike lifts its cap on the hike's page;
     a cap on their tag on someone else's hike stays. A version from before caps (1.6.0 and earlier) ignores them: once they are set, don't roll back.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
-    person (their profile, friendships and tags move to the account, theirs winning where accepted, and an admin's
+    person (their profile, friendships, blocks and tags move to the account, theirs winning where accepted, and an admin's
     ban on them holds). If kipitid can't take
     them, the account stays linked (its password and sessions gone) but no session starts (`503`) until it has: the
     retry, any later sign-in at kipitid, or the next start, pushes the account's friendships as the sync left them, so one removed at
@@ -137,7 +140,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     and those that recorded none (from before kipitrek kept it). The person's other kipitid sessions stay signed in
     here, and sign in again. A snapshot (the first sync, or kipitid restored) doesn't say which session ended: it ends
     every session made before the last sign-out. Deleting an account here only leaves kipitrek ("Leave kipitrek"): hikes, tags, kudos, comments and
-    sessions go, the person stays, with their friends at kipitid, as not on kipitrek (friendships from before with
+    sessions go, the person stays, with their friends and blocks at kipitid, as not on kipitrek (friendships from before with
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
   - kipitrek's bell leaves friend requests out: kipitid notifies.
@@ -159,8 +162,8 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
      `SMTP_HOST`, else to copy. Someone who had never signed in to kipitrek gives their email with it.
 
   What changes: everyone is signed out and their AI agents disconnected; kipitid's other admins are members (kipitrek's
-  own stay); who kipitid banned is banned here, until an admin lifts it. Hikes, tags, friendships, visibilities and caps
-  stay as they are, so nobody sees a hike they didn't.
+  own stay); who kipitid banned is banned here, until an admin lifts it. Hikes, tags, friendships, blocks, visibilities and
+  caps stay as they are, so nobody sees a hike they didn't. Pictures are kipitid's: the generated avatars come back.
 
   **Coming back**: set the same `OIDC_*` again and restart. Whoever chose no password or passkey meanwhile signs in at
   kipitid as before; the others are asked to link their account once. Profiles are kipitid's again, and hikes from before
@@ -259,10 +262,19 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` and `sessions_revoked_at`; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `agents` and `agent_tokens` (the AI agents let in; only the SHA-256 of their tokens), `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` `sessions_revoked_at`, and `picture`, the version of their picture at kipitid; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `agents` and `agent_tokens` (the AI agents let in; only the SHA-256 of their tokens), `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. Made by goose too: `blocks` (who blocked whom, a row for each way). kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Upgrading from 1.8.0 moves the accounts into those tables, keeping passwords, admins, bans, kipitid links and owed links, sign-out times and pending reset and invite links (an invite stays an account with a reset link; its 1.8.0 link opens "Choose a new password"); sessions end. Sign-ups 1.8.0 still held for their email link, with nothing of their own, are deleted: the module doesn't check verification, so they would sign in.
 - **Take a backup of the database before upgrading. To roll back, restore that backup: never start 1.8.0 on the migrated database**, which it would corrupt (AutoMigrate re-adds its columns, the kipitid sync makes the people again, and a new admin is promoted). Deploy this upgrade with `strategy: Recreate`, not a rolling update, so no 1.8.0 pod runs on the migrated schema. The migration's goose Down (tested, but no command runs it) would lose sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`.
-- Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id; there is no picture upload.
+- Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id, or the person's picture at
+  kipitid when connected to it; there is no picture upload here.
+- **Blocking someone**, from their profile, hides you from each other: profiles show no hikes, and hikes, comments,
+  kudos and notifications (past ones too) of the other are gone from every list and count. Any friendship ends. They
+  aren't told: they see someone who isn't a friend and keeps everything private. A friend request they send stays
+  pending, and only they see it. Unblocking, from the profile or the Friends page, brings no friendship back.
+  - A hike both are on (its owner, or tagged) stays both's, with its track and who was there; only what the other wrote
+    on it is hidden. On anyone else's hike, the two don't see each other's name or comments.
+  - A hike whose owner is on the other side of a block is hidden even when a friend of yours is tagged on it.
+  - Public hikes stay public: signed out, anyone can open them.
 - A hike is visible to whoever may see its owner's hikes or those of a tagged participant, as far as the hike's own visibility and the cap through that person allow (kudos and comments included): the owner can keep a hike to fewer people than their profile, never open it to more, and its owner and the people tagged always see it; anything else answers 404. A profile lists the hikes that show through that person.
 - The bell lists kudos, comments, tags and friend requests, read from the tables that hold them: undone, they are gone.
   Only what was read is stored (`notification_reads`). The app asks for the unread count every minute.
@@ -318,13 +330,17 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | DELETE | `/api/hikes/{id}/comments/{commentId}` | by its author or the hike's owner; `404` when there is none |
 | PUT | `/api/hikes/{id}/participants/{userId}` | tag a friend on your hike |
 | DELETE | `/api/hikes/{id}/participants/{userId}` | untag (owner, or the participant themselves) |
-| GET | `/api/social/people/{id}` | profile: `user` (`id`, `name`), `visibility`, `relation`, `canView`; signed out only when public |
+| GET | `/api/social/people/{id}` | profile: `user` (`id`, `name`, `picture?`), `visibility`, `relation`, `canView`; signed out only when public |
 | GET | `/api/users/{id}` | their user card with `createdAt` (hiking since) and `joined` (false: not on kipitrek yet), found like their profile |
 | GET | `/api/users/{id}/hikes` | their hikes, if visible to you |
 | GET | `/api/users/{id}/hikes/tracks` | GeoJSON of their tracks, if visible to you |
 | GET | `/api/social/connections` | `{friends, incoming, outgoing}`, newest first |
-| PUT | `/api/social/friends/{id}` | send a friend request, or accept theirs (`{relation}`); `code: self_friend` for yourself |
+| PUT | `/api/social/friends/{id}` | send a friend request, or accept theirs (`{relation}`); `code: self_friend` for yourself, `unblock_first` for someone you blocked |
 | DELETE | `/api/social/friends/{id}` | unfriend, cancel or decline; `404` when there is none |
+| GET | `/api/social/people/{id}/picture?v={version}` | their picture, a JPEG, by the `picture` a person has in any answer; `404` for any other version |
+| GET | `/api/social/blocks` | who you blocked, newest first |
+| PUT | `/api/social/blocks/{id}` | block someone, ending any friendship or request; `code: self_block` for yourself |
+| DELETE | `/api/social/blocks/{id}` | unblock; `404` when you didn't block them |
 
 
 ### Configuration

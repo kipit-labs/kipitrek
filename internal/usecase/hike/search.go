@@ -51,7 +51,7 @@ func (f Filter) match(h *domain.Hike) bool {
 
 // Search returns the hikes userID owns that match f: not those they are only tagged on, which are their owner's.
 func (s *Service) Search(ctx context.Context, userID uuid.UUID, f Filter) ([]domain.Hike, error) {
-	hikes, err := s.hikes.ListByUser(ctx, userID, social.Visibilities)
+	hikes, err := s.hikes.ListByUser(ctx, userID, userID, social.Visibilities)
 	if err != nil {
 		return nil, err
 	}

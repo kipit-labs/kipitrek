@@ -100,6 +100,7 @@ type accountRow struct {
 	TOTPSecret        string     `gorm:"column:totp_secret"`
 	LinkOwed          bool       `gorm:"column:link_owed"`
 	Visibility        string     `gorm:"column:visibility"`
+	Picture           string     `gorm:"column:picture"`
 	KipitidBanned     bool       `gorm:"column:kipitid_banned"`
 	SessionsRevokedAt *time.Time `gorm:"column:sessions_revoked_at"`
 	MFA               bool       `gorm:"column:mfa"`
@@ -118,6 +119,7 @@ func (r accountRow) domain() domain.User {
 			BanReason: r.BanReason, CreatedAt: r.CreatedAt, TOTPSecret: r.TOTPSecret, MFA: r.MFA, LastSignInAt: r.LastSignInAt,
 			LinkOwed: r.LinkOwed},
 		Visibility:        social.Visibility(r.Visibility),
+		Picture:           r.Picture,
 		KipitidBanned:     r.KipitidBanned,
 		SessionsRevokedAt: r.SessionsRevokedAt,
 	}
@@ -125,7 +127,7 @@ func (r accountRow) domain() domain.User {
 
 // selectAccounts reads users u whole, as accountRow.
 const selectAccounts = `SELECT u.id, u.email, u.email_verified_at, u.name, u.username, u.password_hash, u.language, u.banned_at,
-	u.ban_reason, u.created_at, u.totp_secret, u.import_owed_at IS NOT NULL AS link_owed, u.visibility, u.kipitid_banned,
+	u.ban_reason, u.created_at, u.totp_secret, u.import_owed_at IS NOT NULL AS link_owed, u.visibility, u.picture, u.kipitid_banned,
 	u.sessions_revoked_at,
 	(u.totp_secret <> '' OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS mfa,
 	coalesce((SELECT string_agg(g.name, ',' ORDER BY g.name) FROM user_groups g WHERE g.user_id = u.id), '') AS groups`

@@ -18,7 +18,7 @@ func (s *Service) List(ctx context.Context, viewer, owner uuid.UUID) ([]domain.H
 	if err != nil {
 		return nil, err
 	}
-	return s.hikes.ListByUser(ctx, owner, shown)
+	return s.hikes.ListByUser(ctx, viewer, owner, shown)
 }
 
 // shown is how far hikes must show through owner for viewer to see them, if viewer may see owner's hikes at all.
@@ -66,5 +66,5 @@ func (s *Service) Tracks(ctx context.Context, viewer, owner uuid.UUID) ([]domain
 	if err != nil {
 		return nil, err
 	}
-	return s.hikes.ListTracks(ctx, owner, shown, TrackTolerance)
+	return s.hikes.ListTracks(ctx, viewer, owner, shown, TrackTolerance)
 }

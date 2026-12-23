@@ -34,6 +34,8 @@ type User struct {
 	accounts.Account
 	// Visibility is who sees the user's profile and hikes.
 	Visibility social.Visibility `json:"visibility"`
+	// Picture is the version of their picture at kipitid, which keeps it, "" without one (social.Person.Picture).
+	Picture string `json:"picture,omitempty"`
 	// KipitidBanned is set while kipitid bans the person, and SessionsRevokedAt is their last sign-out everywhere
 	// there: no sign-in from before it starts a session. Both come from kipitid's sync.
 	KipitidBanned     bool       `json:"-"`

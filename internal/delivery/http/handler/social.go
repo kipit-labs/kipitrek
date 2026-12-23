@@ -36,9 +36,14 @@ const HikeItemPattern = "/api/hikes/{id}"
 // viewer may see the hike.
 type HikeItem func(ctx context.Context, viewer uuid.UUID, id string) (social.Item, error)
 
+// Picture is a person's picture of that version, a JPEG; not found for any
+// other than theirs.
+type Picture func(ctx context.Context, userID, version string) ([]byte, error)
+
 // NewSocialHandler mounts the shared routes. svc is the social.Service, or
-// kipitid's client.Friends when connected.
-func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike HikeItem, users Users) *SocialHandler {
+// kipitid's client.Friends when connected; picture reads from kipitid, nil
+// without one: nobody has a picture then.
+func NewSocialHandler(svc socialhttp.Service, picture Picture, in *social.Interactions, hike HikeItem, users Users) *SocialHandler {
 	o := socialhttp.Options{
 		CurrentUser: func(r *http.Request) (string, bool) {
 			u := middleware.UserFrom(r.Context())
@@ -48,6 +53,7 @@ func NewSocialHandler(svc socialhttp.Service, in *social.Interactions, hike Hike
 			return u.ID, true
 		},
 		WriteError: writeError,
+		Picture:    picture,
 	}
 	mux := http.NewServeMux()
 	socialhttp.Mount(mux, svc, o)

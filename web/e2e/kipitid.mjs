@@ -4,11 +4,18 @@
 
 const pageSize = 500
 
+/** Everyone's picture: a grey square, 8 pixels wide. */
+const jpeg = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z',
+  'base64',
+)
+
 /** A world of people for the app at appURL, whose client credentials are client. */
 export function kipitidWorld(appURL, client) {
   const epoch = `e2e-${Date.now()}` // a new world each run: the app takes a snapshot
   const users = new Map() // subject → user
   const friendships = new Map() // "a|b" sorted → friendship
+  const blocks = new Map() // "blocker|blocked" → block
   const deleted = []
   const events = []
   const waiting = [] // { seq, done }: tests waiting for the app to pull up to seq
@@ -69,6 +76,20 @@ export function kipitidWorld(appURL, client) {
     return true
   }
 
+  function block(blocker, blocked) {
+    removeFriendship(blocker, blocked)
+    const k = `${blocker}|${blocked}`
+    if (blocks.has(k)) return
+    blocks.set(k, { blocker, blocked, createdAt: new Date().toISOString() })
+    event('block.upserted', blocker, blocked, { block: blocks.get(k) })
+  }
+
+  function unblock(blocker, blocked) {
+    if (!blocks.delete(`${blocker}|${blocked}`)) return false
+    event('block.deleted', blocker, blocked)
+    return true
+  }
+
   return {
     /** A sign-in at the provider is someone of the world. */
     signedIn(person) {
@@ -88,6 +109,7 @@ export function kipitidWorld(appURL, client) {
         for (const f of [...friendships.values()]) {
           if (f.requester === subject || f.addressee === subject) removeFriendship(f.requester, f.addressee)
         }
+        for (const b of [...blocks.values()]) if (b.blocker === subject || b.blocked === subject) unblock(b.blocker, b.blocked)
         users.delete(subject)
         deleted.push(subject)
         await pulled(event('user.deleted', subject))
@@ -102,13 +124,14 @@ export function kipitidWorld(appURL, client) {
         await pulled(upserted(u))
         return json(res, 204), true
       }
+      if (url.pathname === '/test/blocks') return json(res, 200, [...blocks.values()]), true
       if (!url.pathname.startsWith('/api/v1/')) return false
       const auth = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString()
       if (auth !== `${client.id}:${client.secret}`) return fail(res, 401, 'invalid_client'), true
       const path = url.pathname.slice('/api/v1'.length)
 
       if (path === '/snapshot' && req.method === 'GET') {
-        return json(res, 200, { epoch, cursor: events.length, users: [...users.values()], friendships: [...friendships.values()], deleted }), true
+        return json(res, 200, { epoch, cursor: events.length, users: [...users.values()], friendships: [...friendships.values()], blocks: [...blocks.values()], deleted }), true
       }
       if (path === '/changes' && req.method === 'GET') {
         const after = Number(url.searchParams.get('after'))
@@ -122,6 +145,12 @@ export function kipitidWorld(appURL, client) {
         if (waiting.some((w) => w.seq <= end)) setTimeout(poke, 0)
         return json(res, 200, { epoch, cursor: end, more: end < events.length, events: events.slice(after, end) }), true
       }
+      const picture = path.match(/^\/users\/([^/]+)\/picture\/([^/]+)$/)?.map(decodeURIComponent)
+      if (picture && req.method === 'GET') {
+        if (users.get(picture[1])?.picture !== picture[2]) return fail(res, 404, 'no_picture'), true
+        res.writeHead(200, { 'Content-Type': 'image/jpeg' })
+        return res.end(jpeg), true
+      }
       const body = await read(req)
       const acting = (s) => users.has(s)
       if (path === '/friendships' && req.method === 'POST') {
@@ -131,6 +160,14 @@ export function kipitidWorld(appURL, client) {
       }
       if (path === '/friendships' && req.method === 'DELETE') {
         return (removeFriendship(body.from, body.to) ? json(res, 204) : fail(res, 404, 'not_found')), true
+      }
+      if (path === '/blocks' && req.method === 'PUT') {
+        if (!acting(body.from) || !acting(body.to)) return fail(res, 404, 'unknown_user'), true
+        block(body.from, body.to)
+        return json(res, 204), true
+      }
+      if (path === '/blocks' && req.method === 'DELETE') {
+        return (unblock(body.from, body.to) ? json(res, 204) : fail(res, 404, 'not_found')), true
       }
       if (path === '/import/friendships' && req.method === 'POST') {
         let merged = 0

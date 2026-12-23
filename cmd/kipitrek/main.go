@@ -204,6 +204,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	friendships := postgres.NewFriendshipRepository(db)
 	socialSvc := social.NewService(friendships, time.Now)
 	var friends socialhttp.Service = socialSvc
+	var picture handler.Picture
 	hikeSvc := hike.NewService(postgres.NewHikeRepository(db), gpx.NewParser(), socialSvc)
 	interactions := social.NewInteractions(socialSvc, postgres.NewInteractionRepository(db))
 	summitSvc := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(overpass.DefaultURL), hikeSvc)
@@ -233,6 +234,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 			a.puller = c.Puller(people, postgres.SyncedFriendships{FriendshipRepository: friendships})
 			a.people = people
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
+			picture = a.puller.Picture
 			opts.Kipitid = kipitidWorld{a.puller, accountsRepo}
 			log.Info("connected to kipitid: people, friends and profiles are its")
 		}
@@ -260,7 +262,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		Accounts:       a.accounts,
 		Profile:        profiles,
 		Hikes:          handler.NewHikeHandler(hikeSvc, interactions, ogimage.Render, cfg.MaxUploadMB<<20),
-		Social:         handler.NewSocialHandler(friends, interactions, hikeSvc.Item, profiles),
+		Social:         handler.NewSocialHandler(friends, picture, interactions, hikeSvc.Item, profiles),
 		Summits:        handler.NewSummitHandler(summitSvc),
 		Notifications:  handler.NewNotificationHandler(postgres.NewNotificationRepository(db, a.puller == nil)),
 		Routes:         routes,

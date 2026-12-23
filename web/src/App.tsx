@@ -192,6 +192,7 @@ function Accounts({ children }: { children: ReactNode }) {
       usernames={false}
       agentScopes={{ read: t('agents.read'), write: t('agents.write') }}
       onLanguage={onLanguage}
+      picture={(u) => u.picture && `/api/social/people/${u.id}/picture?v=${u.picture}`}
     >
       {children}
     </AccountsProvider>

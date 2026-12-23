@@ -13,6 +13,7 @@ import {
 import { useSidebar } from '@kipit-labs/kipitidy/sidebar'
 import { SidebarUser } from '@kipit-labs/kipitidy/sidebar-user'
 import { isAdmin, useErrorToast, useSignOut } from '@kipit-labs/accounts'
+import { usePicture } from '@kipit-labs/social'
 import { useMe } from '@/lib/auth'
 
 import { displayName } from './displayName'
@@ -26,6 +27,7 @@ const itemClass = 'gap-2 px-2 py-2'
 export function NavUser() {
   const { t } = useTranslation()
   const me = useMe()
+  const picture = usePicture()
   const logout = useSignOut(useErrorToast()())
   const { setOpenMobile } = useSidebar()
   // kipitid's accounts pick their language on its account page.
@@ -37,6 +39,7 @@ export function NavUser() {
   return (
     <SidebarUser
       person={{ id: user.id, name: displayName(user) }}
+      src={picture(user)}
       detail={user.email}
       label={`${displayName(user)}, ${user.email}`}
     >

@@ -10,6 +10,7 @@ import (
 	"github.com/kipit-labs/kipitid/accounts"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 	"gorm.io/gorm"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
@@ -102,8 +103,8 @@ func (kipitidWorld) Synced(u domain.User) (*time.Time, bool) {
 	return u.SessionsRevokedAt, u.KipitidBanned
 }
 
-// kipitidFriends is kipitid's friend actions, except ending a friendship from before with an account made here and not
-// linked: kipitid doesn't hold it, so it is the app's own to remove.
+// kipitidFriends is kipitid's friend and block actions, except with an account made here and not linked, which kipitid
+// doesn't know: ending a friendship from before with it, and blocks, are the app's own.
 type kipitidFriends struct {
 	*kipitid.Friends
 	local  *social.Service
@@ -111,12 +112,37 @@ type kipitidFriends struct {
 }
 
 func (f kipitidFriends) RemoveFriend(ctx context.Context, viewerID, otherID string) error {
-	for _, id := range []string{viewerID, otherID} {
+	svc, err := f.holder(ctx, viewerID, otherID)
+	if err != nil {
+		return err
+	}
+	return svc.RemoveFriend(ctx, viewerID, otherID)
+}
+
+func (f kipitidFriends) Block(ctx context.Context, viewerID, otherID string) error {
+	svc, err := f.holder(ctx, viewerID, otherID)
+	if err != nil {
+		return err
+	}
+	return svc.Block(ctx, viewerID, otherID)
+}
+
+func (f kipitidFriends) Unblock(ctx context.Context, viewerID, otherID string) error {
+	svc, err := f.holder(ctx, viewerID, otherID)
+	if err != nil {
+		return err
+	}
+	return svc.Unblock(ctx, viewerID, otherID)
+}
+
+// holder is who holds what is between a and b: kipitid, or the app when one of them isn't linked.
+func (f kipitidFriends) holder(ctx context.Context, a, b string) (socialhttp.Service, error) {
+	for _, id := range []string{a, b} {
 		if _, err := f.people.Subject(ctx, id); errors.Is(err, social.ErrNotFound) {
-			return f.local.RemoveFriend(ctx, viewerID, otherID)
+			return f.local, nil
 		} else if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return f.Friends.RemoveFriend(ctx, viewerID, otherID)
+	return f.Friends, nil
 }

@@ -23,6 +23,12 @@ func NewInteractionRepository(db *gorm.DB) *InteractionRepository {
 	return &InteractionRepository{db: db}
 }
 
+// shownFrom is whether @viewer sees row i, a kudos or comment on hike h: not with a block between its author and them, or
+// its author and the hike's owner, but one's own always.
+func shownFrom(i string) string {
+	return "(" + i + ".user_id = @viewer OR NOT " + blocked(i+".user_id", "@viewer") + " AND NOT " + blocked(i+".user_id", "h.user_id") + ")"
+}
+
 func (r *InteractionRepository) InteractionCounts(ctx context.Context, viewerID string, itemIDs []string) (map[string]social.Counts, error) {
 	out := map[string]social.Counts{}
 	var ids []uuid.UUID
@@ -44,8 +50,8 @@ func (r *InteractionRepository) InteractionCounts(ctx context.Context, viewerID 
 	}
 	err := r.db.WithContext(ctx).Raw(`
 SELECT * FROM (SELECT h.id,
-  (SELECT COUNT(*) FROM hike_kudos k WHERE k.hike_id = h.id) AS kudos,
-  (SELECT COUNT(*) FROM hike_comments c WHERE c.hike_id = h.id) AS comments,
+  (SELECT COUNT(*) FROM hike_kudos k WHERE k.hike_id = h.id AND `+shownFrom("k")+`) AS kudos,
+  (SELECT COUNT(*) FROM hike_comments c WHERE c.hike_id = h.id AND `+shownFrom("c")+`) AS comments,
   EXISTS (SELECT 1 FROM hike_kudos k WHERE k.hike_id = h.id AND k.user_id = @viewer) AS kudoed
 FROM hikes h WHERE h.id IN @ids) t WHERE kudos > 0 OR comments > 0`, map[string]any{"viewer": viewer, "ids": ids}).Scan(&rows).Error
 	if err != nil {
@@ -78,15 +84,17 @@ func (r *InteractionRepository) RemoveKudos(ctx context.Context, itemID, userID 
 	return r.db.WithContext(ctx).Where("hike_id = ? AND user_id = ?", ids[0], ids[1]).Delete(&HikeKudosModel{}).Error
 }
 
-func (r *InteractionRepository) ListComments(ctx context.Context, itemID string) ([]social.Comment, error) {
+func (r *InteractionRepository) ListComments(ctx context.Context, viewerID, itemID string) ([]social.Comment, error) {
 	ids, err := parseIDs(itemID)
 	if err != nil {
 		return nil, err
 	}
+	viewer, _ := uuid.Parse(viewerID) // uuid.Nil, who has no blocks, when signed out
 	var ms []HikeCommentModel
 	err = r.db.WithContext(ctx).
-		Preload("User", func(db *gorm.DB) *gorm.DB { return db.Select("id, name") }).
-		Where("hike_id = ?", ids[0]).
+		Preload("User", func(db *gorm.DB) *gorm.DB { return db.Select("id, name, picture") }).
+		Where("id IN (SELECT c.id FROM hike_comments c JOIN hikes h ON h.id = c.hike_id WHERE h.id = @hike AND "+shownFrom("c")+")",
+			map[string]any{"hike": ids[0], "viewer": viewer}).
 		Order("created_at, id").
 		Find(&ms).Error
 	if err != nil {
@@ -112,7 +120,7 @@ func (r *InteractionRepository) CreateComment(ctx context.Context, c social.Comm
 	if err != nil {
 		return social.Comment{}, err
 	}
-	if err := r.db.WithContext(ctx).Select("id, name").First(&m.User, "id = ?", m.UserID).Error; err != nil {
+	if err := r.db.WithContext(ctx).Select("id, name, picture").First(&m.User, "id = ?", m.UserID).Error; err != nil {
 		return social.Comment{}, mapErr(err)
 	}
 	return m.toSocial(), nil

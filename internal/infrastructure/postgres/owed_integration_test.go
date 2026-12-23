@@ -245,16 +245,16 @@ func TestHikeCaps(t *testing.T) {
 		shown []social.Visibility
 		want  int
 	}{{social.VisibleTo(social.RelationNone), 1}, {social.VisibleTo(social.RelationSelf), 2}} {
-		list, err := hikes.ListByUser(ctx, uuid.MustParse(ana.ID), c.shown)
+		list, err := hikes.ListByUser(ctx, uuid.Nil, uuid.MustParse(ana.ID), c.shown)
 		if err != nil || len(list) != c.want {
 			t.Errorf("hikes through Ana shown %v: %d, %v", c.shown, len(list), err)
 		}
-		tracks, err := hikes.ListTracks(ctx, uuid.MustParse(ana.ID), c.shown, 0)
+		tracks, err := hikes.ListTracks(ctx, uuid.Nil, uuid.MustParse(ana.ID), c.shown, 0)
 		if err != nil || len(tracks) != c.want {
 			t.Errorf("tracks through Ana shown %v: %d, %v", c.shown, len(tracks), err)
 		}
 	}
-	ps, err := hikes.ListParticipants(ctx, uuid.MustParse(tagged))
+	ps, err := hikes.ListParticipants(ctx, uuid.Nil, uuid.MustParse(tagged))
 	if err != nil || len(ps) != 1 || ps[0].Visibility != social.VisibilityPrivate {
 		t.Errorf("tagged = %+v, %v", ps, err)
 	}

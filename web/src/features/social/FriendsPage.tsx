@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@kipi
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { PersonRow } from '@kipit-labs/kipitidy/person-row'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
-import { ConnectionsList, FriendButton, PersonLink, useNotJoined, useProfile } from '@kipit-labs/social'
+import { ConnectionsList, FriendButton, PersonLink, useNotJoined, usePicture, useProfile } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { useMe } from '@/lib/auth'
 import { PageHeader } from '@/features/layout/PageHeader'
@@ -71,6 +71,7 @@ function AddByIdCard() {
   const { t } = useTranslation()
   const me = useMe()
   const notJoined = useNotJoined()
+  const picture = usePicture()
   const [input, setInput] = useState('')
   const id = input.match(uuidPattern)?.[0].toLowerCase()
   const profile = useProfile(id && id !== me.data?.id ? id : undefined)
@@ -89,6 +90,7 @@ function AddByIdCard() {
         <PersonLink person={profile.data.user} className="min-w-0 flex-1 hover:underline">
           <PersonRow
             person={{ id: profile.data.user.id, name: displayName(profile.data.user) }}
+            src={picture(profile.data.user)}
             meta={notJoined(profile.data.user)}
           />
         </PersonLink>

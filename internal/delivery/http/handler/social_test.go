@@ -37,7 +37,7 @@ func newSocialWith(t *testing.T, users Users) (h *SocialHandler, hikeID string, 
 		}
 		return social.Item{ID: id, OwnerID: owner}, nil
 	}
-	return NewSocialHandler(svc, social.NewInteractions(svc, fake), item, users), hikeID, fake
+	return NewSocialHandler(svc, nil, social.NewInteractions(svc, fake), item, users), hikeID, fake
 }
 
 // The shared routes answer with kipitrek's error JSON, codes and statuses.

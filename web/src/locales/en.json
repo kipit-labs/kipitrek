@@ -90,6 +90,8 @@
     "comment_empty": "Write a comment first.",
     "comment_too_long": "A comment is at most {{max}} characters.",
     "self_friend": "You can't befriend yourself.",
+    "self_block": "You can't block yourself.",
+    "unblock_first": "You blocked this person: unblock them first.",
     "search_too_long": "The search is too long.",
     "not_found": "Not found.",
     "unauthorized": "Please sign in again.",
@@ -610,6 +612,9 @@
   "social": {
     "friends": {
       "unfriendDescription": "You'll no longer see each other's friends-only hikes."
+    },
+    "blocks": {
+      "description": "You no longer see each other's hikes, comments and kudos. If you are friends, that ends. They aren't told. A hike you are both on stays with you both, and public hikes stay public: they can still see them when signed out."
     },
     "profile": {
       "hidden_private": "{{name}} keeps their hikes to themselves.",

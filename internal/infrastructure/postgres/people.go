@@ -44,7 +44,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 		vis = social.VisibilityPrivate
 	}
 	args := map[string]any{"issuer": p.issuer, "subject": u.Subject, "name": u.Name, "visibility": string(vis),
-		"language": string(lang), "banned": u.Banned}
+		"language": string(lang), "banned": u.Banned, "picture": u.Picture}
 	return synced(ctx, p.db, func(tx *gorm.DB) error {
 		// Locked first: a link, or a hike or tag added meanwhile, waits for the caps (foreign keys lock it too).
 		var ids []uuid.UUID
@@ -54,7 +54,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 		if len(ids) == 0 {
 			id := uuid.New()
 			if err := tx.Create(&UserModel{ID: id, Name: u.Name, Visibility: string(vis), Language: string(lang),
-				KipitidBanned: u.Banned, CreatedAt: time.Now()}).Error; err != nil {
+				KipitidBanned: u.Banned, Picture: u.Picture, CreatedAt: time.Now()}).Error; err != nil {
 				return err
 			}
 			_, err := insertIdentity(tx, accounts.ExternalIdentity{UserID: id.String(), Issuer: p.issuer, Subject: u.Subject})
@@ -64,7 +64,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 			return err
 		}
 		return tx.Exec(`UPDATE users SET name = @name, visibility = @visibility, language = COALESCE(NULLIF(@language, ''), language),
-			kipitid_banned = @banned, profile_owed_at = NULL WHERE `+of("id"), args).Error
+			kipitid_banned = @banned, picture = @picture, profile_owed_at = NULL WHERE `+of("id"), args).Error
 	})
 }
 
@@ -173,7 +173,7 @@ func (p *People) SetCursor(ctx context.Context, c client.Cursor) error {
 }
 
 // HandOver links i to account i.UserID in place of the person kipitid's sync made for i, who never signed in here, if
-// any: their friendships and tags move onto the account and their profile, kipitid's as last pulled, becomes the
+// any: their friendships, blocks and tags move onto the account and their profile, kipitid's as last pulled, becomes the
 // account's, the hikes from before kept at the account's visibility when it is wider, in this transaction. The
 // account then owes kipitid the link, and its profile: kipitid's may have changed since it was pulled, or not be
 // pulled yet, and its next one caps again (People.UpsertUser). ErrConflict when the account is linked already or i is
@@ -211,7 +211,7 @@ func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) er
 // other is the other side of friendship f from user u's.
 const other = "(CASE WHEN %[1]s.requester_id = %[2]s THEN %[1]s.addressee_id ELSE %[1]s.requester_id END)"
 
-// takeOver moves the friendships and tags of the person from to the account to, and deletes from (and its identity).
+// takeOver moves the friendships, blocks and tags of the person from to the account to, and deletes from (and its identity).
 // Where both have a friendship with someone, the account's stays unless the person's is accepted: kipitid merges the
 // account's in next (Linked), accepted winning, so the copy then matches it.
 func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
@@ -226,9 +226,11 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 			WHERE (f.requester_id = @from OR f.addressee_id = @from) AND ` + fmt.Sprintf(other, "f", "@from") + ` <> @to
 			AND NOT EXISTS (SELECT 1 FROM friendships a WHERE (a.requester_id = @to OR a.addressee_id = @to)
 				AND ` + fmt.Sprintf(other, "a", "@to") + ` = ` + fmt.Sprintf(other, "f", "@from") + `)`,
+		moveBlocks,
+		endBlocked,
 		// The person's profile (but a language kipitid has none of) and bans, kipitid's and an admin's here, and their
 		// sign-out everywhere are the account's from now on: the profile is kipitid's, edited there.
-		`UPDATE users t SET name = f.name, visibility = f.visibility, language = COALESCE(NULLIF(f.language, ''), t.language),
+		`UPDATE users t SET name = f.name, picture = f.picture, visibility = f.visibility, language = COALESCE(NULLIF(f.language, ''), t.language),
 			kipitid_banned = f.kipitid_banned,
 			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
 			banned_at = COALESCE(t.banned_at, f.banned_at),
@@ -267,7 +269,7 @@ func (a *Accounts) SettleLink(ctx context.Context, userID string) error {
 }
 
 // LeaveUser deletes the user's data, as DeleteUser does, but keeps them a person of kipitid's world, not on kipitrek,
-// with their identities and the friendships kipitid holds. ErrConflict for the last admin, as DeleteUser.
+// with their identities and the friendships and blocks kipitid holds. ErrConflict for the last admin, as DeleteUser.
 func (a *Accounts) LeaveUser(ctx context.Context, userID string) error {
 	return a.remove(ctx, userID, true)
 }
@@ -289,17 +291,32 @@ func leaveTx(tx *gorm.DB, id uuid.UUID) error {
 		map[string]any{"id": id}).Scan(&fs).Error; err != nil {
 		return err
 	}
+	// So are the blocks, and those made here of them: they would come back unblocked.
+	var bs []struct {
+		BlockerID, BlockedID uuid.UUID
+		CreatedAt            time.Time
+	}
+	if err := tx.Raw(`SELECT b.* FROM blocks b WHERE b.blocked_id = @id OR (b.blocker_id = @id
+		AND EXISTS (SELECT 1 FROM identities o WHERE o.user_id = b.blocked_id AND `+linked("o")+`))`,
+		map[string]any{"id": id}).Scan(&bs).Error; err != nil {
+		return err
+	}
 	// Deleting the row takes everything tied to it, tables added later included; the person comes back as new.
 	if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
 		return err
 	}
-	person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, CreatedAt: time.Now()}
+	person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, Picture: u.Picture, CreatedAt: time.Now()}
 	if err := tx.Create(&person).Error; err != nil {
 		return err
 	}
 	for _, i := range is {
 		if err := tx.Exec(`INSERT INTO identities (id, user_id, issuer, subject, email, created_at, last_used_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?)`, i.ID, i.UserID, i.Issuer, i.Subject, i.Email, i.CreatedAt, i.LastUsedAt).Error; err != nil {
+			return err
+		}
+	}
+	for _, b := range bs {
+		if err := tx.Exec("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", b.BlockerID, b.BlockedID, b.CreatedAt).Error; err != nil {
 			return err
 		}
 	}
