@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountstest"
+	"github.com/kipit-labs/kipitid/accounts/security"
 
 	"github.com/kipit-labs/kipitrek/internal/domain"
-	"github.com/kipit-labs/kipitrek/internal/infrastructure/security"
 )
 
 // A 1.8.0 password signs in through the module once migrated, and a 1.8.0 reset link (its token's SHA-256, in hex)

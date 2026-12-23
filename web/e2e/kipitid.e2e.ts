@@ -53,12 +53,16 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await ana.page.reload()
   await expect(ana.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Bo' })).toBeVisible()
 
-  // Her profile is kipitid's: Settings link to its account page, with no profile form or language here.
+  // Her profile is kipitid's: Settings show it, to read alone, and link to its account page.
+  const speaks = await request.post(`${kipitidURL}/test/profile`, { data: { subject: `sub-${ana.email}`, language: 'en' } })
+  expect(speaks.ok()).toBeTruthy()
   await ana.page.goto('/settings')
-  await expect(ana.page.getByRole('link', { name: 'Profile and account' })).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
+  await expect(ana.page.getByRole('link', { name: /^Open your localhost:\d+ account$/ })).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
   await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
-  await expect(ana.page.getByLabel('Name')).toHaveCount(0)
-  await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toHaveCount(0)
+  await expect(ana.page.getByRole('group', { name: 'Name' })).toContainText('Ana')
+  await expect(ana.page.getByRole('group', { name: 'Language' })).toContainText('English')
+  await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toContainText('Friends')
+  for (const role of ['textbox', 'radio'] as const) await expect(ana.page.getByRole('main').getByRole(role)).toHaveCount(0)
   await ana.page.goto('/settings/preferences')
   await expect(ana.page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
   await expect(ana.page.getByRole('radiogroup', { name: 'Language' })).toHaveCount(0)
@@ -71,7 +75,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
 
   // She leaves kipitrek: her kipitid account and her friends stay, and Bo sees her as not on kipitrek.
   await ana.page.goto('/settings/account')
-  await expect(ana.page.getByText(/^Leaving removes your hikes, .* Your localhost:\d+ account stays\.$/)).toBeVisible()
+  await expect(ana.page.getByText(/^Leaving removes your hikes, .* Your localhost:\d+ account stays\. Your name, language and friends stay there too, for your other apps\.$/)).toBeVisible()
   await ana.page.getByRole('button', { name: 'Leave kipitrek' }).click()
   const leave = ana.page.getByRole('dialog', { name: 'Leave kipitrek?' })
   await expect(leave.getByText(/Your localhost:\d+ account stays: delete it there to leave every app\./)).toBeVisible()

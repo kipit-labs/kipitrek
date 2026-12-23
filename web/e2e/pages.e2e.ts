@@ -189,6 +189,20 @@ test('every admin page opens', async ({ page, account, admin: _ }) => {
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Invite someone' }).click()
   await renders(page, h1(page, 'Invites'))
+
+  // The audit log, from the page and from someone's sheet: their events alone.
+  await page.goto('/admin')
+  await page.getByRole('link', { name: 'Audit log' }).click()
+  await renders(page, h1(page, 'Audit log'))
+  await expect(page).toHaveTitle('Audit log · kipitrek')
+  // A table on a wide screen, a list on a phone: the other one is hidden.
+  await expect(page.getByText('Authenticator app added').filter({ visible: true }).first()).toBeVisible()
+  await page.goto('/admin')
+  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(account.email)
+  await page.getByRole('button', { name: 'Trail Admin', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trail Admin' }).getByRole('link', { name: /audit log/i }).click()
+  await expect(page).toHaveURL(`/admin/audit?${new URLSearchParams({ email: account.email })}`)
+  await renders(page, page.getByText('Signed up').filter({ visible: true }).first())
 })
 
 test('an admin signs a member out everywhere, then deletes their account', async ({ page, admin: _, visitor }) => {

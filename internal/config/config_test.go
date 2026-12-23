@@ -3,6 +3,9 @@ package config
 import (
 	"net/netip"
 	"testing"
+	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 func TestLoadProxies(t *testing.T) {
@@ -121,6 +124,34 @@ func TestLoadRegistration(t *testing.T) {
 		t.Setenv("REGISTRATION_ENABLED", v)
 		if c, err := Load(); err != nil || [2]bool{c.RegistrationEnabled, c.RegistrationSet} != want {
 			t.Errorf("%q: %+v %v", v, c, err)
+		}
+	}
+}
+
+// Admins need a second factor unless ADMIN_MFA is exactly false: a typo must not open the admin pages.
+func TestLoadAdminMFA(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	for v, optional := range map[string]bool{"": false, "true": false, "flase": false, "0": false, "false": true} {
+		t.Setenv("ADMIN_MFA", v)
+		if c, err := Load(); err != nil || c.AdminMFAOptional != optional {
+			t.Errorf("%q: %+v %v", v, c, err)
+		}
+	}
+}
+
+// The audit log is kept a year by default; what it deletes is gone, so a bad number stops the start.
+func TestLoadAuditRetention(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	for v, want := range map[string]time.Duration{"": 365 * 24 * time.Hour, "30": 30 * 24 * time.Hour, "0": accounts.KeepAudit} {
+		t.Setenv("AUDIT_RETENTION_DAYS", v)
+		if c, err := Load(); err != nil || c.AuditRetention != want {
+			t.Errorf("%q: %+v %v", v, c, err)
+		}
+	}
+	for _, bad := range []string{"-1", "2y", "1000000"} {
+		t.Setenv("AUDIT_RETENTION_DAYS", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("AUDIT_RETENTION_DAYS %q taken", bad)
 		}
 	}
 }

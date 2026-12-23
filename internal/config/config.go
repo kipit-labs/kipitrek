@@ -9,6 +9,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 type Config struct {
@@ -48,6 +51,10 @@ type Config struct {
 	// SecretKey seals the authenticator apps' keys and signs the known-device cookies; empty turns authenticator apps
 	// off.
 	SecretKey string
+	// AdminMFAOptional (ADMIN_MFA=false) lets admins without a second factor act as admins.
+	AdminMFAOptional bool
+	// AuditRetention is how long the audit log is kept (AUDIT_RETENTION_DAYS); accounts.KeepAudit for ever.
+	AuditRetention time.Duration
 }
 
 type SMTP struct {
@@ -144,6 +151,15 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("LOCAL_LOGIN=false needs OIDC_ISSUER: no one could sign in")
 	}
 	c.SetupToken, c.SecretKey = strings.TrimSpace(os.Getenv("SETUP_TOKEN")), strings.TrimSpace(os.Getenv("SECRET_KEY"))
+	// Only "false" itself: a typo leaves the second factor asked for.
+	c.AdminMFAOptional = strings.TrimSpace(os.Getenv("ADMIN_MFA")) == "false"
+	days, err := strconv.Atoi(getenv("AUDIT_RETENTION_DAYS", "365"))
+	if err != nil || days < 0 || days > 36500 {
+		return nil, fmt.Errorf("AUDIT_RETENTION_DAYS must be a number of days, or 0 to keep the audit log for ever")
+	}
+	if c.AuditRetention = time.Duration(days) * 24 * time.Hour; days == 0 {
+		c.AuditRetention = accounts.KeepAudit
+	}
 	if v := os.Getenv("MAX_UPLOAD_MB"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {

@@ -32,6 +32,7 @@
     "settings": "Paramètres",
     "admin": "Administration",
     "invites": "Invitations",
+    "audit": "Journal d'audit",
     "theme": "Thème",
     "language": "Langue",
     "logOut": "Se déconnecter",
@@ -59,7 +60,6 @@
     "private": "Privé",
     "friends": "Amis",
     "public": "Public",
-    "viewProfile": "Voir mon profil",
     "export": "Export",
     "exportDescription": "Téléchargez les fichiers GPX d'origine de toutes vos randonnées dans un zip. Les randonnées où vous êtes identifié restent à leur propriétaire.",
     "exportButton": "Télécharger mes randonnées",
@@ -71,8 +71,7 @@
       "preferences": "Préférences",
       "account": "Compte"
     },
-    "profileAtKipitid": "Votre nom, votre langue et qui voit vos randonnées se règlent sur votre compte {{provider}}, pour toutes les applis où vous vous connectez avec.",
-    "profileAndAccount": "Profil et compte"
+    "visibilityAtKipitid": "Qui voit vos randonnées : se règle aussi sur votre compte {{provider}}."
   },
   "errors": {
     "duplicate": "Vous avez déjà cette randonnée.",

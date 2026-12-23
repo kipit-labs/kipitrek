@@ -1,8 +1,8 @@
-import { Download, ExternalLink } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, NavLink, useParams } from 'react-router'
+import { Navigate, NavLink, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import {
@@ -14,6 +14,7 @@ import {
   ProfileSection,
   SecondFactors,
   Sessions,
+  Setting,
   useAtProvider,
   useErrorToast,
   useUpdateMe,
@@ -21,14 +22,12 @@ import {
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { InstallCard } from '@kipit-labs/kipitidy/install-card'
-import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { VisibilityPicker } from '@kipit-labs/social'
 import { PageHeader } from '@/features/layout/PageHeader'
 import { useAuthState, useMe, type User } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { displayName } from './displayName'
 import { settingsSections } from './settingsSections'
 import { useKipitidAccount } from './useKipitidAccount'
 import { themes } from './themes'
@@ -39,7 +38,6 @@ export function SettingsPage() {
   const me = useMe()
   const state = useAuthState().data
   const atProvider = useAtProvider()
-  const kipitidAccount = useKipitidAccount()
   const current = settingsSections.find((s) => s.value === section)
   if (!current) return <Navigate to="/settings" replace />
 
@@ -55,14 +53,11 @@ export function SettingsPage() {
           {me.data && (
             <div className="mx-auto max-w-2xl space-y-4 p-4">
               <h1 className="sr-only">{t(`settings.sections.${current.value}`)}</h1>
-              {current.value === 'profile' &&
-                (kipitidAccount ? (
-                  <ProfileAtKipitidCard user={me.data} account={kipitidAccount} />
-                ) : (
-                  <ProfileSection>
-                    <ProfileSettings user={me.data} />
-                  </ProfileSection>
-                ))}
+              {current.value === 'profile' && (
+                <ProfileSection>
+                  <ProfileSettings user={me.data} />
+                </ProfileSection>
+              )}
               {current.value === 'profile' && !state?.localOff && !atProvider && <EmailSection />}
               {current.value === 'profile' && (
                 <InstallCard
@@ -97,23 +92,33 @@ export function SettingsPage() {
   )
 }
 
-/** kipitrek's own settings, under the name and language: who sees the hikes. */
+/** kipitrek's own settings, under the name and language: who sees the hikes, to read alone when kipitid keeps it. */
 function ProfileSettings({ user }: { user: User }) {
   const { t } = useTranslation()
   const update = useUpdateMe<User>(useErrorToast()(t('settings.visibilityFailed')))
+  const kipitidAccount = useKipitidAccount()
   return (
     <>
-      <VisibilityPicker
-        of="profile"
-        describe="all"
-        legend={t('settings.visibilityLabel')}
-        value={user.visibility}
-        onChange={(visibility) =>
-          visibility !== user.visibility &&
-          update.mutate({ visibility }, { onSuccess: () => toast.success(t('settings.visibilityUpdated')) })
-        }
-        disabled={update.isPending}
-      />
+      {kipitidAccount ? (
+        <Setting
+          label={t('settings.visibilityLabel')}
+          hint={t('settings.visibilityAtKipitid', { provider: new URL(kipitidAccount).host })}
+        >
+          <span className="text-sm">{t(`settings.${user.visibility}`)}</span>
+        </Setting>
+      ) : (
+        <VisibilityPicker
+          of="profile"
+          describe="all"
+          legend={t('settings.visibilityLabel')}
+          value={user.visibility}
+          onChange={(visibility) =>
+            visibility !== user.visibility &&
+            update.mutate({ visibility }, { onSuccess: () => toast.success(t('settings.visibilityUpdated')) })
+          }
+          disabled={update.isPending}
+        />
+      )}
       <p className="text-muted-foreground text-sm">{t('settings.memberSince', { date: formatDate(user.createdAt) })}</p>
     </>
   )
@@ -145,39 +150,6 @@ function SectionNav() {
         ))}
       </div>
     </nav>
-  )
-}
-
-/** kipitid's accounts have their profile on kipitid's account page, for every app: this one shows it and links there. */
-function ProfileAtKipitidCard({ user, account }: { user: User; account: string }) {
-  const { t } = useTranslation()
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('settings.profile')}</CardTitle>
-        <CardDescription>{t('settings.profileAtKipitid', { provider: new URL(account).host })}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex items-center gap-4">
-        <PersonAvatar person={{ id: user.id, name: displayName(user) }} className="size-16 shrink-0" />
-        <div className="min-w-0 space-y-0.5">
-          <p className="truncate font-medium">{displayName(user)}</p>
-          <p className="text-muted-foreground truncate text-sm">{user.email}</p>
-          <p className="text-muted-foreground text-sm">{t('settings.memberSince', { date: formatDate(user.createdAt) })}</p>
-        </div>
-      </CardContent>
-      <CardFooter className="flex-wrap justify-end gap-2">
-        {/* Stacked full width on phones, where they don't fit side by side. */}
-        <Button asChild variant="outline" className="max-sm:w-full">
-          <Link to={`/u/${user.id}`}>{t('settings.viewProfile')}</Link>
-        </Button>
-        <Button asChild className="max-sm:w-full">
-          <a href={account}>
-            <ExternalLink />
-            {t('settings.profileAndAccount')}
-          </a>
-        </Button>
-      </CardFooter>
-    </Card>
   )
 }
 

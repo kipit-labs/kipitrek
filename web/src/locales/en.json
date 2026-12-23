@@ -31,6 +31,7 @@
     "settings": "Settings",
     "admin": "Admin",
     "invites": "Invites",
+    "audit": "Audit log",
     "theme": "Theme",
     "language": "Language",
     "logOut": "Log out",
@@ -58,7 +59,6 @@
     "private": "Private",
     "friends": "Friends",
     "public": "Public",
-    "viewProfile": "View my profile",
     "export": "Export",
     "exportDescription": "Download the original GPX files of all your hikes as a zip. Hikes you are tagged on stay with their owner.",
     "exportButton": "Download my hikes",
@@ -70,8 +70,7 @@
       "preferences": "Preferences",
       "account": "Account"
     },
-    "profileAtKipitid": "Your name, language and who sees your hikes are set on your {{provider}} account, for every app you sign in to with it.",
-    "profileAndAccount": "Profile and account"
+    "visibilityAtKipitid": "Who sees your hikes: set on your {{provider}} account too."
   },
   "errors": {
     "duplicate": "You already have this hike.",
