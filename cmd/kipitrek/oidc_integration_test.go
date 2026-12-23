@@ -16,13 +16,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/security"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/client/clienttest"
 
 	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
-	"github.com/kipit-labs/kipitrek/internal/infrastructure/security"
 )
 
 const oidcSecret = "trek-secret-0123456789abcdef"

@@ -55,7 +55,14 @@ lands in Mailpit at http://localhost:8025; `REGISTRATION_ENABLED=false` makes th
 The admin pages (`/admin`, from the account menu) list the members (searchable), show and end where each is signed in, delete accounts (an invite from 1.8.0 included), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
 people with a reason they see when they try to sign in, and make other members admins. They need a
 second factor from the last 15 minutes: an authenticator app (needs `SECRET_KEY`) or a passkey (needs `APP_URL` at a
-host name, over HTTPS or localhost). kipitrek logs an error at start when neither can be set up.
+host name, over HTTPS or localhost). kipitrek logs an error at start when neither can be set up. `ADMIN_MFA=false` lets
+admins in without one, admins from kipitid included; an admin who has one is still asked for it. kipitid has its own
+setting, which says whether an admin of kipitid without a second factor is an admin for the apps at all: the stricter of
+the two holds.
+
+The audit log (`/admin/audit`) lists sign-ins, failures, second factors, bans and admin actions with their time, IP
+address and device, filtered by person, kind and date. Events are kept a year, then deleted for good (each account's last
+sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
 
 ### Self-hosting
 
@@ -78,7 +85,7 @@ host name, over HTTPS or localhost). kipitrek logs an error at start when neithe
 - **Signing in with kipitid** (or another OpenID Connect provider) needs `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, with the provider's redirect URI set to `$APP_URL/api/auth/oidc/callback`. The sign-in page then shows "Sign in with <issuer host>" next to the password form. The first sign-in makes the account and links it to the provider's issuer and subject (`identities`). A failed one lands on `/login?external_error=<code>`. The provider's `admin` and `<client id>:admin` groups make someone an admin for that session only (`sessions.admin`), whoever the provider is: with another IdP, make sure only your admins can be in those groups. Signing out signs out at the provider too. `LOCAL_LOGIN=false` turns passwords off: the module then serves no sign-up, password or passkey sign-in, setup, invite or reset routes at all, and sessions a password signed in end. The sign-in page (`/login`) then goes straight to the provider, except just after signing out or leaving, or when a sign-in there failed. The provider is the only way in, except that an account from before still takes its old password once, to link it at its first sign-in there (below).
   - **Accounts from before.** A first provider sign-in with the email of an account made here never links on the email alone, since the provider may not have verified it. The sign-in waits for 5 minutes, in that browser only, on "Link your existing account". The account's password (or one of its passkeys) links the two once. From then on the account signs in at the provider only: linking drops its password and ends its other sessions. Wrong passwords count against the same limits as password sign-ins. "Don't link, cancel" leaves both as they were.
   - **Admins.** With a provider set, its groups decide who of its accounts is admin, for each session (`user_groups.by_provider`: the provider gives and takes back only its own; an admin made here stays one). kipitrek always keeps an admin of its own: the last one can't be removed, deleted or leave, and a provider's admin goes only while another admin is left. Upgrading marks the admins with a kipitid identity as the provider's, except the oldest when no other admin would be left. The admin pages need the provider's word that a second factor passed (`amr` holding `mfa`) in the last 15 minutes, else they answer `provider_mfa_required` or `reauth_required` and the page signs in at the provider again.
-  - **Logs.** Links, sign-ins and admin actions are recorded in `audit_events` (no page shows them yet). The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
+  - **Logs.** Links, sign-ins and admin actions are recorded in `audit_events`, shown at `/admin/audit`. The provider doesn't verify emails yet, so a sign-in there can probe which emails have an account here, or take an email before its owner signs up: accepted until it does, these logs show it.
   - **What admins can do for an account the provider signs in**: ban it, sign it out or remove it, from kipitrek only. Its password, recovery and admin role are the provider's: the People page offers none of them, and the server refuses with `403` `code: at_provider`.
   - An account the provider signs in has its password and second factors at the provider (settings link there), and deleting it here needs a fresh sign-in at the provider (`reauth_required`).
   - shortcut: a waiting link is held in memory, so it needs one replica; a deployment with several replicas needs sticky sessions or a shared store.
@@ -241,8 +248,6 @@ internal/
                             (goose migrations in migrations/)
     gpx/                    GPX parsing (tkrajina/gpxgo)
     fit/                    FIT files of watches, turned into GPX (muktihari/fit)
-    security/               bcrypt password hashing, the sealing of authenticator apps' keys
-    smtp/                   SMTP mailer (net/smtp, STARTTLS or implicit TLS on 465)
   delivery/mcp/             the tools AI agents call, over the use cases
   delivery/http/            router (net/http), the accounts module's routes (accountshttp), handlers, DTOs, SPA
 web/                        React app; web/embed.go embeds web/dist. Its sign-in, account and admin pages are the
@@ -279,7 +284,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | --- | --- | --- |
 | GET | `/api/auth/state` | the accounts module's state (`setupRequired`, `registrationOpen`, `emailEnabled`, `passkeys`, `localOff`, `user?`, `adminAccess?`, `mfa?`…) with `oidc`, the provider's issuer when set, `kipitid` true when it is kipitid, and `account`, kipitid's account page (`<issuer>/account?from=<client id>`) |
 | | `/mcp`, `/.well-known/oauth-…` | the AI agents' tools (`delivery/mcp`), for an agent's token alone, and how agents get one (the accounts module's) |
-| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log (`/api/admin/audit`, which no page shows yet). JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
+| | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log (`/api/admin/audit`). JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
 | GET | `/api/auth/oidc/start` | `?next=/page`: sends the browser to the provider to sign in |
 | GET | `/api/auth/oidc/callback` | signs in or makes the account, then lands on `next`; the email of an account made here lands on `/link-account`; a failure on `/login?external_error=<code>`. Refused or expired sign-ins count against the network like failed password sign-ins (then `too_many_attempts`) |
@@ -333,6 +338,8 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | `REGISTRATION_ENABLED` | `true` | `false` makes the instance invite-only: once the admin exists, only invites add people. It covers sign-up with a password only: with a sign-in provider, whoever the provider lets in can still join, and with `LOCAL_LOGIN=false` it has no effect. kipitrek logs a warning at start in both cases |
 | `SETUP_TOKEN` | random | token required to create the first admin, instead of the one printed in the logs |
 | `SECRET_KEY` | empty | any long random string: seals the authenticator apps' keys and signs the known-device cookies. Admin pages need a second factor; without this key only a passkey can be one, and passkeys need `APP_URL` at a host name (HTTPS or localhost). With neither, kipitrek logs an error at start and no admin can open the admin pages. Keep it: changing it breaks the authenticator apps turned on |
+| `ADMIN_MFA` | `true` | `false` lets admins without a second factor open the admin pages, admins from kipitid included: their password is then all it takes. Only the exact word `false` does, so a typo keeps the second factor on. kipitrek logs a warning at start |
+| `AUDIT_RETENTION_DAYS` | `365` | days the audit log is kept: older events are deleted for good, at the first event after a start then once a day, except each account's last sign-in. `0` keeps it for ever |
 | `APP_URL` | `http://localhost:$PORT` | public URL, used in emailed links, canonical and Open Graph links, and the sitemap. Passkeys are bound to its host name: off at an IP address |
 | `REAL_IP_HEADER` | empty | header a reverse proxy sets to the client IP, e.g. `CF-Connecting-IP`, `X-Real-IP` or `X-Forwarded-For` (read right to left, past the trusted proxies) |
 | `TRUSTED_PROXIES` | empty | comma-separated IPs or CIDRs allowed to set `REAL_IP_HEADER`; required with it |

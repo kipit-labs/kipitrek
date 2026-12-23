@@ -21,10 +21,18 @@ type auditRow struct {
 	Detail    string    `gorm:"column:detail"`
 }
 
-// shortcut: events are kept forever; prune old ones (keeping the lockout window) if the table grows too big.
 func (a *Accounts) Record(ctx context.Context, e accounts.AuditEvent) error {
 	return a.db.WithContext(ctx).Exec(`INSERT INTO audit_events (at, kind, email, actor, ip, net, user_agent, detail)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, e.At, string(e.Kind), e.Email, e.Actor, e.IP, e.Net, e.UserAgent, e.Detail).Error
+}
+
+func (a *Accounts) PruneAudit(ctx context.Context, before time.Time) error {
+	kinds := make([]string, len(accounts.SignInKinds))
+	for i, k := range accounts.SignInKinds {
+		kinds[i] = string(k)
+	}
+	return a.db.WithContext(ctx).Exec(`DELETE FROM audit_events AS audit WHERE at < ? AND NOT (kind IN ? AND email IN (SELECT email FROM users)
+		AND at = (SELECT max(at) FROM audit_events AS last WHERE last.email = audit.email AND last.kind IN ?))`, before, kinds, kinds).Error
 }
 
 // cursorID is the event id a page cursor names; false for one this store never gave, before which there is nothing.
@@ -68,8 +76,8 @@ func (a *Accounts) ListAudit(ctx context.Context, f accounts.AuditFilter, before
 		q = q.Where("at <= ?", f.To)
 	}
 	if f.Q != "" {
-		// shortcut: ILIKE '%…%' reads every row the other filters leave; index it (pg_trgm), or keep the log for a set
-		// time, when it gets big.
+		// shortcut: ILIKE '%…%' reads every row the other filters leave; index it (pg_trgm), or keep the log
+		// for less time, when it gets big.
 		like := "%" + likeEscape.Replace(f.Q) + "%"
 		q = q.Where("(email ILIKE ? OR actor ILIKE ? OR detail ILIKE ? OR ip ILIKE ? OR user_agent ILIKE ?)", like, like, like, like, like)
 	}

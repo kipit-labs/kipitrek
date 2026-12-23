@@ -7,6 +7,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import {
   AcceptInvite,
   AccountsProvider,
+  AuditLog,
   ConfirmEmail,
   ConnectAgent,
   ForgotPassword,
@@ -104,6 +105,7 @@ const titles = {
   '/settings': 'settings',
   '/admin': 'admin',
   '/admin/invites': 'invites',
+  '/admin/audit': 'audit',
 } as const
 
 /** What the tab says at path: "" on the signed-out pages, undefined on a hike or a profile, which name it themselves. */
@@ -150,6 +152,7 @@ function AppRoutes() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Members />} />
           <Route path="invites" element={<Invites />} />
+          <Route path="audit" element={<AuditLog search={search} />} />
         </Route>
       </Route>
       {/* Shared with signed-out visitors when the owner's profile is public. */}
@@ -160,6 +163,11 @@ function AppRoutes() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+}
+
+const paths = {
+  signIn: '/login',
+  audit: (email?: string) => `/admin/audit${email ? `?${new URLSearchParams({ email })}` : ''}`,
 }
 
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng)
@@ -177,7 +185,7 @@ function Accounts({ children }: { children: ReactNode }) {
       appName="kipitrek"
       logo={<AuthHeader />}
       navigate={(href, options) => void navigate(href, options)}
-      paths={{ signIn: '/login' }}
+      paths={paths}
       fetcher={fetcher}
       home={home}
       providers={false}

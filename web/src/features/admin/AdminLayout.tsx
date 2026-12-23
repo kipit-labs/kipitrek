@@ -8,7 +8,7 @@ import { PageHeader } from '@/features/layout/PageHeader'
 import { useAuthState, useMe } from '@/lib/auth'
 
 /**
- * The admin's pages, the accounts package's people and invites, in kipitrek's page frame. They need a second factor,
+ * The admin's pages, the accounts package's people, invites and audit log, in kipitrek's page frame. They need a second factor (ADMIN_MFA),
  * passed within the last minutes: the gate asks for it first. Connected to kipitid, they say what is managed there.
  */
 export function AdminLayout() {
@@ -17,16 +17,16 @@ export function AdminLayout() {
   const me = useMe()
   const state = useAuthState().data
   if (!me.data || !isAdmin(me.data)) return <Navigate to="/" replace />
+  const page = ({ '/admin/invites': 'invites', '/admin/audit': 'audit' } as const)[pathname]
   // Not plain strings: the package's pages have their own h1, the header must not add one.
-  const crumbs =
-    pathname === '/admin'
-      ? [{ label: <>{t('nav.admin')}</> }]
-      : [{ label: t('nav.admin'), to: '/admin' }, { label: <>{t('nav.invites')}</> }]
+  const crumbs = page
+    ? [{ label: t('nav.admin'), to: '/admin' }, { label: <>{t(`nav.${page}`)}</> }]
+    : [{ label: <>{t('nav.admin')}</> }]
   return (
     <div className="flex h-full flex-col">
       <PageHeader crumbs={crumbs} />
       <main data-page-scroll className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl space-y-4 p-4">
+        <div className="mx-auto max-w-5xl space-y-4 p-4">
           {state?.kipitid && state.oidc && <AtKipitid issuer={state.oidc} />}
           <AdminGate>
             <Outlet />

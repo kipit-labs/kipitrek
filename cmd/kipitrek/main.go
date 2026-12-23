@@ -14,6 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
+	"github.com/kipit-labs/kipitid/accounts/smtp"
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/social"
 	"github.com/kipit-labs/kipitid/social/socialhttp"
@@ -28,10 +31,7 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/ogimage"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/openmeteo"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/overpass"
-	"github.com/kipit-labs/kipitrek/internal/infrastructure/passkeys"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
-	"github.com/kipit-labs/kipitrek/internal/infrastructure/security"
-	"github.com/kipit-labs/kipitrek/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitrek/internal/usecase/account"
 	"github.com/kipit-labs/kipitrek/internal/usecase/hike"
 	"github.com/kipit-labs/kipitrek/internal/usecase/summit"
@@ -82,7 +82,10 @@ func run() error {
 	// Without SMTP, sign-ups aren't verified and admins hand out the links.
 	var mailer accounts.Mailer
 	if cfg.SMTP != nil {
-		m, err := smtp.NewMailer(smtp.Config(*cfg.SMTP))
+		// shortcut: with no STARTTLS on offer, emails go in clear text as they always did (never the password, except to
+		// localhost); refuse it behind a setting if a relay across the internet needs it.
+		m, err := smtp.New(smtp.Config{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, Username: cfg.SMTP.Username,
+			Password: cfg.SMTP.Password, From: cfg.SMTP.From, Security: smtp.Auto, Insecure: true})
 		if err != nil {
 			return err
 		}
@@ -164,7 +167,8 @@ var providerHTTP *http.Client
 // accountOptions are the accounts module's options any use of it here needs, the leave command's too.
 func accountOptions(cfg *config.Config, log *slog.Logger) accounts.Options[domain.User] {
 	return accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
-		Hasher: security.NewBcryptHasher(0), Log: log, NewID: uuid.NewString, Name: "kipitrek", AppURL: cfg.AppURL}
+		Hasher: security.NewBcryptHasher(0), Log: log, NewID: uuid.NewString, Name: "kipitrek", AppURL: cfg.AppURL,
+		AuditRetention: cfg.AuditRetention}
 }
 
 func homeProvider(issuer string) *accounts.Provider {
@@ -178,8 +182,9 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	opts := accountOptions(cfg, log)
 	opts.Mailer, opts.Registration, opts.LocalOff = mailer, cfg.RegistrationEnabled, cfg.LocalLoginOff
 	opts.KeyName, opts.SetupToken, opts.SetupTokenName = "SECRET_KEY", cfg.SetupToken, "SETUP_TOKEN"
+	opts.AdminMFAOptional = cfg.AdminMFAOptional
 	opts.AgentScopes, opts.AgentDocument = mcp.Scopes, accountshttp.AgentDocument(cfg.AppURL)
-	if v, err := passkeys.New(cfg.AppURL); err != nil {
+	if v, err := passkeys.New(cfg.AppURL, "kipitrek"); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
 		opts.Passkeys = v
@@ -191,7 +196,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		if err != nil {
 			return nil, err
 		}
-		opts.Secrets, opts.DeviceKey = secrets, security.DeviceKey(cfg.SecretKey)
+		opts.Secrets, opts.DeviceKey = secrets, security.DeviceKey(cfg.SecretKey, "kipitrek")
 	}
 	noSecondFactor(opts, log)
 
@@ -279,9 +284,9 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 
 // noSecondFactor logs, as an error, a server where admins can't open the admin pages: they need a second factor, and
 // none can be set up here. kipitrek starts all the same: members aren't held back. With local login off, admins are
-// the provider's, and its second factor counts.
+// the provider's, and its second factor counts. With ADMIN_MFA=false they need none.
 func noSecondFactor(opts accounts.Options[domain.User], log *slog.Logger) {
-	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff {
+	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff && !opts.AdminMFAOptional {
 		log.Error("admins can't open the admin pages: they need a second factor and none can be set up. Set SECRET_KEY " +
 			"(authenticator apps), or APP_URL at a host name over HTTPS (passkeys)")
 	}
