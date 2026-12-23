@@ -16,8 +16,12 @@ type UserModel struct {
 	Email        *string `gorm:"uniqueIndex"`
 	Name         string  `gorm:"not null;default:''"`
 	PasswordHash string  `gorm:"not null"`
-	Visibility   string  `gorm:"not null;default:private"`
-	Language     string  `gorm:"not null;default:''"`
+	// Visibility is the one in force. KipitidVisibility is the last kipitid gave, NULL until its first sync after a link.
+	Visibility        string `gorm:"not null;default:private"`
+	KipitidVisibility *string
+	// VisibilityFrom is whose choice Visibility is (domain.User).
+	VisibilityFrom string `gorm:"not null;default:kipitid"`
+	Language       string `gorm:"not null;default:''"`
 	// EmailVerifiedAt is nil until the email is verified.
 	EmailVerifiedAt *time.Time
 	BannedAt        *time.Time
@@ -25,10 +29,8 @@ type UserModel struct {
 	// KipitidBanned and SessionsRevokedAt are kipitid's ban and last sign-out everywhere of the person.
 	KipitidBanned     bool `gorm:"not null;default:false"`
 	SessionsRevokedAt *time.Time
-	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships;
-	// ProfileOwedAt is set while its profile is still its own from before kipitid's: the first one kipitid's sync
-	// brings keeps the hikes that followed it from showing to more people (People.UpsertUser).
-	ImportOwedAt, ProfileOwedAt *time.Time
+	// ImportOwedAt is when the link step linked the account, while kipitid has yet to take its friendships.
+	ImportOwedAt *time.Time
 	// Picture is the version of the person's picture at kipitid, "" without one.
 	Picture   string    `gorm:"not null;default:''"`
 	CreatedAt time.Time `gorm:"not null"`

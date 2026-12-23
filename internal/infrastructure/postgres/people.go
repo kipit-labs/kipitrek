@@ -32,8 +32,8 @@ func of(column string) string {
 }
 
 // UpsertUser makes or updates the user of u.Subject; a visibility kipitrek doesn't know is private, and a language
-// it doesn't know (or none) leaves the user's as it was, none for a new one. The first profile of an account that owed kipitid its
-// own (profile_owed_at) keeps the hikes that followed it at the account's visibility when kipitid's is wider.
+// it doesn't know (or none) leaves the user's as it was, none for a new one. The visibility in force follows
+// kipitid's, unless the account has its own (domain.User.VisibilityFrom).
 func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	lang := domain.Language(u.Language)
 	if !lang.Valid() {
@@ -46,55 +46,30 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 	args := map[string]any{"issuer": p.issuer, "subject": u.Subject, "name": u.Name, "visibility": string(vis),
 		"language": string(lang), "banned": u.Banned, "picture": u.Picture}
 	return synced(ctx, p.db, func(tx *gorm.DB) error {
-		// Locked first: a link, or a hike or tag added meanwhile, waits for the caps (foreign keys lock it too).
+		// Locked first: a link meanwhile waits.
 		var ids []uuid.UUID
 		if err := tx.Raw("SELECT id FROM users WHERE "+of("id")+" FOR UPDATE", args).Scan(&ids).Error; err != nil {
 			return err
 		}
 		if len(ids) == 0 {
 			id := uuid.New()
-			if err := tx.Create(&UserModel{ID: id, Name: u.Name, Visibility: string(vis), Language: string(lang),
+			if err := tx.Create(&UserModel{ID: id, Name: u.Name, Visibility: string(vis), KipitidVisibility: orNull(string(vis)), Language: string(lang),
 				KipitidBanned: u.Banned, Picture: u.Picture, CreatedAt: time.Now()}).Error; err != nil {
 				return err
 			}
 			_, err := insertIdentity(tx, accounts.ExternalIdentity{UserID: id.String(), Issuer: p.issuer, Subject: u.Subject})
 			return err
 		}
-		if err := keepHikes(tx, of("u.id")+" AND u.profile_owed_at IS NOT NULL", vis, args); err != nil {
-			return err
-		}
-		return tx.Exec(`UPDATE users SET name = @name, visibility = @visibility, language = COALESCE(NULLIF(@language, ''), language),
-			kipitid_banned = @banned, picture = @picture, profile_owed_at = NULL WHERE `+of("id"), args).Error
+		// The first one after a link: an account that shows its hikes otherwise keeps its own, or takes a stricter one.
+		return tx.Exec(`UPDATE users SET name = @name, kipitid_visibility = @visibility,
+			visibility_from = CASE WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NULL AND visibility <> @visibility
+				THEN 'link' ELSE visibility_from END,
+			visibility = CASE WHEN visibility_from = 'app' THEN visibility
+				WHEN visibility_from = 'kipitid' AND kipitid_visibility IS NOT NULL THEN @visibility
+				ELSE `+stricter("visibility", "CAST(@visibility AS text)")+` END,
+			language = COALESCE(NULLIF(@language, ''), language),
+			kipitid_banned = @banned, picture = @picture WHERE `+of("id"), args).Error
 	})
-}
-
-// keepHikes caps, at their visibility, the hikes of the users who match who (a condition on u), and their part in
-// the hikes they are tagged on, when v, kipitid's about to replace it, is wider: they show to no one new. A cap only
-// narrows (domain.Hike.Visibility). A user owing their profile has only what came before the mark capped: since,
-// their visibility here was kipitid's already.
-func keepHikes(tx *gorm.DB, who string, v social.Visibility, args map[string]any) error {
-	args["kipitid"] = string(v)
-	wider := "array_position(" + visibilities + ", u.visibility) < array_position(" + visibilities + ", CAST(@kipitid AS text))"
-	for _, q := range []string{
-		`UPDATE hikes h SET visibility = ` + stricter("h.visibility", "u.visibility") + ` FROM users u
-			WHERE h.user_id = u.id AND h.created_at <= COALESCE(u.profile_owed_at, h.created_at) AND ` + who + ` AND ` + wider,
-		`UPDATE hike_participants hp SET visibility = ` + stricter("hp.visibility", "u.visibility") + ` FROM users u
-			WHERE hp.user_id = u.id AND hp.created_at <= COALESCE(u.profile_owed_at, hp.created_at) AND ` + who + ` AND ` + wider,
-	} {
-		if err := tx.Exec(q, args).Error; err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// OweProfiles makes the accounts signed in at the issuer before the first sync (none saved yet) owe kipitid their
-// profile, before anything pulls: the first snapshot replaces it, and must keep their hikes from showing to more
-// people (UpsertUser).
-func (p *People) OweProfiles(ctx context.Context) error {
-	return p.db.WithContext(ctx).Exec(`UPDATE users SET profile_owed_at = COALESCE(profile_owed_at, ?)
-		WHERE id IN (SELECT user_id FROM identities WHERE issuer = ?) AND email IS NOT NULL
-		AND NOT EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`, time.Now(), p.issuer, p.issuer).Error
 }
 
 // DeleteUser deletes the user and, through cascading foreign keys, their data, as deleting an account does.
@@ -173,18 +148,16 @@ func (p *People) SetCursor(ctx context.Context, c client.Cursor) error {
 }
 
 // HandOver links i to account i.UserID in place of the person kipitid's sync made for i, who never signed in here, if
-// any: their friendships, blocks and tags move onto the account and their profile, kipitid's as last pulled, becomes the
-// account's, the hikes from before kept at the account's visibility when it is wider, in this transaction. The
-// account then owes kipitid the link, and its profile: kipitid's may have changed since it was pulled, or not be
-// pulled yet, and its next one caps again (People.UpsertUser). ErrConflict when the account is linked already or i is
-// an account's.
+// any: their friendships, blocks and tags move onto the account and their name and language, kipitid's as last pulled, become the
+// account's, in this transaction. The account keeps its visibility and then owes kipitid the link (owe). ErrConflict
+// when the account is linked already or i is an account's.
 func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) error {
 	id, err := uid(i.UserID)
 	if err != nil {
 		return err
 	}
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// The account first, as UpsertUser: a hike or tag added meanwhile waits for the caps.
+		// The account first, as UpsertUser.
 		if _, err := lockUser(tx, id); err != nil {
 			return err
 		}
@@ -194,9 +167,6 @@ func (a *Accounts) HandOver(ctx context.Context, i accounts.ExternalIdentity) er
 			return err
 		}
 		if len(people) > 0 {
-			if err := keepHikes(tx, "u.id = @id", social.Visibility(people[0].Visibility), map[string]any{"id": id}); err != nil {
-				return err
-			}
 			if err := takeOver(tx, people[0].ID, id); err != nil {
 				return err
 			}
@@ -229,14 +199,16 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 		moveBlocks,
 		endBlocked,
 		// The person's profile (but a language kipitid has none of) and bans, kipitid's and an admin's here, and their
-		// sign-out everywhere are the account's from now on: the profile is kipitid's, edited there.
-		`UPDATE users t SET name = f.name, picture = f.picture, visibility = f.visibility, language = COALESCE(NULLIF(f.language, ''), t.language),
+		// sign-out everywhere are the account's from now on: the profile is kipitid's, edited there. Not the visibility, which may be out of date.
+		`UPDATE users t SET name = f.name, picture = f.picture, language = COALESCE(NULLIF(f.language, ''), t.language),
 			kipitid_banned = f.kipitid_banned,
 			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
 			banned_at = COALESCE(t.banned_at, f.banned_at),
 			ban_reason = CASE WHEN t.banned_at IS NULL THEN f.ban_reason ELSE t.ban_reason END
 			FROM users f WHERE t.id = @to AND f.id = @from`,
-		`UPDATE hike_participants p SET user_id = @to WHERE p.user_id = @from
+		// Capped at the person's visibility: the account's may be wider, and would show these hikes to more people.
+		`UPDATE hike_participants p SET user_id = @to,
+			visibility = ` + stricter("p.visibility", "(SELECT visibility FROM users WHERE id = @from)") + ` WHERE p.user_id = @from
 			AND NOT EXISTS (SELECT 1 FROM hike_participants q WHERE q.hike_id = p.hike_id AND q.user_id = @to)`,
 		`DELETE FROM users WHERE id = @from`,
 	} {
@@ -305,7 +277,11 @@ func leaveTx(tx *gorm.DB, id uuid.UUID) error {
 	if err := tx.Delete(&UserModel{}, "id = ?", id).Error; err != nil {
 		return err
 	}
-	person := UserModel{ID: u.ID, Name: u.Name, Visibility: u.Visibility, Language: u.Language, Picture: u.Picture, CreatedAt: time.Now()}
+	kipitids := deref(u.KipitidVisibility)
+	if kipitids == "" {
+		kipitids = string(social.VisibilityPrivate)
+	}
+	person := UserModel{ID: u.ID, Name: u.Name, Visibility: kipitids, KipitidVisibility: u.KipitidVisibility, Language: u.Language, Picture: u.Picture, CreatedAt: time.Now()}
 	if err := tx.Create(&person).Error; err != nil {
 		return err
 	}

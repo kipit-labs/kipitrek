@@ -257,6 +257,7 @@ func TestAPIKipitidBlocksAndPictures(t *testing.T) {
 	anaAt, boAt := person(k, "Ana"), person(k, "Bo")
 	anaAt.Picture = "v1"
 	k.SetUser(anaAt)
+	a.sync(t)
 	ana, bo := a.join(t, k, anaAt), a.join(t, k, boAt)
 	if err := k.Befriend(anaAt.Subject, boAt.Subject, true); err != nil {
 		t.Fatal(err)

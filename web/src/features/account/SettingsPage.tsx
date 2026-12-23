@@ -14,17 +14,17 @@ import {
   ProfileSection,
   SecondFactors,
   Sessions,
-  Setting,
   useAtProvider,
   useErrorToast,
   useUpdateMe,
+  type Account,
 } from '@kipit-labs/accounts'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@kipit-labs/kipitidy/card'
 import { InstallCard } from '@kipit-labs/kipitidy/install-card'
-import { VisibilityPicker } from '@kipit-labs/social'
+import { AppVisibility, VisibilityPicker } from '@kipit-labs/social'
 import { PageHeader } from '@/features/layout/PageHeader'
-import { useAuthState, useMe, type User } from '@/lib/auth'
+import { useAuthState, useMe, type User, type Visibility } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -92,30 +92,31 @@ export function SettingsPage() {
   )
 }
 
-/** kipitrek's own settings, under the name and language: who sees the hikes, to read alone when kipitid keeps it. */
+/** kipitrek's own settings, under the name and language: who sees the hikes, the same as at kipitid unless picked here. */
 function ProfileSettings({ user }: { user: User }) {
   const { t } = useTranslation()
-  const update = useUpdateMe<User>(useErrorToast()(t('settings.visibilityFailed')))
-  const kipitidAccount = useKipitidAccount()
+  const update = useUpdateMe<Account & { visibility: Visibility | null }>(useErrorToast()(t('settings.visibilityFailed')))
+  const atKipitid = !!useKipitidAccount()
+  const save = (visibility: Visibility | null) =>
+    update.mutate({ visibility }, { onSuccess: () => toast.success(t('settings.visibilityUpdated')) })
   return (
     <>
-      {kipitidAccount ? (
-        <Setting
-          label={t('settings.visibilityLabel')}
-          hint={t('settings.visibilityAtKipitid', { provider: new URL(kipitidAccount).host })}
-        >
-          <span className="text-sm">{t(`settings.${user.visibility}`)}</span>
-        </Setting>
+      {atKipitid && user.kipitidVisibility ? (
+        <AppVisibility
+          value={user.visibility}
+          kipitid={user.kipitidVisibility}
+          own={user.visibilityFrom !== 'kipitid'}
+          kept={user.visibilityFrom === 'link'}
+          onChange={save}
+          disabled={update.isPending}
+        />
       ) : (
         <VisibilityPicker
           of="profile"
           describe="all"
           legend={t('settings.visibilityLabel')}
           value={user.visibility}
-          onChange={(visibility) =>
-            visibility !== user.visibility &&
-            update.mutate({ visibility }, { onSuccess: () => toast.success(t('settings.visibilityUpdated')) })
-          }
+          onChange={(visibility) => visibility !== user.visibility && save(visibility)}
           disabled={update.isPending}
         />
       )}

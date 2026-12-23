@@ -61,7 +61,6 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
   await expect(ana.page.getByRole('group', { name: 'Name' })).toContainText('Ana')
   await expect(ana.page.getByRole('group', { name: 'Language' })).toContainText('English')
-  await expect(ana.page.getByRole('group', { name: 'Profile visibility' })).toContainText('Friends')
   for (const role of ['textbox', 'radio'] as const) await expect(ana.page.getByRole('main').getByRole(role)).toHaveCount(0)
   await ana.page.goto('/settings/preferences')
   await expect(ana.page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
@@ -91,6 +90,37 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await expect(friends.getByText('Not on kipitrek yet')).toBeVisible()
   await bo.page.getByLabel('Friend ID').fill(ana.id)
   await expect(bo.page.getByRole('main').getByText('Not on kipitrek yet')).toHaveCount(2)
+})
+
+test('who sees the hikes follows kipitid, until picked in kipitrek', async ({ member, request }) => {
+  const ana = await member('Ana')
+  const bo = await member('Bo')
+  const change = async (visibility: string) => {
+    const res = await request.post(`${kipitidURL}/test/profile`, { data: { subject: `sub-${ana.email}`, visibility } })
+    expect(res.ok()).toBeTruthy()
+  }
+  await change('public')
+  await ana.page.goto('/settings')
+  const main = ana.page.getByRole('main')
+  const same = main.getByRole('switch', { name: 'Same as kipitid (Everyone)' })
+  await expect(same).toBeChecked()
+
+  // Her own from the switch on, which kipitid no longer changes.
+  await same.click()
+  await expect(same).not.toBeChecked()
+  await main.getByRole('radio', { name: 'Only me' }).click()
+  await expect(main.getByRole('radio', { name: 'Only me' })).toBeChecked()
+  await bo.page.goto(`/u/${ana.id}`)
+  await expect(bo.page.getByText('Ana keeps their hikes to themselves.')).toBeVisible()
+  await change('friends')
+  await ana.page.reload()
+  await expect(main.getByRole('switch', { name: 'Same as kipitid (Friends)' })).not.toBeChecked()
+  await expect(main.getByRole('radio', { name: 'Only me' })).toBeChecked()
+
+  await main.getByRole('switch', { name: 'Same as kipitid (Friends)' }).click()
+  await expect(main.getByRole('radio')).toHaveCount(0)
+  await bo.page.reload()
+  await expect(bo.page.getByText("Only Ana's friends can see their hikes.")).toBeVisible()
 })
 
 test('pictures come from kipitid, and blocks go there', async ({ member, request }) => {

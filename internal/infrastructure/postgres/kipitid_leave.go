@@ -106,10 +106,8 @@ func (a *Accounts) Leave(ctx context.Context, issuer, adminID string) error {
 			"DELETE FROM sessions WHERE user_id IN " + theirs,
 			"DELETE FROM agents WHERE user_id IN " + theirs,
 			"DELETE FROM password_resets WHERE user_id IN " + theirs,
-			// kipitid keeps the pictures.
-			"UPDATE users SET picture = '' WHERE id IN " + theirs,
-			// profile_owed_at with it: coming back dates it anew, for the hikes made meanwhile (Rejoin).
-			"UPDATE users SET import_owed_at = NULL, profile_owed_at = NULL WHERE id IN " + theirs,
+			// kipitid keeps the pictures, and coming back to it is a first sync again.
+			"UPDATE users SET import_owed_at = NULL, picture = '', kipitid_visibility = NULL WHERE id IN " + theirs,
 			// The app's ban from now on, which its admins lift: kipitid's would hold on after them.
 			"UPDATE users SET banned_at = COALESCE(banned_at, @now), kipitid_banned = false WHERE kipitid_banned",
 			`DELETE FROM user_groups WHERE name = @group
@@ -167,8 +165,8 @@ func takeBeside(tx *gorm.DB, issuer string) error {
 	return nil
 }
 
-// Rejoin gives issuer back the identities Leave kept, but for the accounts with a way in of their own since. They owe
-// kipitid their profile from now: what they made until then shows to no one new when kipitid's is wider (UpsertUser).
+// Rejoin gives issuer back the identities Leave kept, but for the accounts with a way in of their own since. Their
+// next sync is a first one again, and shows their hikes to no one new (UpsertUser).
 func (a *Accounts) Rejoin(ctx context.Context, issuer string) error {
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("LOCK TABLE kipitid_cursors IN EXCLUSIVE MODE").Error; err != nil {
@@ -184,8 +182,7 @@ func (a *Accounts) Rejoin(ctx context.Context, issuer string) error {
 				AND NOT EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = u.id)
 				AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.issuer = @issuer AND (o.subject = i.subject OR o.user_id = i.user_id))
 				RETURNING i.user_id)
-			UPDATE users SET profile_owed_at = now(), import_owed_at = CASE WHEN email IS NOT NULL THEN now() END
-				WHERE id IN (SELECT user_id FROM back)`,
+			UPDATE users SET import_owed_at = now() WHERE email IS NOT NULL AND id IN (SELECT user_id FROM back)`,
 			map[string]any{"issuer": issuer, "kept": accounts.LeftIssuer(issuer)}).Error
 	})
 }

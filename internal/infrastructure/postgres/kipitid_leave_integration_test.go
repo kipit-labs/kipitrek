@@ -247,26 +247,25 @@ func TestLeaveBannedBesideAndRaced(t *testing.T) {
 	}
 }
 
-// Ending an account's sessions as the app leaves ends its agents too, and coming back dates the profile owed anew, for
-// the hikes made meanwhile.
-func TestLeaveAgentsAndProfile(t *testing.T) {
+// Ending an account's sessions as the app leaves ends its agents too, and coming back shows its hikes to no one new, those
+// made meanwhile included.
+func TestLeaveAgentsAndVisibility(t *testing.T) {
 	l := newLeft(t)
 	ctx := t.Context()
-	l.must(t, l.p.OweProfiles(ctx))
+	l.pull(t, "bo", social.VisibilityFriends)
 	for _, id := range []string{l.ana, l.bo} {
 		l.must(t, l.db.Exec("INSERT INTO agents (id, user_id, client_id, name, host, scopes, created_at, expires_at) VALUES (?, ?, 'c', 'n', 'h', '', now(), now())", uuid.New(), id).Error)
 	}
 	l.must(t, l.a.Leave(ctx, contractIssuer, l.ana))
 	var agents int
 	l.must(t, l.db.Raw("SELECT count(*) FROM agents").Scan(&agents).Error)
-	if agents != 0 || owesProfile(t, l.db, l.bo) {
-		t.Errorf("%d agents left, bo's profile owed %v", agents, owesProfile(t, l.db, l.bo))
+	if bo, err := l.a.GetUser(ctx, l.bo); agents != 0 || err != nil || bo.KipitidVisibility != "" {
+		t.Errorf("%d agents left, bo is %+v, %v", agents, bo, err)
 	}
-	hike := newHike(t, l.db, l.bo)
 	l.must(t, l.a.Rejoin(ctx, contractIssuer))
 	l.pull(t, "bo", social.VisibilityPublic)
-	if v := hikeVisibility(t, l.p, hike); v != social.VisibilityFriends {
-		t.Errorf("bo's hike from before coming back shows to %q", v)
+	if bo, err := l.a.GetUser(ctx, l.bo); err != nil || bo.Visibility != social.VisibilityFriends || bo.VisibilityFrom != "link" {
+		t.Errorf("back, bo is %+v, %v", bo, err)
 	}
 	if ids := []string{l.p.user(t, "ana").ID, l.p.user(t, "bo").ID}; !slices.Equal(ids, []string{l.ana, l.bo}) {
 		t.Errorf("back as %v", ids)

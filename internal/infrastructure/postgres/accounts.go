@@ -100,6 +100,8 @@ type accountRow struct {
 	TOTPSecret        string     `gorm:"column:totp_secret"`
 	LinkOwed          bool       `gorm:"column:link_owed"`
 	Visibility        string     `gorm:"column:visibility"`
+	KipitidVisibility *string    `gorm:"column:kipitid_visibility"`
+	VisibilityFrom    string     `gorm:"column:visibility_from"`
 	Picture           string     `gorm:"column:picture"`
 	KipitidBanned     bool       `gorm:"column:kipitid_banned"`
 	SessionsRevokedAt *time.Time `gorm:"column:sessions_revoked_at"`
@@ -119,6 +121,8 @@ func (r accountRow) domain() domain.User {
 			BanReason: r.BanReason, CreatedAt: r.CreatedAt, TOTPSecret: r.TOTPSecret, MFA: r.MFA, LastSignInAt: r.LastSignInAt,
 			LinkOwed: r.LinkOwed},
 		Visibility:        social.Visibility(r.Visibility),
+		KipitidVisibility: social.Visibility(deref(r.KipitidVisibility)),
+		VisibilityFrom:    r.VisibilityFrom,
 		Picture:           r.Picture,
 		KipitidBanned:     r.KipitidBanned,
 		SessionsRevokedAt: r.SessionsRevokedAt,
@@ -127,8 +131,8 @@ func (r accountRow) domain() domain.User {
 
 // selectAccounts reads users u whole, as accountRow.
 const selectAccounts = `SELECT u.id, u.email, u.email_verified_at, u.name, u.username, u.password_hash, u.language, u.banned_at,
-	u.ban_reason, u.created_at, u.totp_secret, u.import_owed_at IS NOT NULL AS link_owed, u.visibility, u.picture, u.kipitid_banned,
-	u.sessions_revoked_at,
+	u.ban_reason, u.created_at, u.totp_secret, u.import_owed_at IS NOT NULL AS link_owed, u.visibility, u.kipitid_visibility,
+	u.visibility_from, u.picture, u.kipitid_banned, u.sessions_revoked_at,
 	(u.totp_secret <> '' OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS mfa,
 	coalesce((SELECT string_agg(g.name, ',' ORDER BY g.name) FROM user_groups g WHERE g.user_id = u.id), '') AS groups`
 
@@ -172,6 +176,7 @@ func createUser(tx *gorm.DB, u domain.User) (domain.User, error) {
 	if u.Visibility == "" {
 		u.Visibility = social.VisibilityPrivate
 	}
+	u.VisibilityFrom = "kipitid"
 	if u.Groups == nil {
 		u.Groups = []string{}
 	}
@@ -251,14 +256,25 @@ func (a *Accounts) SetEmail(ctx context.Context, id, email string, verifiedAt *t
 	})
 }
 
-// UpdateProfile saves the name, language and visibility kipitrek's own settings edit.
+// UpdateProfile saves the name and language kipitrek's own settings edit.
 func (a *Accounts) UpdateProfile(ctx context.Context, u domain.User) error {
 	id, err := uid(u.ID)
 	if err != nil {
 		return err
 	}
-	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET name = ?, language = ?, visibility = ? WHERE id = ?",
-		u.Name, u.Language, string(u.Visibility), id))
+	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET name = ?, language = ? WHERE id = ?", u.Name, u.Language, id))
+}
+
+func (a *Accounts) ChooseVisibility(ctx context.Context, user string, v *social.Visibility) error {
+	id, err := uid(user)
+	if err != nil {
+		return err
+	}
+	if v == nil {
+		return changed(a.db.WithContext(ctx).Exec(`UPDATE users SET visibility = kipitid_visibility, visibility_from = 'kipitid'
+			WHERE id = ? AND kipitid_visibility IS NOT NULL`, id))
+	}
+	return changed(a.db.WithContext(ctx).Exec("UPDATE users SET visibility = ?, visibility_from = 'app' WHERE id = ?", string(*v), id))
 }
 
 func (a *Accounts) SetUsername(ctx context.Context, id, name string) error {

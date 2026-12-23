@@ -35,7 +35,8 @@ func openTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// kipitrek's own settings save the name, language and visibility; an account made here is private until it says
+// kipitrek's own settings save the name, the language and the visibility picked here; there is none at kipitid to
+// follow. An account made here is private until it says
 // otherwise.
 func TestUserProfile(t *testing.T) {
 	ctx := context.Background()
@@ -45,20 +46,30 @@ func TestUserProfile(t *testing.T) {
 	if u.Visibility != social.VisibilityPrivate {
 		t.Errorf("a new account's visibility = %q", u.Visibility)
 	}
-	u.Name, u.Language, u.Visibility = "Alain", string(domain.LanguageFrench), social.VisibilityFriends
+	friends := social.VisibilityFriends
+	u.Name, u.Language = "Alain", string(domain.LanguageFrench)
 	if err := users.UpdateProfile(ctx, u); err != nil {
 		t.Fatal(err)
+	}
+	if err := users.ChooseVisibility(ctx, u.ID, &friends); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.ChooseVisibility(ctx, u.ID, nil); !errors.Is(err, accounts.ErrNotFound) {
+		t.Errorf("following no kipitid: %v", err)
 	}
 	got, err := users.GetUser(ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "Alain" || got.Language != string(domain.LanguageFrench) || got.Visibility != social.VisibilityFriends {
+	if got.Name != "Alain" || got.Language != string(domain.LanguageFrench) || got.Visibility != friends || got.VisibilityFrom != "app" {
 		t.Fatalf("user = %+v", got)
 	}
 	for _, id := range []string{uuid.NewString(), "nonsense"} {
 		u.ID = id
 		if err := users.UpdateProfile(ctx, u); !errors.Is(err, accounts.ErrNotFound) {
+			t.Errorf("unknown user %q: got %v", id, err)
+		}
+		if err := users.ChooseVisibility(ctx, id, &friends); !errors.Is(err, accounts.ErrNotFound) {
 			t.Errorf("unknown user %q: got %v", id, err)
 		}
 	}
