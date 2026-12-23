@@ -3,6 +3,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/kipit-labs/kipitid/client/clienttest"
 	"github.com/kipit-labs/kipitid/social"
 
+	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 )
 
@@ -74,5 +76,32 @@ func TestAPILeaveKipitidMidSignIn(t *testing.T) {
 	b.do(http.MethodGet, "/api/me", nil, nil, http.StatusUnauthorized)
 	if u, err := postgres.NewAccounts(db).GetUser(t.Context(), gil.id); err != nil || slices.Contains(u.Groups, accounts.GroupAdmin) {
 		t.Errorf("gil = %+v, %v", u, err)
+	}
+}
+
+// The command writes to the audit log, so it prunes it too: by the server's setting, not the module's year.
+func TestAPILeaveKipitidAuditRetention(t *testing.T) {
+	db := setUp(t)
+	l := &leaving{t: t, db: db, app: serve(t, db), k: clienttest.NewKipitid(t, "kipitrek", oidcSecret)}
+	l.profile("ana", social.VisibilityFriends)
+	l.connect()
+	l.app.sync(t)
+	l.at("ana", false)
+	if err := postgres.NewAccounts(db).Record(t.Context(), accounts.AuditEvent{
+		At: time.Now().Add(-400 * 24 * time.Hour), Kind: accounts.AuditBanned, Email: "old@trek.test"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		keep time.Duration
+		left int64
+	}{{accounts.KeepAudit, 1}, {500 * 24 * time.Hour, 1}, {365 * 24 * time.Hour, 0}} {
+		cfg := &config.Config{AppURL: appURL, OIDCIssuer: l.k.URL, AuditRetention: tc.keep}
+		if err := leaveKipitid(t.Context(), cfg, db, mail("ana"), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		var left int64
+		if err := db.Table("audit_events").Where("email = 'old@trek.test'").Count(&left).Error; err != nil || left != tc.left {
+			t.Errorf("kept %s: %d old events, want %d (%v)", tc.keep, left, tc.left, err)
+		}
 	}
 }
