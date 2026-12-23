@@ -283,8 +283,17 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 }
 
 // Dee's hikes here are public, and she keeps to herself at kipitid, whose sync had made her already: from the link on her
-// hikes are hidden, though kipitid sends nothing more of her.
+// hikes are hidden, though kipitid sends nothing more of her. The link holds until a whole sync ended: before, what kipitrek
+// knows of her may be out of date.
 func TestAPIKipitidLinkTakesTheStricter(t *testing.T) {
+	var down atomic.Bool
+	providerHTTP = &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+		if down.Load() && strings.HasSuffix(r.URL.Path, "/changes") {
+			return nil, errors.New("kipitid is down")
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	t.Cleanup(func() { providerHTTP = nil })
 	a, k := connected(t)
 	dee := a.signUp(t)
 	if err := a.db.Exec("UPDATE users SET visibility = 'public' WHERE id = ?", dee.id).Error; err != nil {
@@ -302,7 +311,17 @@ func TestAPIKipitidLinkTakesTheStricter(t *testing.T) {
 	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/link-account" {
 		t.Fatalf("Dee landed on %s", at)
 	}
-	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
+	down.Store(true)
+	if code := b.errorCode(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, http.StatusBadRequest); code != accounts.CodeProviderUnavailable {
+		t.Errorf("no sync: %q", code)
+	}
+	if u, err := postgres.NewAccounts(a.db).GetUser(context.Background(), dee.id); err != nil || !u.LinkOwed || u.KipitidVisibility != "" {
+		t.Errorf("settled without a sync: %+v, %v", u, err)
+	}
+	down.Store(false)
+	if at := b.visit(kipitid.StartPath); at.String() != appURL+"/" {
+		t.Fatalf("signing in again landed on %s", at)
+	}
 	a.visitor(t).do(http.MethodGet, hike, nil, nil, http.StatusNotFound)
 	if me := b.me(); me.Visibility != social.VisibilityPrivate || me.KipitidVisibility != social.VisibilityPrivate || me.VisibilityFrom != "link" {
 		t.Errorf("linked as %+v", me)

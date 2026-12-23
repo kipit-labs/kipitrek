@@ -247,6 +247,10 @@ func (a *Accounts) SettleLink(ctx context.Context, userID string) error {
 		return err
 	}
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// A sync may be giving the account its own right now: wait for it, then look.
+		if _, err := lockUser(tx, id); err != nil {
+			return err
+		}
 		if err := tx.Exec("UPDATE users SET "+follow("link_visibility")+
 			" WHERE id = ? AND kipitid_visibility IS NULL AND link_visibility IS NOT NULL", id).Error; err != nil {
 			return err

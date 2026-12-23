@@ -342,6 +342,47 @@ func TestVisibilityTrialSettled(t *testing.T) {
 	}
 }
 
+// A visibility picked here before the link is settled holds.
+func TestVisibilityTrialSettledPicked(t *testing.T) {
+	ctx := context.Background()
+	r := newTrial(t)
+	acc := postgres.NewAccounts(r.db)
+	for _, a := range allV {
+		for _, stub := range allV {
+			s := r.people(a, stub)
+			must(t, acc.ChooseVisibility(ctx, s.account, &a))
+			must(t, acc.HandOver(ctx, accounts.ExternalIdentity{UserID: s.account, Issuer: trialIssuer, Subject: s.subject}))
+			must(t, acc.SettleLink(ctx, s.account))
+			if got, err := acc.GetUser(ctx, s.account); err != nil || got.Visibility != a || got.KipitidVisibility != stub || got.VisibilityFrom != "app" {
+				t.Errorf("picked %s, copy %s: %+v, %v", a, stub, got, err)
+			}
+		}
+	}
+}
+
+// Settling while a sync writes the account waits for it, and leaves what it wrote: the newer one.
+func TestSettleLinkWaitsForTheSync(t *testing.T) {
+	ctx := context.Background()
+	r := newTrial(t)
+	acc := postgres.NewAccounts(r.db)
+	s := r.people(social.VisibilityPublic, social.VisibilityPublic)
+	must(t, acc.HandOver(ctx, accounts.ExternalIdentity{UserID: s.account, Issuer: trialIssuer, Subject: s.subject}))
+	sync := r.db.Begin()
+	must(t, postgres.NewPeople(sync, trialIssuer).UpsertUser(ctx, kipitid.User{Subject: s.subject, Name: "U", Visibility: social.VisibilityPrivate}))
+	done := make(chan error, 1)
+	go func() { done <- acc.SettleLink(ctx, s.account) }()
+	select {
+	case err := <-done:
+		t.Errorf("settled during the sync: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	must(t, sync.Commit().Error)
+	must(t, <-done)
+	if got, err := acc.GetUser(ctx, s.account); err != nil || got.Visibility != social.VisibilityPrivate || got.KipitidVisibility != social.VisibilityPrivate || got.LinkOwed {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
 // Accounts linked with 2.7.0, which didn't keep what the person had, get it from a snapshot at the next sync; not while a
 // link is still owed, whose friendships a snapshot would drop.
 func TestMigrateLinkedWith270(t *testing.T) {
