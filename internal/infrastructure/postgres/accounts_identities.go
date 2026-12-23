@@ -86,19 +86,19 @@ func (a *Accounts) LinkOwedIdentity(ctx context.Context, i accounts.ExternalIden
 		if linked, err = linkFirst(tx, i); err != nil {
 			return err
 		}
-		return owe(tx, linked.UserID)
+		return owe(tx, linked.UserID, nil)
 	})
 	return linked, err
 }
 
 // owe marks account id owing kipitid its link, and awaiting its first sync, which shows its hikes to no one new
-// (People.UpsertUser).
-func owe(tx *gorm.DB, id string) error {
+// (People.UpsertUser). shown is what the person whose place it took showed at kipitid, nil for none (SettleLink).
+func owe(tx *gorm.DB, id string, shown *string) error {
 	user, err := uid(id)
 	if err != nil {
 		return err
 	}
-	return changed(tx.Exec("UPDATE users SET import_owed_at = now(), kipitid_visibility = NULL WHERE id = ?", user))
+	return changed(tx.Exec("UPDATE users SET import_owed_at = now(), kipitid_visibility = NULL, link_visibility = ? WHERE id = ?", shown, user))
 }
 
 func (a *Accounts) identities(ctx context.Context, query string, args ...any) ([]accounts.ExternalIdentity, error) {
@@ -158,7 +158,7 @@ func (a *Accounts) UnlinkIdentity(ctx context.Context, userID, id string) (accou
 	}
 	// What kipitid said of the account goes with it: linked again, its next sync is a first one.
 	is, err := a.identities(ctx, `WITH gone AS (DELETE FROM identities i WHERE i.id = ? AND i.user_id = ? AND `+signsIn+` RETURNING i.*),
-		forgotten AS (UPDATE users SET kipitid_visibility = NULL, picture = '' WHERE id IN (SELECT user_id FROM gone))
+		forgotten AS (UPDATE users SET kipitid_visibility = NULL, link_visibility = NULL, picture = '' WHERE id IN (SELECT user_id FROM gone))
 		SELECT * FROM gone`, i, user)
 	if err != nil || len(is) > 0 {
 		return firstOr(is), err

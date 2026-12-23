@@ -306,7 +306,7 @@ func TestAPILeaveKipitid(t *testing.T) {
 	if got := edited(after["identities"], `"left:`, `"`); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const signIn = `"(banned_at|kipitid_banned|kipitid_visibility|import_owed_at)": [^,}]*`
+	const signIn = `"(banned_at|kipitid_banned|kipitid_visibility|link_visibility|import_owed_at)": [^,}]*`
 	if got, was := edited(after["users"], signIn, ""), edited(before["users"], signIn, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
 	}

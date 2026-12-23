@@ -19,6 +19,8 @@ type UserModel struct {
 	// Visibility is the one in force. KipitidVisibility is the last kipitid gave, NULL until its first sync after a link.
 	Visibility        string `gorm:"not null;default:private"`
 	KipitidVisibility *string
+	// LinkVisibility is what the person whose place the account took showed at kipitid, until the link is settled.
+	LinkVisibility *string
 	// VisibilityFrom is whose choice Visibility is (domain.User).
 	VisibilityFrom string `gorm:"not null;default:kipitid"`
 	Language       string `gorm:"not null;default:''"`
