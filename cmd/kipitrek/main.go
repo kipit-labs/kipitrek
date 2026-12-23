@@ -99,10 +99,6 @@ func run() error {
 		return err
 	}
 	if a.puller != nil {
-		// Before anything pulls: the first snapshot replaces the profiles of the accounts signed in before it.
-		if err := a.people.OweProfiles(ctx); err != nil {
-			return err
-		}
 		go func() {
 			// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 			if err := a.puller.Sync(ctx); err != nil && ctx.Err() == nil {

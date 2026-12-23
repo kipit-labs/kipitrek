@@ -79,8 +79,7 @@ func (a *Accounts) LinkFirstIdentity(ctx context.Context, i accounts.ExternalIde
 	return linked, err
 }
 
-// LinkOwedIdentity is LinkFirstIdentity marking the account owing kipitid the link, and its profile: the first one
-// kipitid's sync brings keeps the hikes from before from showing to more people (People.UpsertUser).
+// LinkOwedIdentity is LinkFirstIdentity marking the account owing kipitid the link (owe).
 func (a *Accounts) LinkOwedIdentity(ctx context.Context, i accounts.ExternalIdentity) (accounts.ExternalIdentity, error) {
 	var linked accounts.ExternalIdentity
 	err := a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) (err error) {
@@ -92,13 +91,14 @@ func (a *Accounts) LinkOwedIdentity(ctx context.Context, i accounts.ExternalIden
 	return linked, err
 }
 
-// owe marks account id owing kipitid its link and its profile.
+// owe marks account id owing kipitid its link, and awaiting its first sync, which shows its hikes to no one new
+// (People.UpsertUser).
 func owe(tx *gorm.DB, id string) error {
 	user, err := uid(id)
 	if err != nil {
 		return err
 	}
-	return changed(tx.Exec("UPDATE users SET import_owed_at = now(), profile_owed_at = now() WHERE id = ?", user))
+	return changed(tx.Exec("UPDATE users SET import_owed_at = now(), kipitid_visibility = NULL WHERE id = ?", user))
 }
 
 func (a *Accounts) identities(ctx context.Context, query string, args ...any) ([]accounts.ExternalIdentity, error) {
@@ -156,7 +156,10 @@ func (a *Accounts) UnlinkIdentity(ctx context.Context, userID, id string) (accou
 	if err != nil {
 		return accounts.ExternalIdentity{}, err
 	}
-	is, err := a.identities(ctx, "DELETE FROM identities i WHERE i.id = ? AND i.user_id = ? AND "+signsIn+" RETURNING i.*", i, user)
+	// What kipitid said of the account goes with it: linked again, its next sync is a first one.
+	is, err := a.identities(ctx, `WITH gone AS (DELETE FROM identities i WHERE i.id = ? AND i.user_id = ? AND `+signsIn+` RETURNING i.*),
+		forgotten AS (UPDATE users SET kipitid_visibility = NULL, picture = '' WHERE id IN (SELECT user_id FROM gone))
+		SELECT * FROM gone`, i, user)
 	if err != nil || len(is) > 0 {
 		return firstOr(is), err
 	}
@@ -182,8 +185,12 @@ func (a *Accounts) CreateExternalUser(ctx context.Context, u domain.User, i acco
 			return err
 		}
 		i.UserID = created.ID
-		_, err = insertIdentity(tx, i)
-		return err
+		if _, err = insertIdentity(tx, i); err != nil {
+			return err
+		}
+		// Made ahead of the sync that brings them, they have no visibility of their own to keep: it follows kipitid's.
+		return tx.Exec(`UPDATE users SET kipitid_visibility = visibility WHERE id = ?
+			AND EXISTS (SELECT 1 FROM kipitid_cursors WHERE issuer = ?)`, created.ID, i.Issuer).Error
 	})
 	return created, err
 }

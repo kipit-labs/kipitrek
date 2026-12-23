@@ -354,7 +354,7 @@ func TestUserHandOverTakesOverPerson(t *testing.T) {
 	if got := p.user(t, pers.Subject); got.ID != dee.ID || !got.LinkOwed ||
 		got.SessionsRevokedAt == nil || !got.SessionsRevokedAt.Equal(revoked) ||
 		got.BannedAt == nil || !got.BannedAt.Equal(banned) || got.BanReason != "spam" ||
-		got.Name != "Dee at kipitid" || got.Visibility != social.VisibilityFriends || got.Language != string(domain.LanguageFrench) {
+		got.Name != "Dee at kipitid" || got.Visibility != social.VisibilityPrivate || got.Language != string(domain.LanguageFrench) {
 		t.Errorf("handed over = %+v", got)
 	}
 

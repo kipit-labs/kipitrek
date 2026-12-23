@@ -102,27 +102,28 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   - **Friend and block buttons** go to kipitid, as the acting user, and the app pulls before answering, so the change shows at
     once; the sync is the only writer of `friendships` and `blocks`. kipitid unreachable is `503` `code: oidc_unavailable`, a
     refusal `502` `code: kipitid_refused`.
-  - **The profile** (name, language, visibility) is edited on kipitid's account page, for every app, and comes only
-    from the sync: Settings link there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404` for an account kipitid signs
-    in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
+  - **The name and language** are edited on kipitid's account page, for every app, and come only from the sync:
+    Settings link there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404`
+    for them on an account kipitid signs in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
     friendship from before, which kipitid doesn't hold (either side can). It can be blocked and block, here alone.
   - **Pictures** are added on kipitid's account page (kipitid 0.10.0, with its S3 storage set) and shown everywhere
     kipitrek shows a person. `users.picture` is only the version; the app fetches the picture from kipitid and serves it
     to the signed-in, whose browser keeps it.
   - **The first sync** pushes the friendships and blocks between accounts already signed in at kipitid, which kipitid merges,
-    and gives them kipitid's profile (a language kipitid has none of stays).
-  - **Taking kipitid's profile never shows old hikes to anyone new.** An account signed in before the first sync, or
-    linked, has a profile of its own until kipitid's replaces it (`profile_owed_at`, also what 1.6.0 left for
-    profiles it couldn't push); the link takes the profile kipitid's sync last pulled, and the next one that comes
-    counts too, for the hikes and tags from before the link only. When kipitid's visibility is wider, the account's hikes, and its part in the hikes it is tagged on,
-    are capped at the account's visibility (`hikes.visibility`, `hike_participants.visibility`), in the same
-    transaction; the same or narrower, nothing is capped. A cap only narrows: a hike shows through each of its people
-    (owner, tagged) as far as both that person's visibility and the cap through them allow, so narrowing at kipitid
-    later narrows the capped hikes too. Hikes from then on are uncapped. What the wider profile shows its new
-    audience: the profile itself and the hikes from then on. The owner of a capped hike lifts its cap on the hike's page;
-    a cap on their tag on someone else's hike stays. A version from before caps (1.6.0 and earlier) ignores them: once they are set, don't roll back.
+    and gives them kipitid's name and language (a language kipitid has none of stays).
+  - **Who sees the hikes** is the same as at kipitid until the person picks something else in Settings, which kipitid
+    isn't told and doesn't change; "Same as kipitid" goes back to following it. `users.visibility` is the one in force,
+    `kipitid_visibility` the last one kipitid gave, and `visibility_from` whose choice it is: `kipitid`, `link` or `app`.
+  - **Taking kipitid's profile never shows hikes to anyone new.** An account signed in before the first sync, or linked,
+    keeps its own visibility when kipitid's is another (`link`): a stricter choice at kipitid applies here too, a wider
+    one never does. A link doesn't bring kipitid's choice by itself: it comes with the person's next change there, or
+    kipitrek's next snapshot, and until then "Same as kipitid" isn't offered. The tags of the user the sync made for that
+    person move to the account capped at what they showed (`hike_participants.visibility`).
+    Before 2.7.0 a link capped each hike instead: those caps stay, and the owner lifts one on the hike's page. Don't roll
+    back to a version before 2.7.0 without its backup: it knows neither blocks nor a visibility picked here, and would
+    show hikes to more people.
     Linking an account from before pushes its friendships too, and takes over the user kipitid's sync made for that
-    person (their profile, friendships, blocks and tags move to the account, theirs winning where accepted, and an admin's
+    person (their name, language, friendships, blocks and tags move to the account, theirs winning where accepted, and an admin's
     ban on them holds). If kipitid can't take
     them, the account stays linked (its password and sessions gone) but no session starts (`503`) until it has: the
     retry, any later sign-in at kipitid, or the next start, pushes the account's friendships as the sync left them, so one removed at
@@ -166,8 +167,8 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   caps stay as they are, so nobody sees a hike they didn't. Pictures are kipitid's: the generated avatars come back.
 
   **Coming back**: set the same `OIDC_*` again and restart. Whoever chose no password or passkey meanwhile signs in at
-  kipitid as before; the others are asked to link their account once. Profiles are kipitid's again, and hikes from before
-  keep to who saw them, as for any profile taken from kipitid. So are friendships: those made meanwhile go to kipitid, and
+  kipitid as before; the others are asked to link their account once. Names and languages are kipitid's again, and hikes
+  keep to who saw them, as for any account linked to kipitid. So are friendships: those made meanwhile go to kipitid, and
   one removed meanwhile comes back if kipitid still has it, showing friends-only hikes again. A ban taken over when leaving
   stays until an admin lifts it here too.
 
@@ -262,7 +263,7 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 
 ### Data
 
-- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned` `sessions_revoked_at`, and `picture`, the version of their picture at kipitid; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `agents` and `agent_tokens` (the AI agents let in; only the SHA-256 of their tokens), `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. Made by goose too: `blocks` (who blocked whom, a row for each way). kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or on hikes from before taking kipitid's profile), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
+- The accounts' tables are the accounts module's, made by goose (`internal/infrastructure/postgres/migrations`; the rest is AutoMigrate): `users` (with a `visibility`: `private`, `friends` or `public`, a `language` (`en`, `fr`, or empty until picked), `email_verified_at`, `banned_at`/`ban_reason`, `kipitid_banned`, `sessions_revoked_at`, `kipitid_visibility` and `visibility_from`, and `picture`, the version of their picture at kipitid; `email` is NULL for a person of kipitid's world not on kipitrek), `identities` (the provider's issuer and subject of each account it signs in), `user_groups` (`admin`), `sessions` (only the SHA-256 of the token is stored; a provider sign-in keeps its ID token, `sid` and `admin`), `passkeys`, the authenticator app's sealed key (`users.totp_secret`) and its recovery codes, `agents` and `agent_tokens` (the AI agents let in; only the SHA-256 of their tokens), `invites`, `password_resets`, `signups` (sign-ups waiting on their email link), `audit_events`. Made by goose too: `blocks` (who blocked whom, a row for each way). kipitrek's own: `hikes` (`visibility` caps how far the hike shows, through its owner and everyone tagged, NULL to follow their profiles; set by the owner, or by a link to kipitid before 2.7.0), `friendships` (one row per pair, accepted or pending), `hike_participants` (friends tagged on a hike, with a `visibility` capping it through them likewise), `hike_labels` (the owner's free-form labels; "labels" because tagging means adding a friend), `kipitid_cursors` (how far the copy of each kipitid's people goes: its `epoch` and `seq`).
 - Upgrading from 1.8.0 moves the accounts into those tables, keeping passwords, admins, bans, kipitid links and owed links, sign-out times and pending reset and invite links (an invite stays an account with a reset link; its 1.8.0 link opens "Choose a new password"); sessions end. Sign-ups 1.8.0 still held for their email link, with nothing of their own, are deleted: the module doesn't check verification, so they would sign in.
 - **Take a backup of the database before upgrading. To roll back, restore that backup: never start 1.8.0 on the migrated database**, which it would corrupt (AutoMigrate re-adds its columns, the kipitid sync makes the people again, and a new admin is promoted). Deploy this upgrade with `strategy: Recreate`, not a rolling update, so no 1.8.0 pod runs on the migrated schema. The migration's goose Down (tested, but no command runs it) would lose sessions, passkeys, authenticator apps and recovery codes, invites made since, the audit log, pending sign-ups, identities past the first of an account, and groups other than `admin`.
 - Avatars are [blobatars](https://github.com/Alain00/blobatar) generated from the user id, or the person's picture at
@@ -300,7 +301,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
 | GET | `/api/auth/oidc/start` | `?next=/page`: sends the browser to the provider to sign in |
 | GET | `/api/auth/oidc/callback` | signs in or makes the account, then lands on `next`; the email of an account made here lands on `/link-account`; a failure on `/login?external_error=<code>`. Refused or expired sign-ins count against the network like failed password sign-ins (then `too_many_attempts`) |
-| PATCH | `/api/me` | `{name}` to set the display name (up to 80 characters, empty clears it), `{visibility}` to set who sees your hikes, `{language}`; `404` for an account kipitid signs in, whose profile is edited at kipitid |
+| PATCH | `/api/me` | `{name}` to set the display name (up to 80 characters, empty clears it), `{visibility}` to set who sees your hikes, null for the same as at kipitid (`404` when it hasn't said yet), `{language}`; name and language are `404` for an account kipitid signs in, edited at kipitid |
 | GET | `/api/me/sessions` | your live sessions (`id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current`), most recently used first |
 | DELETE | `/api/me/sessions/{id}` | sign out one of your other devices; the current session is refused |
 | DELETE | `/api/me/sessions` | sign out every device but this one |

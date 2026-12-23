@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -45,6 +46,19 @@ func (f *fakeUsers) UpdateProfile(_ context.Context, u domain.User) error {
 	return nil
 }
 
+func (f *fakeUsers) ChooseVisibility(_ context.Context, id string, v *social.Visibility) error {
+	u := f.users[id]
+	if v == nil {
+		if u.KipitidVisibility == "" {
+			return domain.ErrNotFound
+		}
+		u.Visibility, u.VisibilityFrom = u.KipitidVisibility, "kipitid"
+		return nil
+	}
+	u.Visibility, u.VisibilityFrom = *v, "app"
+	return nil
+}
+
 func (f *fakeUsers) ListIdentities(_ context.Context, id string) ([]accounts.ExternalIdentity, error) {
 	if f.linked[id] {
 		return []accounts.ExternalIdentity{{UserID: id, Subject: "sub-" + id}}, nil
@@ -53,6 +67,8 @@ func (f *fakeUsers) ListIdentities(_ context.Context, id string) ([]accounts.Ext
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func pick(v social.Visibility) Visibility { return Visibility{Set: true, Pick: &v} }
 
 func TestUpdateName(t *testing.T) {
 	users := newFake("ana")
@@ -79,12 +95,12 @@ func TestUpdateVisibility(t *testing.T) {
 	svc := NewService(users, false)
 	ctx := context.Background()
 
-	u, err := svc.UpdateMe(ctx, *users.users["ana"], Profile{Visibility: ptr(social.VisibilityFriends)})
+	u, err := svc.UpdateMe(ctx, *users.users["ana"], Profile{Visibility: pick(social.VisibilityFriends)})
 	if err != nil || u.Visibility != social.VisibilityFriends || users.users["ana"].Visibility != social.VisibilityFriends {
 		t.Fatalf("user = %+v, %v", u, err)
 	}
 	var ve *domain.ValidationError
-	if _, err := svc.UpdateMe(ctx, u, Profile{Visibility: ptr(social.Visibility("everyone"))}); !errors.As(err, &ve) || ve.Field != "visibility" {
+	if _, err := svc.UpdateMe(ctx, u, Profile{Visibility: pick("everyone")}); !errors.As(err, &ve) || ve.Field != "visibility" {
 		t.Errorf("invalid visibility err = %v", err)
 	}
 }
@@ -106,9 +122,9 @@ func TestUpdateLanguage(t *testing.T) {
 	}
 }
 
-// Connected, the profile of an account kipitid signs in is edited on kipitid's account page and comes only from its
-// sync: changing it here is not found, and leaves it as it is. An account made here keeps its own; disconnected,
-// every account does.
+// Connected, the name and language of an account kipitid signs in are edited on kipitid's account page and come only from
+// its sync: changing them here is not found, and leaves all as it is. The visibility can be picked here, or follow
+// kipitid's again. An account made here keeps its own; disconnected, every account does.
 func TestProfileAtKipitid(t *testing.T) {
 	ctx := context.Background()
 	users := newFake("ana", "local")
@@ -117,9 +133,10 @@ func TestProfileAtKipitid(t *testing.T) {
 	svc := NewService(users, true)
 
 	for name, p := range map[string]Profile{
-		"name":       {Name: ptr("Ana K")},
-		"visibility": {Visibility: ptr(social.VisibilityPublic)},
-		"language":   {Language: ptr("fr")},
+		"name":           {Name: ptr("Ana K")},
+		"language":       {Language: ptr("fr")},
+		"name and more":  {Name: ptr("Ana K"), Visibility: pick(social.VisibilityPublic)},
+		"not synced yet": {Visibility: Visibility{Set: true}},
 	} {
 		if _, err := svc.UpdateMe(ctx, *users.users["ana"], p); !errors.Is(err, domain.ErrNotFound) {
 			t.Errorf("%s: %v", name, err)
@@ -127,6 +144,22 @@ func TestProfileAtKipitid(t *testing.T) {
 	}
 	if u := users.users["ana"]; u.Name != "Ana" || u.Visibility != "" || u.Language != "" {
 		t.Errorf("changed here: %+v", u)
+	}
+	users.users["ana"].KipitidVisibility = social.VisibilityFriends
+	for name, c := range map[string]struct {
+		body, from string
+		want       social.Visibility
+	}{
+		"picked here":     {`{"visibility": "public"}`, "app", social.VisibilityPublic},
+		"same as kipitid": {`{"visibility": null}`, "kipitid", social.VisibilityFriends},
+	} {
+		var p Profile
+		if err := json.Unmarshal([]byte(c.body), &p); err != nil {
+			t.Fatal(err)
+		}
+		if u, err := svc.UpdateMe(ctx, *users.users["ana"], p); err != nil || u.Visibility != c.want || u.VisibilityFrom != c.from {
+			t.Errorf("%s: %+v, %v", name, u, err)
+		}
 	}
 	if u, err := svc.UpdateMe(ctx, *users.users["local"], Profile{Name: ptr("Bo")}); err != nil || u.Name != "Bo" {
 		t.Errorf("an account made here: %+v, %v", u, err)

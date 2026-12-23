@@ -6,8 +6,17 @@ import { api } from './api'
 /** Who can see a user's profile and hikes. */
 export type Visibility = 'private' | 'friends' | 'public'
 
-/** The account of the accounts module, with kipitrek's own setting; picture is the version of their picture (usePicture). */
-export type User = Account & { visibility: Visibility; picture?: string }
+/**
+ * The account of the accounts module, with kipitrek's own setting; picture is the version of their picture (usePicture).
+ * visibilityFrom is whose choice visibility is: kipitid's, kept at the link, or picked here; kipitidVisibility is what
+ * kipitid said last, once it did.
+ */
+export type User = Account & {
+  visibility: Visibility
+  kipitidVisibility?: Visibility
+  visibilityFrom: 'kipitid' | 'link' | 'app'
+  picture?: string
+}
 
 /**
  * The accounts module's state, with kipitrek's: oidc is the provider's issuer, when there is one; kipitid that it is

@@ -70,8 +70,7 @@
       "security": "Sécurité",
       "preferences": "Préférences",
       "account": "Compte"
-    },
-    "visibilityAtKipitid": "Qui voit vos randonnées : se règle aussi sur votre compte {{provider}}."
+    }
   },
   "errors": {
     "duplicate": "Vous avez déjà cette randonnée.",

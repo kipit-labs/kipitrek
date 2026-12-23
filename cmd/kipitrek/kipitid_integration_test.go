@@ -207,9 +207,8 @@ func TestAPIKipitidFirstSyncKeepsRequester(t *testing.T) {
 	}
 }
 
-// Accounts signed in at kipitid before kipitrek pulled from it, or whose profile 1.6.0 still owed kipitid
-// (profile_owed_at), take kipitid's profile at the first sync: their hikes from before keep the visibility they had
-// when kipitid's is wider, so the friendships the same sync brings show them to no one new.
+// Accounts signed in at kipitid before kipitrek pulled from it keep their own visibility at the first sync when kipitid's
+// is wider, so the friendships the same sync brings show their hikes to no one new.
 func TestAPIKipitidFirstSyncKeepsHikes(t *testing.T) {
 	a, k := connected(t)
 	ctx := context.Background()
@@ -223,20 +222,19 @@ func TestAPIKipitidFirstSyncKeepsHikes(t *testing.T) {
 	if err := postgres.NewHikeRepository(a.db).Create(ctx, h); err != nil {
 		t.Fatal(err)
 	}
-	if err := postgres.NewPeople(a.db, k.URL).OweProfiles(ctx); err != nil { // as the start does
-		t.Fatal(err)
-	}
 	a.sync(t)
 
 	bo := a.join(t, k, boAt)
 	var card struct{ Visibility string }
 	bo.do(http.MethodGet, "/api/social/people/"+dee.ID, nil, &card, http.StatusOK)
-	if card.Visibility != "friends" {
-		t.Errorf("Dee's profile is %q, want kipitid's", card.Visibility)
+	if card.Visibility != "private" {
+		t.Errorf("Dee's profile is %q, want her own", card.Visibility)
 	}
-	if list, tracks, feed := seesHikes(bo, dee.ID); len(list)+len(tracks)+len(feed) != 0 {
-		t.Errorf("Bo sees Dee's hikes from before: %v, %v, %v", list, tracks, feed)
+	var page struct{ Hikes []hikeJSON }
+	if bo.do(http.MethodGet, "/api/feed", nil, &page, http.StatusOK); len(page.Hikes) != 0 {
+		t.Errorf("Bo is fed Dee's hikes: %+v", page.Hikes)
 	}
+	bo.do(http.MethodGet, "/api/users/"+dee.ID+"/hikes", nil, nil, http.StatusNotFound)
 	bo.do(http.MethodGet, "/api/hikes/"+h.ID.String(), nil, nil, http.StatusNotFound)
 }
 
@@ -383,13 +381,14 @@ func TestAPIKipitidDeletedInSnapshot(t *testing.T) {
 	bo.do(http.MethodGet, "/api/me", nil, nil, http.StatusOK)
 }
 
-// The profile is kipitid's, edited on its account page: kipitrek has no profile settings for it (404), and a change
-// made at kipitid comes with the next pull.
+// The name and language are kipitid's, edited on its account page: kipitrek has no settings for them (404), and a change
+// made at kipitid comes with the next pull. The visibility follows kipitid's until one is picked here, which kipitid isn't
+// told and doesn't change, and follows it again when asked.
 func TestAPIKipitidProfile(t *testing.T) {
 	a, k := connected(t)
 	anaAt := person(k, "Ana")
 	ana := a.join(t, k, anaAt)
-	for _, change := range []map[string]string{{"name": "Ana K"}, {"visibility": "public"}, {"language": "fr"}} {
+	for _, change := range []map[string]string{{"name": "Ana K"}, {"name": "Ana K", "visibility": "public"}, {"language": "fr"}} {
 		if code := ana.errorCode(http.MethodPatch, "/api/me", change, http.StatusNotFound); code != "not_found" {
 			t.Errorf("%v: %q", change, code)
 		}
@@ -398,14 +397,38 @@ func TestAPIKipitidProfile(t *testing.T) {
 		t.Errorf("kipitid has %+v", u)
 	}
 	// An account made here and not linked keeps its own.
-	a.signUp(t).do(http.MethodPatch, "/api/me", map[string]string{"name": "Bo"}, nil, http.StatusOK)
+	bo := a.signUp(t)
+	bo.do(http.MethodPatch, "/api/me", map[string]string{"name": "Bo"}, nil, http.StatusOK)
+	bo.do(http.MethodPatch, "/api/me", map[string]any{"visibility": nil}, nil, http.StatusNotFound)
 
 	anaAt.Name, anaAt.Visibility = "Ana at kipitid", social.VisibilityPrivate
 	k.SetUser(anaAt)
 	a.sync(t)
-	if me := ana.me(); me.Name != "Ana at kipitid" || me.Visibility != social.VisibilityPrivate {
-		t.Errorf("after kipitid's change: %+v", me)
+	check := func(when string, v, kipitids social.Visibility, from string) {
+		t.Helper()
+		if me := ana.me(); me.Name != "Ana at kipitid" || me.Visibility != v || me.KipitidVisibility != kipitids || me.VisibilityFrom != from {
+			t.Errorf("%s: %+v", when, me)
+		}
 	}
+	check("after kipitid's change", social.VisibilityPrivate, social.VisibilityPrivate, "kipitid")
+
+	var me domain.User
+	ana.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "private"}, &me, http.StatusOK)
+	if me.VisibilityFrom != "app" {
+		t.Errorf("the answer to picking the one in force: %+v", me)
+	}
+	anaAt.Visibility = social.VisibilityPublic
+	k.SetUser(anaAt)
+	a.sync(t)
+	check("picked here, then wider at kipitid", social.VisibilityPrivate, social.VisibilityPublic, "app")
+	ana.errorCode(http.MethodPatch, "/api/me", map[string]string{"visibility": "everyone"}, http.StatusBadRequest)
+	ana.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "friends"}, nil, http.StatusOK)
+	check("friends here", social.VisibilityFriends, social.VisibilityPublic, "app")
+	if u, _ := k.User(anaAt.Subject); u.Visibility != social.VisibilityPublic {
+		t.Errorf("kipitid was told: %+v", u)
+	}
+	ana.do(http.MethodPatch, "/api/me", map[string]any{"visibility": nil}, nil, http.StatusOK)
+	check("same as kipitid", social.VisibilityPublic, social.VisibilityPublic, "kipitid")
 }
 
 // Connected, deleting the account leaves kipitrek only: the hikes go, the person stays, with their friends, as

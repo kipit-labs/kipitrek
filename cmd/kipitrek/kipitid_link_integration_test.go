@@ -93,8 +93,8 @@ func TestAPIKipitidLink(t *testing.T) {
 	}
 	again.visit(kipitid.StartPath)
 	profile := again.me()
-	// Her profile is kipitid's from the link on: kipitrek sends none.
-	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityFriends || profile.Visibility != social.VisibilityFriends {
+	// Neither tells the other who sees her hikes: she keeps what she had on each.
+	if u, _ := k.User(deeAt.Subject); u.Visibility != social.VisibilityFriends || profile.Visibility != social.VisibilityPrivate {
 		t.Errorf("kipitid has %+v, kipitrek %+v", u, profile)
 	}
 }
@@ -248,8 +248,8 @@ func seesHikes(viewer *client, userID string) (list, tracks, feed []string) {
 	return list, tracks, feed
 }
 
-// Dee's account here is private; at kipitid she shows to her friends, Bo among them. Linking gives her kipitid's
-// profile, and her hikes from before stay private: Bo sees none of them, only those she uploads from then on.
+// Dee's account here is private; at kipitid she shows to her friends, Bo among them. Linked, she stays private here: Bo
+// sees none of her hikes until she asks for the same as kipitid.
 func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 	a, k := connected(t)
 	boAt := person(k, "Bo")
@@ -268,27 +268,27 @@ func TestAPIKipitidLinkKeepsHikes(t *testing.T) {
 		t.Fatalf("Dee landed on %s", at)
 	}
 	b.do(http.MethodPost, kipitid.LinkPath, map[string]string{"password": password}, nil, http.StatusOK)
-	if me := b.me(); me.ID != dee.id || me.Visibility != social.VisibilityFriends {
+	if me := b.me(); me.ID != dee.id || me.Visibility != social.VisibilityPrivate {
 		t.Fatalf("linked as %+v", me)
 	}
 
-	if list, tracks, feed := seesHikes(bo, dee.id); len(list)+len(tracks)+len(feed) != 0 {
-		t.Errorf("Bo sees Dee's hikes from before: %v, %v, %v", list, tracks, feed)
+	k.SetUser(deeAt) // her next change there: the link alone brings none
+	a.sync(t)
+	if me := b.me(); me.Visibility != social.VisibilityPrivate || me.KipitidVisibility != social.VisibilityFriends || me.VisibilityFrom != "link" {
+		t.Errorf("synced: %+v", me)
 	}
+	bo.do(http.MethodGet, "/api/users/"+dee.id+"/hikes", nil, nil, http.StatusNotFound)
 	bo.do(http.MethodGet, "/api/hikes/"+old.ID, nil, nil, http.StatusNotFound)
 	bo.do(http.MethodPut, "/api/hikes/"+old.ID+"/kudos", nil, nil, http.StatusNotFound)
 
-	added := b.upload("garmin_ext.gpx", "")
-	if list, tracks, feed := seesHikes(bo, dee.id); !slices.Equal(list, []string{added.ID}) ||
-		!slices.Equal(tracks, []string{added.ID}) || !slices.Equal(feed, []string{added.ID}) {
-		t.Errorf("Bo sees %v, %v, %v; want only %s", list, tracks, feed, added.ID)
-	}
-	if list, tracks, _ := seesHikes(b, dee.id); len(list) != 2 || len(tracks) != 2 {
-		t.Errorf("Dee sees %v, %v of her own", list, tracks)
+	b.do(http.MethodPatch, "/api/me", map[string]any{"visibility": nil}, nil, http.StatusOK)
+	if list, tracks, feed := seesHikes(bo, dee.id); !slices.Equal(list, []string{old.ID}) ||
+		!slices.Equal(tracks, []string{old.ID}) || !slices.Equal(feed, []string{old.ID}) {
+		t.Errorf("Bo sees %v, %v, %v; want %s", list, tracks, feed, old.ID)
 	}
 }
 
-// A hike kept at a link only narrows who sees it. Dee shows to her friends here and to everyone at kipitid, and
+// A visibility kept at a link only narrows. Dee shows to her friends here and to everyone at kipitid, and
 // tagged Bo, who is private, on a hike before linking: it stays her friends' through her (Cy's), and Bo's tag shows
 // it to no friend of his (Vi). When she narrows to private at kipitid later, her friends lose it too.
 func TestAPIKipitidKeptHikesOnlyNarrow(t *testing.T) {
@@ -308,7 +308,10 @@ func TestAPIKipitidKeptHikesOnlyNarrow(t *testing.T) {
 	bo, cy, vi := a.join(t, k, boAt), a.join(t, k, cyAt), a.join(t, k, viAt)
 
 	dee := a.signUp(t)
-	dee.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "friends"}, nil, http.StatusOK)
+	// As picked before 2.7.0, which didn't keep whose choice it was.
+	if err := a.db.Exec("UPDATE users SET visibility = 'friends' WHERE id = ?", dee.id).Error; err != nil {
+		t.Fatal(err)
+	}
 	friends := postgres.NewFriendshipRepository(a.db)
 	if err := friends.CreateFriendship(ctx, social.Friendship{RequesterID: dee.id, AddresseeID: bo.id, CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)

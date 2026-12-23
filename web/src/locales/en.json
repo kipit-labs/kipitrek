@@ -69,8 +69,7 @@
       "security": "Security",
       "preferences": "Preferences",
       "account": "Account"
-    },
-    "visibilityAtKipitid": "Who sees your hikes: set on your {{provider}} account too."
+    }
   },
   "errors": {
     "duplicate": "You already have this hike.",

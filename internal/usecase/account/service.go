@@ -4,6 +4,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -14,8 +15,9 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/domain"
 )
 
-// Service edits the signed-in user's profile. Connected to kipitid, a linked account's profile (name, language,
-// visibility) is kipitid's: edited on its account page, for every app, and written here only by its sync.
+// Service edits the signed-in user's profile. Connected to kipitid, a linked account's name and language are
+// kipitid's: edited on its account page, for every app, and written here only by its sync. Its visibility follows
+// kipitid's until one is picked here.
 type Service struct {
 	users     domain.AccountRepository
 	connected bool
@@ -32,17 +34,28 @@ func (s *Service) Get(ctx context.Context, id string) (domain.User, error) {
 
 // Profile is a change to the signed-in user's profile; nil fields stay.
 type Profile struct {
-	Name       *string            `json:"name"`
-	Language   *string            `json:"language"`
-	Visibility *social.Visibility `json:"visibility"`
+	Name       *string    `json:"name"`
+	Language   *string    `json:"language"`
+	Visibility Visibility `json:"visibility"`
 }
 
-// UpdateMe changes me's profile: ErrNotFound when it is kipitid's, as if there were none here to change.
+// Visibility is the one picked here, or null for the same as kipitid; Set when the change has either.
+type Visibility struct {
+	Set  bool
+	Pick *social.Visibility
+}
+
+func (v *Visibility) UnmarshalJSON(b []byte) error {
+	v.Set = true
+	return json.Unmarshal(b, &v.Pick)
+}
+
+// UpdateMe changes me's profile: ErrNotFound for what is kipitid's, as if there were none here to change.
 func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (domain.User, error) {
 	if err := p.apply(&me); err != nil {
 		return domain.User{}, err
 	}
-	if s.connected {
+	if s.connected && (p.Name != nil || p.Language != nil) {
 		ids, err := s.users.ListIdentities(ctx, me.ID)
 		if err != nil {
 			return domain.User{}, err
@@ -52,7 +65,17 @@ func (s *Service) UpdateMe(ctx context.Context, me domain.User, p Profile) (doma
 			return domain.User{}, domain.ErrNotFound
 		}
 	}
-	return me, s.users.UpdateProfile(ctx, me)
+	if p.Visibility.Set {
+		if err := s.users.ChooseVisibility(ctx, me.ID, p.Visibility.Pick); err != nil {
+			return domain.User{}, err
+		}
+	}
+	if p.Name != nil || p.Language != nil {
+		if err := s.users.UpdateProfile(ctx, me); err != nil {
+			return domain.User{}, err
+		}
+	}
+	return s.users.GetUser(ctx, me.ID)
 }
 
 func (p Profile) apply(me *domain.User) error {
@@ -68,11 +91,8 @@ func (p Profile) apply(me *domain.User) error {
 		}
 		me.Language = *p.Language
 	}
-	if p.Visibility != nil {
-		if !p.Visibility.Valid() {
-			return &domain.ValidationError{Field: "visibility", Message: "must be private, friends or public", Code: "invalid_visibility"}
-		}
-		me.Visibility = *p.Visibility
+	if v := p.Visibility.Pick; v != nil && !v.Valid() {
+		return &domain.ValidationError{Field: "visibility", Message: "must be private, friends or public", Code: "invalid_visibility"}
 	}
 	return nil
 }

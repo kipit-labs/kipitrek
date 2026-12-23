@@ -162,7 +162,9 @@ func newLeaving(t *testing.T) *leaving {
 	}
 	l.app.sync(t)
 	ana, bo, eve, oz := l.at("ana", true), l.at("bo", false), l.at("eve", false), l.at("oz", true)
-	fay = l.link("fay", "")
+	fay = l.link("fay", "") // private on kipitrek: she shows to everyone from here on, but for that hike
+	fay.do(http.MethodPatch, "/api/me", map[string]string{"visibility": "public"}, nil, http.StatusOK)
+	fay.do(http.MethodPatch, "/api/hikes/"+l.hikes["fay before"], map[string]string{"visibility": "private"}, nil, http.StatusOK)
 	for _, f := range []struct {
 		from, to string
 		accepted bool
@@ -195,9 +197,6 @@ func (l *leaving) connect() {
 	l.t.Helper()
 	l.app = serve(l.t, l.db, withOIDC(l.k.Provider, false))
 	l.k.PokeURL = l.app.url + kipitid.PokePath
-	if err := l.app.app.people.OweProfiles(l.t.Context()); err != nil { // as the start does
-		l.t.Fatal(err)
-	}
 }
 
 // leave is the command, with kipitid's address in the settings.
@@ -307,7 +306,7 @@ func TestAPILeaveKipitid(t *testing.T) {
 	if got := edited(after["identities"], `"left:`, `"`); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const signIn = `"(banned_at|kipitid_banned|profile_owed_at|import_owed_at)": [^,}]*`
+	const signIn = `"(banned_at|kipitid_banned|kipitid_visibility|import_owed_at)": [^,}]*`
 	if got, was := edited(after["users"], signIn, ""), edited(before["users"], signIn, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
 	}
@@ -449,8 +448,8 @@ func (l *leaving) back(secret string) {
 	}
 	same("linked again")
 	bo, err := postgres.NewAccounts(l.db).GetUser(t.Context(), l.ids["bo"])
-	if err != nil || bo.Name != "bo" || bo.Visibility != social.VisibilityPublic {
-		t.Errorf("bo's profile isn't kipitid's again: %+v, %v", bo, err)
+	if err != nil || bo.Name != "bo" || bo.Visibility != social.VisibilityPrivate {
+		t.Errorf("bo's name isn't kipitid's again, or his hikes show to more: %+v, %v", bo, err)
 	}
 }
 

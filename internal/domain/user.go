@@ -34,6 +34,11 @@ type User struct {
 	accounts.Account
 	// Visibility is who sees the user's profile and hikes.
 	Visibility social.Visibility `json:"visibility"`
+	// KipitidVisibility is what they set at kipitid, "" until its first sync after the account is linked.
+	KipitidVisibility social.Visibility `json:"kipitidVisibility,omitempty"`
+	// VisibilityFrom is whose choice Visibility is: "kipitid", followed; "link", kept when the account was linked, which
+	// kipitid's can only make stricter; "app", picked here, whatever kipitid says.
+	VisibilityFrom string `json:"visibilityFrom"`
 	// Picture is the version of their picture at kipitid, which keeps it, "" without one (social.Person.Picture).
 	Picture string `json:"picture,omitempty"`
 	// KipitidBanned is set while kipitid bans the person, and SessionsRevokedAt is their last sign-out everywhere
@@ -48,8 +53,11 @@ func (u *User) Joined() bool { return u.Email != "" }
 
 // UserRepository keeps what is kipitrek's own of the accounts; the rest is the accounts module's Repo.
 type UserRepository interface {
-	// UpdateProfile saves u's name, language and visibility.
+	// UpdateProfile saves u's name and language.
 	UpdateProfile(ctx context.Context, u User) error
+	// ChooseVisibility makes v the user's choice here, nil to follow kipitid's: ErrNotFound while its first sync is
+	// awaited, or without kipitid.
+	ChooseVisibility(ctx context.Context, userID string, v *social.Visibility) error
 	// ListIdentities are the user's identities at the sign-in provider.
 	ListIdentities(ctx context.Context, userID string) ([]accounts.ExternalIdentity, error)
 }

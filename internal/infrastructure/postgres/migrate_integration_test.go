@@ -92,8 +92,8 @@ func TestMigrateFrom18(t *testing.T) {
 	checkOwnRows(t, db)
 	// AutoMigrate, after goose, leaves the accounts' tables as goose made them.
 	if got, want := columns(t, db, "users"), []string{"ban_reason", "banned_at", "created_at", "email", "email_verified_at",
-		"id", "import_owed_at", "kipitid_banned", "language", "name", "password_hash", "picture", "profile_owed_at", "sessions_revoked_at",
-		"totp_secret", "totp_step", "username", "visibility"}; !slices.Equal(got, want) {
+		"id", "import_owed_at", "kipitid_banned", "kipitid_visibility", "language", "name", "password_hash", "picture", "profile_owed_at",
+		"sessions_revoked_at", "totp_secret", "totp_step", "username", "visibility", "visibility_from"}; !slices.Equal(got, want) {
 		t.Errorf("users columns = %v", got)
 	}
 
