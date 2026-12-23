@@ -49,6 +49,7 @@ import { StatsPage } from '@/features/stats/StatsPage'
 import { isLanguage, setLanguage } from '@/i18n'
 import { ApiError, fetcher } from '@/lib/api'
 import { movedLink, useAuthState, useMe } from '@/lib/auth'
+import { usePageScroll } from '@/lib/usePageScroll'
 
 // A request answering that the session is gone re-reads the sign-in state, which shows the sign-in; an admin request
 // asking for a fresh second factor turns the admin pages to asking for one. Each mutation shows its own error.
@@ -117,6 +118,7 @@ function AppRoutes() {
   const { pathname, search } = useLocation()
   // Here rather than in a layout: a hike opened from a list is under another one, mounted anew.
   usePageFocus(pathname)
+  usePageScroll()
   usePageTitle(useTitle(pathname))
   const moved = movedLink(pathname, search)
   if (moved) return <Navigate to={moved} replace />

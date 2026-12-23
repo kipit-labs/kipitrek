@@ -35,7 +35,7 @@ export function UserProfilePage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader crumbs={[{ label: name ?? t('nav.profile') }]} />
-      <div className="flex-1 overflow-y-auto">
+      <div data-page-scroll className="flex-1 overflow-y-auto">
         {notFound ? (
           <EmptyState icon={<Lock />} title={t('profile.notFound')}>
             {t('profile.notFoundDescription')}

@@ -116,7 +116,8 @@ export function CalendarPage() {
       </div>
 
       {/* Phones get a compact grid with the month's hikes listed below it; wider screens a full-height grid. */}
-      <div className="flex-1 overflow-y-auto">
+      {/* No scroll anchoring: the browser would follow a day that both months show to its new row. */}
+      <div data-page-scroll className="flex-1 overflow-y-auto [overflow-anchor:none]">
         <div className="grid grid-cols-7 sm:h-full sm:auto-rows-fr">
           {days.map((day) => {
             const key = dayKey(day)

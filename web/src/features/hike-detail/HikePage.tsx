@@ -85,7 +85,7 @@ export function HikePage() {
 
   return (
     // The layout fixes the page height, so the page scrolls itself and the header sticks to its top.
-    <div className="bg-muted/30 h-full overflow-y-auto">
+    <div data-page-scroll className="bg-muted/30 h-full overflow-y-auto">
       <PageHeader
         crumbs={[
           // Your hikes live in the list; anyone else's on its owner's profile.

@@ -115,7 +115,7 @@ export function StatsPage() {
         )}
       </PageHeader>
 
-      <main className="flex-1 overflow-y-auto">
+      <main data-page-scroll className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-4 p-4">
           {hikes.isLoading ? (
             <Skeleton className="h-24 w-full" />
