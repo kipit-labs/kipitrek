@@ -591,6 +591,8 @@
     "discardBody": "La trace enregistrée jusqu'ici sera perdue.",
     "defaultName": "Rando du {{date}}",
     "saveFailed": "Impossible d'enregistrer la rando. La trace reste sur ce téléphone : réessayez une fois connecté.",
+    "storageFailed": "L'enregistrement ne peut pas être gardé sur cet appareil. Il continue, mais fermer ou recharger l'app le perdrait : libérez de la place, ou mettez en pause et enregistrez la rando.",
+    "elsewhere": "L'enregistrement est ouvert dans un autre onglet. Revenez à cet onglet, ou fermez-le pour continuer ici.",
     "screenOn": "L'écran reste allumé pendant l'enregistrement. Le verrouiller ou quitter l'app coupe le GPS.",
     "follow": "Suivre ma position",
     "time": "Durée",
