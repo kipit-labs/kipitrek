@@ -25,6 +25,7 @@ import { UploadDialog } from '@/features/hikes/UploadDialog'
 import { useAuthState } from '@/lib/auth'
 import { useRecord } from '@/features/record/store'
 import { useGps } from '@/features/record/useGps'
+import { useStorageAlert } from '@/features/record/useStorageAlert'
 
 import { LogoMark } from './Logo'
 
@@ -56,6 +57,7 @@ export function AppLayout() {
   const status = useRecord((s) => s.status)
   // Here rather than on the record page, so browsing the app doesn't stop a recording.
   useGps(status === 'recording' || pathname === '/record')
+  useStorageAlert(pathname === '/record')
   return (
     <SidebarProvider>
       <Sidebar variant="inset">

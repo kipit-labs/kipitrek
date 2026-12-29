@@ -43,6 +43,7 @@ export function RecordPage() {
   const segments = useRecord((s) => s.segments)
   const here = useRecord((s) => s.here)
   const plannedId = useRecord((s) => s.plannedId)
+  const storageFailed = useRecord((s) => s.storageFailed)
   const plan = useProfile(plannedId ?? '', plannedId !== null).data
   const planned = useHikes().data?.find((h) => h.id === plannedId)
   const planName = planned?.name
@@ -87,6 +88,11 @@ export function RecordPage() {
         <RecordStats walked={walked} />
         {plan && <RoutePanel profile={plan} estimatedS={estimate.durationS(planned ?? plan.summary)} progress={progress} walked={walked} />}
         <GpsStatus />
+        {storageFailed && (
+          <p role="alert" className="text-destructive text-center text-sm">
+            {t('record.storageFailed')}
+          </p>
+        )}
         <RecordButtons />
         {status !== 'idle' && <p className="text-muted-foreground text-center text-xs">{t('record.screenOn')}</p>}
       </div>
@@ -176,7 +182,7 @@ function GpsStatus() {
 function RecordButtons() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { status, segments, startedAt, plannedId, start, pause, resume, reset } = useRecord()
+  const { ready, elsewhere, status, segments, startedAt, plannedId, start, pause, resume, reset } = useRecord()
   const upload = useUploadHikes()
   const markDone = useMarkHikeDone()
   const saving = upload.isPending || markDone.isPending
@@ -217,9 +223,16 @@ function RecordButtons() {
     )
   }
 
+  if (elsewhere) {
+    return (
+      <p role="status" className="text-center text-sm">
+        {t('record.elsewhere')}
+      </p>
+    )
+  }
   if (status === 'idle') {
     return (
-      <Button size="lg" className="w-full" onClick={start}>
+      <Button size="lg" className="w-full" onClick={start} disabled={!ready}>
         <Play />
         {t('record.start')}
       </Button>

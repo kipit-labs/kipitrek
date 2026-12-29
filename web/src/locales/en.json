@@ -571,6 +571,8 @@
     "discardBody": "The track recorded so far will be lost.",
     "defaultName": "Hike on {{date}}",
     "saveFailed": "Couldn't save the hike. The track stays on this phone: try again once you're online.",
+    "storageFailed": "The recording can't be kept on this device. It goes on, but closing or reloading the app would lose it: free up some space, or pause and save the hike.",
+    "elsewhere": "The recording is open in another tab. Go back to that tab, or close it to go on here.",
     "screenOn": "The screen stays on while recording. Locking it or leaving the app stops the GPS.",
     "follow": "Follow my position",
     "time": "Time",
