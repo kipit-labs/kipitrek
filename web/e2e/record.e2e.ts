@@ -142,6 +142,32 @@ test('an older recording waits in localStorage for the one under way to end', as
   await distance(page, '222 m')
 })
 
+test('discarding a hike leaves another one the browser has', async ({ page, context, account: _ }) => {
+  await page.goto('/record')
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await walk(page, context, 1)
+  await expect.poll(() => count(page, 'points')).toBe(1)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('recording')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['recordings', 'points'], 'readwrite')
+          tx.objectStore('recordings').put({ startedAt: 1000, status: 'paused', plannedId: null, starts: [0] })
+          for (const i of [0, 1, 2]) tx.objectStore('points').put({ lat: 45 + i / 1000, lon: 6.8, ele: null, t: 1000 + i }, [1000, i])
+          tx.oncomplete = () => resolve()
+        }
+      }),
+  )
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
+  await expect.poll(() => count(page, 'recordings')).toBe(1)
+  expect(await count(page, 'points')).toBe(3)
+  await page.reload()
+  await distance(page, '222 m')
+})
+
 test('a full device is said at once, and what it refused is kept once it can be', async ({ page, context, account: _, phone }) => {
   await page.goto('/record')
   await page.getByRole('button', { name: 'Start recording' }).click()
