@@ -106,8 +106,12 @@ export function append({ startedAt, status, plannedId, segments }: Recording, fr
 
 export function remove(startedAt: number): Promise<void> {
   return run('readwrite', (tx) => {
-    tx.objectStore('recordings').delete(startedAt)
-    tx.objectStore('points').delete(pointsOf(startedAt))
+    const recordings = tx.objectStore('recordings')
+    const points = tx.objectStore('points')
+    recordings.delete(startedAt)
+    // WebKit takes seconds to delete the points of a long hike one by one: all at once when no other hike has any.
+    const left = recordings.count()
+    left.onsuccess = () => void (left.result === 0 ? points.clear() : points.delete(pointsOf(startedAt)))
     return nothing
   })
 }
