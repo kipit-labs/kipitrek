@@ -1,7 +1,7 @@
-import { Blobatar } from '@blobatar/react'
 import { useMemo, type ReactNode } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 
+import { Critter } from '@kipit-labs/kipitidy/critter'
 import i18n, { type Language } from '@/i18n'
 import { languageOptions } from '@/i18n/languages'
 import { LogoMark } from '@/features/layout/Logo'
@@ -283,8 +283,8 @@ function Together() {
           </figcaption>
           <ul className="flex -space-x-3">
             {friends.map((f) => (
-              <li key={f.id} className="bg-paper ring-paper-2 size-12 overflow-hidden rounded-full ring-4">
-                <Blobatar name={f.id} title={f.name} className="size-full" />
+              <li key={f.id} className="bg-paper ring-paper-2 size-12 overflow-hidden rounded-[27%] ring-4">
+                <Critter id={f.id} title={f.name} />
               </li>
             ))}
           </ul>

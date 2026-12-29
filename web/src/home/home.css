@@ -1,6 +1,7 @@
 /* Standalone stylesheet for the prerendered home page: it only scans the
    home sources so it doesn't ship the app's utilities. */
 @import "tailwindcss" source(none);
+@import "@kipit-labs/kipitidy/critter.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/bricolage-grotesque";
 @source "./";
