@@ -1,4 +1,4 @@
-import { Plus, Save, Undo2 } from 'lucide-react'
+import { Plus, Save, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -21,27 +21,18 @@ import { distanceM, toGpx } from '@/features/record/track'
 import { codeMessage, errorMessage } from '@/lib/errors'
 import { formatDistance, formatDuration, formatElevation } from '@/lib/format'
 
-import { joinLegs, type Leg, type Waypoint } from './route'
+import { joinLegs, type Leg } from './route'
+import { usePlan } from './store'
 import { useLegs } from './useLegs'
 
-/**
- * Draws a route on the map, along paths or straight, and saves it as a planned hike.
- * shortcut: the route being drawn is only in memory, keep it in storage if people lose theirs by leaving the page.
- */
+/** Draws a route on the map, along paths or straight, and saves it as a planned hike. */
 export function PlanPage() {
   const { t } = useTranslation()
-  const [history, setHistory] = useState<Waypoint[][]>([[]])
+  const { history, change, add, undo } = usePlan()
   const [straight, setStraight] = useState(false)
-  const nextId = useRef(1)
   const waypoints = history[history.length - 1]
   const legs = useLegs(waypoints)
   const hikes = useHikes()
-
-  const change = (to: (points: Waypoint[]) => Waypoint[]) => setHistory((h) => [...h, to(h[h.length - 1])])
-  const add = (lon: number, lat: number) => {
-    const id = nextId.current++
-    change((ps) => [...ps, { id, lon, lat, straight }])
-  }
 
   return (
     <>
@@ -50,17 +41,19 @@ export function PlanPage() {
         <NotificationBell className="bg-background shadow-sm" variant="outline" />
       </div>
       <h1 className="sr-only">{t('plan.title')}</h1>
-      {/* Opens where you hike, so once that is known. */}
+      {/* Opens on the route being drawn, else where you hike, so once that is known. */}
       {!hikes.isPending && (
         <LayeredMap
           center={[2.35, 46.6]}
           zoom={5}
-          bounds={unionBounds((hikes.data ?? []).map((h) => h.bounds)) ?? undefined}
+          bounds={
+            unionBounds(waypoints.map((p) => [p.lon, p.lat, p.lon, p.lat])) ?? unionBounds((hikes.data ?? []).map((h) => h.bounds)) ?? undefined
+          }
           fitBoundsOptions={{ padding: 64, maxZoom: 15 }}
           className="size-full"
         >
           <MapControls position="top-right" className="top-12" showZoom showLocate />
-          <AddPoints onAdd={add} />
+          <AddPoints onAdd={(lon, lat) => add({ lon, lat, straight })} />
           {legs.map(({ leg, rough }, i) => (
             <MapRoute
               key={waypoints[i + 1].id}
@@ -106,10 +99,15 @@ export function PlanPage() {
             <SegmentedItem value="paths">{t('plan.paths')}</SegmentedItem>
             <SegmentedItem value="straight">{t('plan.straight')}</SegmentedItem>
           </Segmented>
-          <Button variant="outline" size="sm" disabled={history.length === 1} onClick={() => setHistory((h) => h.slice(0, -1))}>
-            <Undo2 />
-            {t('plan.undo')}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="icon-sm" disabled={waypoints.length === 0} aria-label={t('plan.clear')} title={t('plan.clear')} onClick={() => change(() => [])}>
+              <Trash2 />
+            </Button>
+            <Button variant="outline" size="sm" disabled={history.length === 1} onClick={undo}>
+              <Undo2 />
+              {t('plan.undo')}
+            </Button>
+          </div>
         </div>
         {waypoints.length < 2 ? (
           <p className="text-muted-foreground py-2 text-center text-sm">{t(waypoints.length === 0 ? 'plan.start' : 'plan.next')}</p>
@@ -220,8 +218,10 @@ function SaveForm({ route, disabled }: { route: Leg; disabled: boolean }) {
       { files: [new File([gpx], 'route.gpx', { type: 'application/gpx+xml' })], planned: true, force: true }, // drawn on purpose, even if there is one like it
       {
         onSuccess: ([result]) => {
-          if (result?.hike) navigate(`/hikes/${result.hike.id}`)
-          else failed(codeMessage(result?.code, result?.params, t('plan.saveFailed')))
+          if (result?.hike) {
+            usePlan.getState().reset()
+            navigate(`/hikes/${result.hike.id}`)
+          } else failed(codeMessage(result?.code, result?.params, t('plan.saveFailed')))
         },
         onError: (err) => failed(errorMessage(err, t('plan.saveFailed'))),
       },

@@ -63,6 +63,45 @@ test('draw a route along paths and save it as a planned hike', async ({ page, ac
   await expect(page.locator('dl').first()).toContainText('+100 m')
 })
 
+test('the route being drawn is kept until it is saved, cleared or signed out from', async ({ page, account: _, phone }) => {
+  await importGPX(page, 'track.gpx')
+  await page.goto('/plan')
+  await firstClick(page, 1, 0.55, 0.2)
+  await clickMap(page, 0.7, 0.3)
+  await expect(point(page, 2)).toBeVisible()
+
+  // Another page, then a reload.
+  await openNav(page, phone)
+  await page.getByRole('link', { name: 'Hikes', exact: true }).click()
+  await expect(page).toHaveURL(/\/hikes/)
+  await page.goto('/plan')
+  await expect(point(page, 2)).toBeVisible()
+  await page.reload()
+  await expect(point(page, 2)).toBeVisible()
+  await expect(page.locator('dl')).toContainText('D+100 m')
+
+  // Cleared by mistake, it comes back; a new point after a reload is one more, not one of those there.
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.getByText('Click the map where the route starts.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Clear' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await firstClick(page, 3, 0.5, 0.35)
+  await expect(page.getByRole('button', { name: /^Remove point/ })).toHaveCount(3)
+
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Planned route' })).toBeVisible()
+  await page.goto('/plan')
+  await expect(page.getByText('Click the map where the route starts.')).toBeVisible()
+
+  // Signed out, nothing is left for the next account on this browser.
+  await firstClick(page, 1, 0.55, 0.2)
+  expect(await page.evaluate(() => localStorage.getItem('plan'))).toContain('"lon"')
+  await page.request.post('/api/auth/logout')
+  await page.goto('/login')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('plan'))).not.toContain('"lon"')
+})
+
 test('a way the router cannot find is said, and not saved', async ({ page, account: _ }) => {
   // The fake router (router.mjs) knows no path this far south.
   const south = '<gpx version="1.1" creator="e2e"><trk><name>South</name><trkseg><trkpt lat="43" lon="6"/><trkpt lat="43.02" lon="6.02"/></trkseg></trk></gpx>'

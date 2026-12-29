@@ -42,6 +42,7 @@ import { AppLayout } from '@/features/layout/AppLayout'
 import { GuestLayout } from '@/features/layout/GuestLayout'
 import { Logo } from '@/features/layout/Logo'
 import { PlanPage } from '@/features/plan/PlanPage'
+import { usePlan } from '@/features/plan/store'
 import { FriendsPage } from '@/features/social/FriendsPage'
 import { RecordPage } from '@/features/record/RecordPage'
 import { UserProfilePage } from '@/features/social/UserProfilePage'
@@ -212,13 +213,15 @@ function AuthHeader() {
   )
 }
 
-/** What follows the session: the account's language, and once signed out, the API answers kept offline go. */
+/** What follows the session: the account's language, and once signed out, the API answers kept offline and the route being drawn go. */
 function Session() {
   useAccountLanguage()
   const signedOut = useMe().data === null
   useEffect(() => {
     // The service worker keeps API answers for offline use; they were the last account's.
-    if (signedOut) void globalThis.caches?.delete('api')
+    if (!signedOut) return
+    void globalThis.caches?.delete('api')
+    usePlan.getState().reset()
   }, [signedOut])
   return null
 }
