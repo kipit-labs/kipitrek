@@ -35,6 +35,7 @@ test('a hike too long for localStorage is still there after a reload', async ({ 
   await walk(page, context, 2)
   await walk(page, context, 3)
   await distance(page, '222 m')
+  await expect.poll(() => count(page, 'points')).toBe(3)
   await page.reload()
   await distance(page, '222 m')
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
@@ -86,13 +87,14 @@ const alert = (page: Page) => page.getByRole('alert').filter({ hasText: "The rec
 
 test('a hike being recorded when the app updates carries over from localStorage', async ({ page, context, account: _ }) => {
   await page.goto('/manifest.json') // the app's storage, without the app to read it yet
-  await context.setGeolocation({ latitude: 45.903, longitude: 6.8 })
+  await context.setGeolocation({ latitude: 45.903, longitude: 6.8, accuracy: 100 }) // too vague to be recorded
   await setOld(page, oldRecording(4))
   await page.goto('/record')
   await distance(page, '334 m')
   await expect.poll(() => page.evaluate(() => localStorage.getItem('recording'))).toBeNull()
   await walk(page, context, 4)
   await distance(page, '445 m')
+  await expect.poll(() => count(page, 'points')).toBe(5)
   await page.reload()
   await distance(page, '445 m')
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
@@ -162,6 +164,25 @@ test('a full device is said at once, and what it refused is kept once it can be'
   expect(await count(page, 'points')).toBe(4)
   await page.goto('/record')
   await distance(page, '334 m')
+  await expect(alert(page)).toBeHidden()
+})
+
+test('a connection the browser dropped is opened again, with nothing said', async ({ page, context, account: _ }) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args)
+      request.addEventListener('success', () => Object.assign(window, { connection: request.result }))
+      return request
+    }
+  })
+  await page.goto('/record')
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await walk(page, context, 1)
+  // As iOS does to an app left in the background. Counting would open another connection.
+  await page.evaluate(() => (window as unknown as { connection: IDBDatabase }).connection.close())
+  await walk(page, context, 2)
+  await expect.poll(() => count(page, 'points')).toBe(2)
   await expect(alert(page)).toBeHidden()
 })
 
@@ -255,10 +276,10 @@ test('signing out keeps the recording on the device', async ({ page, context, ac
   await page.getByRole('button', { name: 'Start recording' }).click()
   await walk(page, context, 1)
   await walk(page, context, 2)
+  await expect.poll(() => count(page, 'points')).toBe(2)
   await openNav(page, phone)
   await page.getByRole('button', { name: account.email }).click()
   await page.getByRole('menuitem', { name: 'Log out' }).click()
-  await page.goto('/login')
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
