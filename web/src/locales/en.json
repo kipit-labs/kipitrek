@@ -596,6 +596,7 @@
     "paths": "Along paths",
     "straight": "Straight",
     "undo": "Undo",
+    "clear": "Clear",
     "start": "Click the map where the route starts.",
     "next": "Click where it goes next. Drag a point to move it, click it to remove it.",
     "remove": "Remove point {{number}}",

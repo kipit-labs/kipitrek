@@ -616,6 +616,7 @@
     "paths": "Par les chemins",
     "straight": "Tout droit",
     "undo": "Annuler",
+    "clear": "Effacer",
     "start": "Cliquez sur la carte là où l'itinéraire commence.",
     "next": "Cliquez là où il va ensuite. Faites glisser un point pour le déplacer, cliquez dessus pour l'enlever.",
     "remove": "Enlever le point {{number}}",
