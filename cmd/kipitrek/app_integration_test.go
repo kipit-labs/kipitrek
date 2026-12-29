@@ -230,6 +230,10 @@ func gpxForm(t *testing.T, field, file string) *multipartForm {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return fileForm(field, file, data)
+}
+
+func fileForm(field, file string, data []byte) *multipartForm {
 	f := &multipartForm{}
 	mw := multipart.NewWriter(&f.buf)
 	w, _ := mw.CreateFormFile(field, file)
