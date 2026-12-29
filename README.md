@@ -228,8 +228,8 @@ make lint               # golangci-lint (gofmt, vet, layer rules), oxlint
 adapter or GORM, adapters never call use cases. `internal/delivery/http/routes_test.go` lists who may call each API
 route (public, signed in, admin); a new route fails it until declared, and every protected route is checked to refuse
 signed-out users (and non-admins, and admins past no second factor); the accounts module's routes declare theirs. `cmd/kipitrek/api_integration_test.go` drives the real application over HTTP
-on PostGIS (only email faked) through the main journeys: sign-up to account deletion, hikes, visibility and friends. `web/e2e/` does the same in
-real browsers with Playwright: sign in and out, import, rename and delete a hike, planned routes, visibility, language,
+on PostGIS (only email faked) through the main journeys: sign-up to account deletion, hikes, a 12-hour recording, visibility and friends. `web/e2e/` does the same in
+real browsers with Playwright: sign in and out, import, rename and delete a hike, recording one (reload, full device, second tab, 12 hours), planned routes, visibility, language,
 and that no page scrolls sideways at phone size. `web/e2e/pages.e2e.ts` opens every page and tab with data in it
 (an admin made through the setup token, `e2e/global-setup.ts`): a component that throws while rendering blanks the page, and fails only a
 test that opens it. The map's outside services are answered locally, so the tests run offline; any uncaught page error fails them.
@@ -292,6 +292,27 @@ Adding a feature usually means: an entity/port in `domain`, a service in `usecas
 - `GET /api/hikes/tracks` returns a simplified GeoJSON `FeatureCollection` (`ST_SimplifyPreserveTopology`) for the map.
 - A hike with `planned` set is a route not walked yet: it shows (dashed) on the map but is left out of stats, records, tiles, summits and repeated routes until marked done. Only the route of a planned GPX is kept: timestamps and sensor data (heart rate, cadence, temperature) are dropped, since they belong to whoever recorded it. Marking it done can take the GPX recorded on the walk, which replaces the route.
 - Peaks come from OpenStreetMap (`natural=peak` nodes with a name) and are loaded per region with `kipitrek import-peaks -bbox minLon,minLat,maxLon,maxLat` (same environment as the server; `-overpass` picks another Overpass instance). Summits are matched on demand, so new peaks apply to past hikes too.
+
+### The hike being recorded
+
+The recorder (`web/src/features/record/`) keeps the hike under way in the browser until it is saved: the server knows
+nothing of it before. Losing it is the worst that can happen here, so:
+
+- The track in memory is the truth, and IndexedDB follows (`db.ts`): a row per recording in `recordings`, keyed by its
+  start, and a row per point in `points`. A new point writes itself and the recording's row, never the whole track, in
+  one transaction flushed to the disk: a reload or a crash loses the last point or two at most.
+- One writer (`save` in `store.ts`) brings IndexedDB up to what is in memory, so a pause, a reset and a point can't
+  overtake each other. When a write fails, the app says so at once, on every page, goes on recording in memory, and
+  tries again with all that is missing at each position.
+- One tab at a time has the recording (a Web Lock, held until it is saved or discarded). Another tab says it is open
+  elsewhere, and goes on with it once the first is closed.
+- Up to 2.9.1 the whole track was in localStorage. One found there is moved, and removed once IndexedDB has all of it.
+  An older version of the app can't read IndexedDB: a hike under way during a rollback only shows again after the next
+  upgrade.
+- Signing out leaves the recording on the device, for whoever signs in there next: it stops meanwhile, then goes on.
+
+A 12-hour hike at a point a second (43,200 points, a 4.4 MB GPX), measured on a desktop computer: each point wrote 3 MB
+to localStorage by the end, and now writes about 0.1 kB.
 
 ### API
 
