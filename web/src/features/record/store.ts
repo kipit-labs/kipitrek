@@ -95,7 +95,7 @@ const OLD_KEY = 'recording'
 let stored: { startedAt: number; status: RecordStatus; points: number; segments: Segments | null } | null = null
 /** The recording comes from localStorage, to clear once IndexedDB has it. */
 let moving = false
-/** Lets other tabs have the recording; null when this one doesn't. */
+/** Lets other tabs have the recording; null when this one doesn't have it, or hasn't read it yet: a fix may come before. */
 let unlock: (() => void) | null = null
 let claiming: Promise<void> | null = null
 let saving = false
@@ -103,17 +103,13 @@ let saving = false
 // Losing it to a reload only means picking the route again.
 const keepFollow = (plannedId: string | null) => void setFollow(plannedId).catch(() => {})
 
-/** Takes the recording for this tab, until unlock; false when another has it and wait isn't set. */
-function lock(wait: boolean): Promise<boolean> {
+/** Takes the recording for this tab, until what it gives is called; null when another has it and wait isn't set. */
+function lock(wait: boolean): Promise<(() => void) | null> {
   return new Promise((resolve) => {
-    const own = () =>
-      new Promise<void>((release) => {
-        unlock = release
-        resolve(true)
-      })
+    const own = () => new Promise<void>((release) => resolve(release))
     // Only over HTTPS, as the GPS.
     if (!navigator.locks) return void own()
-    navigator.locks.request('recording', { ifAvailable: !wait }, (l) => (l ? own() : resolve(false))).catch(own)
+    navigator.locks.request('recording', { ifAvailable: !wait }, (l) => (l ? own() : resolve(null))).catch(own)
   })
 }
 
@@ -123,9 +119,10 @@ const claim = () => (claiming ??= takeOver().finally(() => (claiming = null)))
 async function takeOver() {
   if (unlock) return save()
   const { setState: set, getState: get } = useRecord
-  if (!(await lock(false))) {
+  let release = await lock(false)
+  if (!release) {
     set({ ready: false, elsewhere: true, status: 'idle', segments: [], startedAt: null })
-    await lock(true)
+    release = await lock(true)
   }
 
   let found: Recording | null = null
@@ -146,6 +143,7 @@ async function takeOver() {
     set((s) => ({ plannedId: s.plannedId ?? follow }))
   }
   set({ ready: true, elsewhere: false })
+  unlock = release
   await save()
 }
 
@@ -162,7 +160,7 @@ function readOld(): Recording | null {
 
 /** Brings IndexedDB up to the recording in memory, which goes on whatever happens here. */
 async function save() {
-  // Before the lock, claim saves; during a save, its loop sees what changed.
+  // Until this tab has the recording, takeOver saves once it does; during a save, its loop sees what changed.
   if (!unlock || saving) return
   saving = true
   try {

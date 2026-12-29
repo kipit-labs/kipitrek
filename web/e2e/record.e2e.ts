@@ -85,7 +85,8 @@ const setFull = (page: Page, full: boolean) =>
 const alert = (page: Page) => page.getByRole('alert').filter({ hasText: "The recording can't be kept on this device" })
 
 test('a hike being recorded when the app updates carries over from localStorage', async ({ page, context, account: _ }) => {
-  await page.goto('/settings')
+  await page.goto('/manifest.json') // the app's storage, without the app to read it yet
+  await context.setGeolocation({ latitude: 45.903, longitude: 6.8 })
   await setOld(page, oldRecording(4))
   await page.goto('/record')
   await distance(page, '334 m')
@@ -98,7 +99,8 @@ test('a hike being recorded when the app updates carries over from localStorage'
 })
 
 test('an old recording stays in localStorage as long as IndexedDB refuses it', async ({ page, context, account: _ }) => {
-  await page.goto('/settings')
+  await page.goto('/manifest.json') // the app's storage, without the app to read it yet
+  await context.setGeolocation({ latitude: 45.903, longitude: 6.8 })
   await setOld(page, oldRecording(4))
   await page.addInitScript(() => {
     if (sessionStorage.getItem('works')) return
@@ -114,6 +116,7 @@ test('an old recording stays in localStorage as long as IndexedDB refuses it', a
   expect(await page.evaluate(() => localStorage.getItem('recording'))).toContain('"recording"')
 
   await page.evaluate(() => sessionStorage.setItem('works', '1'))
+  await context.setGeolocation({ latitude: 45.903, longitude: 6.8 })
   await page.reload()
   await distance(page, '334 m') // the point the browser refused is lost, as the page said
   await expect.poll(() => page.evaluate(() => localStorage.getItem('recording'))).toBeNull()
@@ -126,7 +129,7 @@ test('an older recording waits in localStorage for the one under way to end', as
   await walk(page, context, 1)
   await walk(page, context, 2)
   await expect.poll(() => count(page, 'points')).toBe(2)
-  await setOld(page, oldRecording(4, Date.now() - 3_600_000))
+  await setOld(page, oldRecording(3, Date.now() - 3_600_000)) // ends where the device is
   await page.reload()
   await distance(page, '111 m')
   await page.getByRole('button', { name: 'Pause' }).click()
@@ -134,7 +137,7 @@ test('an older recording waits in localStorage for the one under way to end', as
   await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
   await expect.poll(() => count(page, 'recordings')).toBe(0)
   await page.reload()
-  await distance(page, '334 m')
+  await distance(page, '222 m')
 })
 
 test('a full device is said at once, and what it refused is kept once it can be', async ({ page, context, account: _, phone }) => {
@@ -160,6 +163,40 @@ test('a full device is said at once, and what it refused is kept once it can be'
   await page.goto('/record')
   await distance(page, '334 m')
   await expect(alert(page)).toBeHidden()
+})
+
+test('a position that comes before the recording is read loses nothing', async ({ page, context, account: _ }) => {
+  await page.goto('/record')
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await walk(page, context, 1)
+  await expect.poll(() => count(page, 'points')).toBe(1)
+
+  // Another page keeps the tables busy: the app waits for them.
+  const busy = await context.newPage()
+  await busy.goto('/manifest.json')
+  await busy.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('recording')
+        open.onsuccess = () => {
+          const table = open.result.transaction('recordings', 'readwrite').objectStore('recordings')
+          const hold = () => {
+            if (!('done' in window)) table.count().onsuccess = hold
+            resolve()
+          }
+          hold()
+        }
+      }),
+  )
+  await page.reload()
+  await walk(page, context, 2)
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeDisabled()
+  await busy.evaluate(() => void Object.assign(window, { done: true }))
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await walk(page, context, 3)
+  await expect.poll(() => count(page, 'points')).toBe(2)
+  await page.reload()
+  await distance(page, '222 m')
 })
 
 test('a pause is still one after a reload, and a discarded hike is gone', async ({ page, context, account: _ }) => {
@@ -220,7 +257,7 @@ test('signing out keeps the recording on the device', async ({ page, context, ac
   await walk(page, context, 2)
   await openNav(page, phone)
   await page.getByRole('button', { name: account.email }).click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.getByRole('menuitem', { name: 'Log out' }).click()
   await page.goto('/login')
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(PASSWORD)
