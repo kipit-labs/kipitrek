@@ -73,6 +73,8 @@ jobs:
       - run: pnpm test
       # Type-checks too (tsc -b).
       - run: pnpm build
+      # The public page fails when the home page no longer has what it replaces.
+      - run: pnpm pages
 
   ui:
     name: UI

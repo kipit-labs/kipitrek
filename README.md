@@ -6,6 +6,11 @@
   <b>Import your GPX or FIT files and see all your hikes on one map.</b>
 </p>
 
+<p align="center">
+  <a href="https://kipit-labs.github.io/kipitrek/">Website</a> ·
+  <a href="#quick-start">Quick start</a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/map-dark.png">
   <img alt="The map: every hike's track in its own colour, with the list of hikes in the corner" src="docs/screenshots/map-light.png">
@@ -38,7 +43,7 @@
 - **Frontend**: React, Vite, TypeScript, shadcn/ui, [mapcn](https://mapcn.dev) (MapLibre)
 - The Go binary embeds the built frontend and serves it alongside the API.
 - `/hikes/{id}` pages of hikes anyone may see get their title and Open Graph tags filled in server-side, pointing at the hike's `card.png`, so shared links unfurl with a preview.
-- The home page (`web/home.html`, `web/src/home/`) is prerendered to static HTML at build time and served at `/` to signed-out visitors; signed-in users get the app there. `robots.txt` and `sitemap.xml` are generated from `APP_URL`.
+- The home page (`web/home.html`, `web/src/home/`) is prerendered to static HTML at build time and served at `/` to signed-out visitors; signed-in users get the app there. `robots.txt` and `sitemap.xml` are generated from `APP_URL`. The [website](https://kipit-labs.github.io/kipitrek/) is the same page without the ways to sign in, published from `main` (`web/scripts/pages.mjs`).
 - The app is in English and French. UI strings live in `web/src/locales/{en,fr}.json` (react-i18next); a test fails when a key is missing from either catalog or used in code without existing. The choice is kept in a `lang` cookie and on the account (`users.language`), so it follows the user across devices; emails go out in it. The home page is prerendered once per language (`home.html`, `home.fr.html`) and served by that cookie, else `Accept-Language`. API errors carry a `code` (and `params`) the app translates; a Go test checks every code has a translation.
 
 ## Quick start
