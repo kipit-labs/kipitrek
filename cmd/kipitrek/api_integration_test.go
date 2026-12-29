@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kipit-labs/kipitid/accounts"
 
+	"github.com/kipit-labs/kipitrek/internal/config"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/infrastructure/postgres"
 )
@@ -253,6 +255,52 @@ func TestAPIHikes(t *testing.T) {
 }
 
 // Who sees a hike follows its owner's visibility and friendships.
+// dayLong is what the app's recorder sends after 12 hours at a point a second, the most a GPS gives.
+func dayLong() []byte {
+	var b bytes.Buffer
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="kipitrek" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Hike</name><trkseg>`)
+	start := time.Date(2026, 7, 1, 6, 0, 0, 0, time.UTC)
+	for i := range 12 * 3600 {
+		fmt.Fprintf(&b, `<trkpt lat="%.7f" lon="6.8000000"><ele>%d.0</ele><time>%s</time></trkpt>`,
+			45+float64(i)*3e-5, 1000+i%600, start.Add(time.Duration(i)*time.Second).Format("2006-01-02T15:04:05.000Z"))
+	}
+	b.WriteString("</trkseg></trk></gpx>\n")
+	return b.Bytes()
+}
+
+func TestAPIRecordedDay(t *testing.T) {
+	ana := newTestApp(t, func(c *config.Config) { c.MaxUploadMB = 20 }).signUp(t) // the default
+	day := dayLong()
+	kept := func(h hikeJSON) {
+		t.Helper()
+		if h.Planned || h.StartedAt == nil || h.DistanceM < 143_000 || h.DistanceM > 145_000 {
+			t.Errorf("recorded day %+v", h)
+		}
+		if gpx := ana.do(http.MethodGet, "/api/hikes/"+h.ID+"/gpx", nil, nil, http.StatusOK); bytes.Count(gpx, []byte("<trkpt")) != 12*3600 {
+			t.Errorf("%d points kept", bytes.Count(gpx, []byte("<trkpt")))
+		}
+	}
+
+	var out struct {
+		Results []struct {
+			Hike *hikeJSON
+			Code string
+		}
+	}
+	ana.do(http.MethodPost, "/api/hikes?force=true", fileForm("files", "recording.gpx", day), &out, http.StatusOK)
+	if len(out.Results) != 1 || out.Results[0].Hike == nil {
+		t.Fatalf("saved %+v", out.Results)
+	}
+	kept(*out.Results[0].Hike)
+
+	// Following a planned route, it completes that one.
+	plan := ana.upload("route.gpx", "?planned=true")
+	var done hikeJSON
+	ana.do(http.MethodPost, "/api/hikes/"+plan.ID+"/done", fileForm("file", "recording.gpx", day), &done, http.StatusOK)
+	kept(done)
+}
+
 func TestAPIVisibilityAndFriends(t *testing.T) {
 	a := newTestApp(t)
 	ana, bo := a.signUp(t), a.signUp(t)
