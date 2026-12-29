@@ -72,7 +72,7 @@ function Header() {
         <a href="/login" className="hover:bg-ink/5 rounded-full px-3 py-2">
           {t('common.signIn')}
         </a>
-        <a href="/register" className="bg-ink text-paper hover:bg-ink/85 rounded-full px-4 py-2">
+        <a href="/register" className="bg-trail hover:bg-trail/90 rounded-full px-4 py-2 text-white">
           {t('common.createAccount')}
         </a>
       </nav>
@@ -358,9 +358,14 @@ function Closing() {
         <p className="text-ink-soft mt-5 max-w-[30rem] text-lg leading-relaxed">
           {t('home.closing.text')}
         </p>
-        <a href="/register" className="bg-trail hover:bg-trail/90 mt-8 rounded-full px-6 py-3 font-semibold text-white">
-          {t('home.createAnAccount')}
-        </a>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <a href="/register" className="bg-trail hover:bg-trail/90 rounded-full px-6 py-3 font-semibold text-white">
+            {t('home.createAnAccount')}
+          </a>
+          <a href="/login" className="hover:bg-ink/5 rounded-full px-5 py-3 font-medium">
+            {t('common.signIn')}
+          </a>
+        </div>
       </div>
     </section>
   )

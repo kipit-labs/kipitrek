@@ -17,6 +17,7 @@ const texts = {
     file: 'home.html',
     nav: 'Language and links',
     install: 'Get started',
+    source: 'Source code',
     closing: 'Run kipitrek on your own server, drop in your GPX or FIT files and watch the map fill up.',
   },
   fr: {
@@ -24,6 +25,7 @@ const texts = {
     file: 'home.fr.html',
     nav: 'Langue et liens',
     install: 'Installer',
+    source: 'Code source',
     closing: 'Installez kipitrek sur votre serveur, déposez vos fichiers GPX ou FIT et regardez la carte se remplir.',
   },
 }
@@ -41,14 +43,14 @@ const files = new Set(['og.png'])
 const move = (file) => (files.add(file), base + file)
 
 await rm(out, { recursive: true, force: true })
-for (const [lang, { dir, file, nav, install, closing }] of Object.entries(texts)) {
+for (const [lang, { dir, file, nav, install, source, closing }] of Object.entries(texts)) {
   const { home } = JSON.parse(await readFile(path.resolve(import.meta.dirname, `../src/locales/${lang}.json`), 'utf8'))
   let html = await readFile(path.join(dist, file), 'utf8')
   html = html.replace(/<script type="module".*?<\/script>/gs, '')
   html = html.replace(/<link rel="(manifest|modulepreload)"[^>]*>|<meta name="(apple-)?mobile-web-app[^>]*>/g, '') // not the app
   html = swap(html, /<nav([^>]*) aria-label="[^"]*"/g, `<nav$1 aria-label="${nav}"`, 1)
   html = swap(html, /<a href="\/register"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}#quick-start"$1>${install}</a>`, 3)
-  html = swap(html, /<a href="\/login"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}"$1>GitHub</a>`, 2)
+  html = swap(html, /<a href="\/login"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}"$1>${source}</a>`, 3)
   html = swap(html, escape(home.closing.text), escape(closing), 1)
   for (const [l, { dir: to }] of Object.entries(texts)) html = swap(html, `href="/?lang=${l}"`, `href="${base}${to}"`, 1)
   html = swap(html, 'href="/"', `href="${base}${dir}"`, 1)
