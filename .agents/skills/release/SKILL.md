@@ -42,8 +42,8 @@ tag. Tags are bare semver, no `v` prefix. Prod only changes in step 6.
    --exit-status`; on failure stop and show `gh run view <id> --log-failed`). Check the image is pullable:
    `docker manifest inspect ghcr.io/kipit-labs/kipitrek:X.Y.Z`.
 
-6. **Deploy.** Prod runs on the homelab k3s cluster: ArgoCD auto-syncs `main` of `~/work/homelab/ops` (origin
-   `git.mathieuhoyer.fr/homelab/ops`), so the push is the deploy. Pin the tag only now that the image exists:
+6. **Deploy.** Prod runs on the homelab k3s cluster: ArgoCD auto-syncs `main` of `~/work/homelab/ops`, so
+   the push is the deploy. Pin the tag only now that the image exists:
    ```sh
    cd ~/work/homelab/ops
    git status --porcelain            # must be empty, else stop

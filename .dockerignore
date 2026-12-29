@@ -1,5 +1,6 @@
 .git
 **/node_modules
 web/dist
+web/pages
 web/public/maplibre-gl-*.mjs
 .env

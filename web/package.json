@@ -7,6 +7,7 @@
     "dev": "pnpm copy-maplibre-worker && vite",
     "build": "pnpm copy-maplibre-worker && tsc -b && vite build && vite build --ssr src/home/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && node scripts/precache.mjs && touch dist/.gitkeep",
     "lint": "oxlint",
+    "pages": "node scripts/pages.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
