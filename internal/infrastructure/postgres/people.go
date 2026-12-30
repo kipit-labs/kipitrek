@@ -54,7 +54,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 		if len(ids) == 0 {
 			id := uuid.New()
 			if err := tx.Create(&UserModel{ID: id, Name: u.Name, Visibility: string(vis), KipitidVisibility: orNull(string(vis)), Language: string(lang),
-				KipitidBanned: u.Banned, Picture: u.Picture, CreatedAt: time.Now()}).Error; err != nil {
+				KipitidBanned: u.Banned, Picture: u.Picture, AvatarID: u.Subject, CreatedAt: time.Now()}).Error; err != nil {
 				return err
 			}
 			_, err := insertIdentity(tx, accounts.ExternalIdentity{UserID: id.String(), Issuer: p.issuer, Subject: u.Subject})
@@ -62,7 +62,7 @@ func (p *People) UpsertUser(ctx context.Context, u client.User) error {
 		}
 		return tx.Exec(`UPDATE users SET name = @name, `+follow("CAST(@visibility AS text)")+`,
 			language = COALESCE(NULLIF(@language, ''), language),
-			kipitid_banned = @banned, picture = @picture WHERE `+of("id"), args).Error
+			kipitid_banned = @banned, picture = @picture, avatar_id = @subject WHERE `+of("id"), args).Error
 	})
 }
 
@@ -207,7 +207,7 @@ func takeOver(tx *gorm.DB, from, to uuid.UUID) error {
 		endBlocked,
 		// The person's profile (but a language kipitid has none of) and bans, kipitid's and an admin's here, and their
 		// sign-out everywhere are the account's from now on: the profile is kipitid's, edited there. Not the visibility, which may be out of date.
-		`UPDATE users t SET name = f.name, picture = f.picture, language = COALESCE(NULLIF(f.language, ''), t.language),
+		`UPDATE users t SET name = f.name, picture = f.picture, avatar_id = f.avatar_id, language = COALESCE(NULLIF(f.language, ''), t.language),
 			kipitid_banned = f.kipitid_banned,
 			sessions_revoked_at = GREATEST(COALESCE(t.sessions_revoked_at, f.sessions_revoked_at), f.sessions_revoked_at),
 			banned_at = COALESCE(t.banned_at, f.banned_at),
@@ -300,7 +300,7 @@ func leaveTx(tx *gorm.DB, id uuid.UUID) error {
 	if kipitids == "" {
 		kipitids = string(social.VisibilityPrivate)
 	}
-	person := UserModel{ID: u.ID, Name: u.Name, Visibility: kipitids, KipitidVisibility: u.KipitidVisibility, Language: u.Language, Picture: u.Picture, CreatedAt: time.Now()}
+	person := UserModel{ID: u.ID, Name: u.Name, Visibility: kipitids, KipitidVisibility: u.KipitidVisibility, Language: u.Language, Picture: u.Picture, AvatarID: u.AvatarID, CreatedAt: time.Now()}
 	if err := tx.Create(&person).Error; err != nil {
 		return err
 	}

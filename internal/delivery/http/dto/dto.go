@@ -16,7 +16,9 @@ type PublicUser struct {
 	// Joined is false for a person of kipitid's world not on kipitrek (yet).
 	Joined bool `json:"joined"`
 	// Picture is the version of their picture (GET /api/social/people/{id}/picture?v=), left out without one.
-	Picture   string    `json:"picture,omitempty"`
+	Picture string `json:"picture,omitempty"`
+	// AvatarID is what their generated avatar is drawn from (domain.User.AvatarID), left out to draw it from ID.
+	AvatarID  string    `json:"avatarId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -26,6 +28,7 @@ func NewPublicUser(u *domain.User) PublicUser {
 		Name:      u.Name,
 		Joined:    u.Joined(),
 		Picture:   u.Picture,
+		AvatarID:  u.AvatarID,
 		CreatedAt: u.CreatedAt,
 	}
 }

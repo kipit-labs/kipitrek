@@ -140,7 +140,7 @@ function FilterSheet({ hikes, userId, matched }: Omit<Props, 'className'>) {
           <Chips label={t('filters.with')} hint={t('filters.withHint')}>
             {people.map((p) => (
               <Chip key={p.id} pressed={filters.people.includes(p.id)} onClick={() => toggle('people', p.id)}>
-                <PersonAvatar person={{ id: p.id, name: displayName(p) }} src={picture(p)} className="-ml-1 size-4" />
+                <PersonAvatar person={{ id: p.id, avatarId: p.avatarId, name: displayName(p) }} src={picture(p)} className="-ml-1 size-4" />
                 {displayName(p)}
               </Chip>
             ))}

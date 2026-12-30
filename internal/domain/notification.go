@@ -26,9 +26,10 @@ type Notification struct {
 	// ActorID and ActorName are who did it last, one of Actors people.
 	ActorID   uuid.UUID
 	ActorName string
-	// ActorPicture is User.Picture of theirs.
-	ActorPicture string
-	Actors       int
+	// ActorPicture and ActorAvatarID are User.Picture and User.AvatarID of theirs.
+	ActorPicture  string
+	ActorAvatarID string
+	Actors        int
 	// HikeID and HikeName are nil about a friendship.
 	HikeID   *uuid.UUID
 	HikeName *string

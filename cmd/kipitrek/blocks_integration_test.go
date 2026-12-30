@@ -278,6 +278,17 @@ func TestAPIKipitidBlocksAndPictures(t *testing.T) {
 			t.Errorf("%s has no picture: %s", page, got)
 		}
 	}
+	bo.do(http.MethodPut, "/api/hikes/"+h.ID+"/kudos", nil, nil, http.StatusNoContent)
+	for page, at := range map[string]string{"/api/social/people/" + ana.id: anaAt.Subject, "/api/users/" + ana.id: anaAt.Subject,
+		"/api/hikes/" + h.ID: anaAt.Subject, "/api/feed": anaAt.Subject, "/api/social/connections": anaAt.Subject, "/api/me": boAt.Subject,
+		"/api/hikes/" + h.ID + "/comments": boAt.Subject} {
+		if got := bo.get(page); !strings.Contains(got, `"avatarId":"`+at+`"`) {
+			t.Errorf("%s has no avatar id: %s", page, got)
+		}
+	}
+	if got := ana.get("/api/notifications"); !strings.Contains(got, `"avatarId":"`+boAt.Subject+`"`) {
+		t.Errorf("Bo's notification has no avatar id: %s", got)
+	}
 	bo.do(http.MethodGet, picture+"v0", nil, nil, http.StatusNotFound)
 	bo.do(http.MethodGet, "/api/social/people/"+bo.id+"/picture?v=v1", nil, nil, http.StatusNotFound)
 	a.visitor(t).do(http.MethodGet, picture+"v1", nil, nil, http.StatusUnauthorized)

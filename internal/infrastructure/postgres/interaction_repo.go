@@ -92,7 +92,7 @@ func (r *InteractionRepository) ListComments(ctx context.Context, viewerID, item
 	viewer, _ := uuid.Parse(viewerID) // uuid.Nil, who has no blocks, when signed out
 	var ms []HikeCommentModel
 	err = r.db.WithContext(ctx).
-		Preload("User", func(db *gorm.DB) *gorm.DB { return db.Select("id, name, picture") }).
+		Preload("User", func(db *gorm.DB) *gorm.DB { return db.Select("id, name, picture, avatar_id") }).
 		Where("id IN (SELECT c.id FROM hike_comments c JOIN hikes h ON h.id = c.hike_id WHERE h.id = @hike AND "+shownFrom("c")+")",
 			map[string]any{"hike": ids[0], "viewer": viewer}).
 		Order("created_at, id").
@@ -120,7 +120,7 @@ func (r *InteractionRepository) CreateComment(ctx context.Context, c social.Comm
 	if err != nil {
 		return social.Comment{}, err
 	}
-	if err := r.db.WithContext(ctx).Select("id, name, picture").First(&m.User, "id = ?", m.UserID).Error; err != nil {
+	if err := r.db.WithContext(ctx).Select("id, name, picture, avatar_id").First(&m.User, "id = ?", m.UserID).Error; err != nil {
 		return social.Comment{}, mapErr(err)
 	}
 	return m.toSocial(), nil

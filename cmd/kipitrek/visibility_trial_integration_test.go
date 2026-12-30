@@ -288,7 +288,7 @@ func TestVisibilityTrialUpgrade(t *testing.T) {
 			}
 		}
 		// As 2.6.0 left the database.
-		r.exec("ALTER TABLE users DROP COLUMN kipitid_visibility, DROP COLUMN visibility_from, DROP COLUMN link_visibility")
+		r.exec("ALTER TABLE users DROP COLUMN kipitid_visibility, DROP COLUMN visibility_from, DROP COLUMN link_visibility, DROP COLUMN avatar_id")
 		r.exec("DELETE FROM goose_db_version WHERE version_id >= 6")
 		must(t, postgres.Migrate(ctx, r.db))
 		for _, k := range ks {
@@ -396,7 +396,7 @@ func TestMigrateLinkedWith270(t *testing.T) {
 		if owed {
 			r.exec("UPDATE users SET import_owed_at = now() WHERE id = ?", s.account)
 		}
-		r.exec("ALTER TABLE users DROP COLUMN link_visibility")
+		r.exec("ALTER TABLE users DROP COLUMN link_visibility, DROP COLUMN avatar_id")
 		r.exec("DELETE FROM goose_db_version WHERE version_id >= 7")
 		must(t, postgres.Migrate(ctx, r.db))
 		want := kipitid.Cursor{Seq: 7}

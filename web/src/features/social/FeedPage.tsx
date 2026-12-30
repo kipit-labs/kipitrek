@@ -82,7 +82,7 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
       {hike.owner && (
         <div className="flex items-center gap-2 text-sm">
           <Link to={`/u/${hike.owner.id}`} className="flex min-w-0 items-center gap-2 hover:underline">
-            <PersonAvatar person={{ id: hike.owner.id, name: displayName(hike.owner) }} src={picture(hike.owner)} className="size-7" />
+            <PersonAvatar person={{ id: hike.owner.id, avatarId: hike.owner.avatarId, name: displayName(hike.owner) }} src={picture(hike.owner)} className="size-7" />
             <span className="truncate font-medium">{displayName(hike.owner)}</span>
           </Link>
           <span className="text-muted-foreground ml-auto shrink-0 text-xs">{formatDate(hike.startedAt ?? hike.createdAt)}</span>

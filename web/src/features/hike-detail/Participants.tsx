@@ -63,7 +63,7 @@ export function Participants({ hike, isOwner, viewerId }: Props) {
               <Tooltip key={p.id}>
                 <TooltipTrigger asChild>
                   <Link to={`/u/${p.id}`} className="ring-background rounded-full ring-2">
-                    <PersonAvatar person={{ id: p.id, name: displayName(p) }} src={picture(p)} className="size-7" />
+                    <PersonAvatar person={{ id: p.id, avatarId: p.avatarId, name: displayName(p) }} src={picture(p)} className="size-7" />
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent>{displayName(p)}</TooltipContent>
@@ -129,7 +129,7 @@ function TagDialog({ hike }: { hike: Hike }) {
               const isTagged = taggedIds.has(f.id)
               return (
                 <li key={f.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
-                  <PersonRow person={{ id: f.id, name: displayName(f) }} src={picture(f)} meta={notJoined(f)} className="flex-1" />
+                  <PersonRow person={{ ...f, name: displayName(f) }} src={picture(f)} meta={notJoined(f)} className="flex-1" />
                   <Button
                     size="sm"
                     variant={isTagged ? 'outline' : 'default'}

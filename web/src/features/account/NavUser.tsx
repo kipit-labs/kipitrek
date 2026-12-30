@@ -38,7 +38,7 @@ export function NavUser() {
 
   return (
     <SidebarUser
-      person={{ id: user.id, name: displayName(user) }}
+      person={{ id: user.id, avatarId: user.avatarId, name: displayName(user) }}
       src={picture(user)}
       detail={user.email}
       label={`${displayName(user)}, ${user.email}`}

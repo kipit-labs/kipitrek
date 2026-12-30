@@ -198,7 +198,7 @@ func TestUserUnlinkForgetsKipitid(t *testing.T) {
 	if _, err := users.UnlinkIdentity(ctx, u.ID, i.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := users.GetUser(ctx, u.ID); got.Visibility != social.VisibilityFriends || got.KipitidVisibility != "" || got.Picture != "" {
+	if got, _ := users.GetUser(ctx, u.ID); got.Visibility != social.VisibilityFriends || got.KipitidVisibility != "" || got.Picture != "" || got.AvatarID != "" {
 		t.Errorf("unlinked: %+v", got)
 	}
 }

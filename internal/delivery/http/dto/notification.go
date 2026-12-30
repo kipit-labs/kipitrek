@@ -24,8 +24,9 @@ type Notification struct {
 type NotificationActor struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
-	// Picture is PublicUser.Picture.
-	Picture string `json:"picture,omitempty"`
+	// Picture and AvatarID are PublicUser's.
+	Picture  string `json:"picture,omitempty"`
+	AvatarID string `json:"avatarId,omitempty"`
 }
 
 // Notifications is a page of them; Next is the cursor of the next page, null on the last.
@@ -37,7 +38,7 @@ type Notifications struct {
 func NewNotifications(ns []domain.Notification, more bool) Notifications {
 	out := Notifications{Notifications: make([]Notification, len(ns))}
 	for i, n := range ns {
-		out.Notifications[i] = Notification{ID: n.ID, Type: n.Type, Actor: NotificationActor{ID: n.ActorID, Name: n.ActorName, Picture: n.ActorPicture},
+		out.Notifications[i] = Notification{ID: n.ID, Type: n.Type, Actor: NotificationActor{ID: n.ActorID, Name: n.ActorName, Picture: n.ActorPicture, AvatarID: n.ActorAvatarID},
 			Actors: n.Actors, At: n.At.UTC(), Read: n.Read}
 		if n.HikeID != nil && n.HikeName != nil {
 			out.Notifications[i].Hike = &HikeRef{ID: n.HikeID.String(), Name: *n.HikeName}

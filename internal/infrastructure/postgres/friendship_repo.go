@@ -39,7 +39,7 @@ func parseIDs(ids ...string) ([]uuid.UUID, error) {
 // socialPerson is what others see of a user, who joined kipitrek when they have an email here (domain.User.Joined).
 func socialPerson(m UserModel) social.Person {
 	joined := m.Email != nil
-	return social.Person{ID: m.ID.String(), Name: m.Name, Joined: &joined, Picture: m.Picture}
+	return social.Person{ID: m.ID.String(), Name: m.Name, Joined: &joined, Picture: m.Picture, AvatarID: m.AvatarID}
 }
 
 func (r *FriendshipRepository) GetPerson(ctx context.Context, id string) (social.Person, social.Visibility, error) {
@@ -48,7 +48,7 @@ func (r *FriendshipRepository) GetPerson(ctx context.Context, id string) (social
 		return social.Person{}, "", err
 	}
 	var m UserModel
-	if err := r.db.WithContext(ctx).Select("id, name, visibility, email, picture").First(&m, "id = ?", ids[0]).Error; err != nil {
+	if err := r.db.WithContext(ctx).Select("id, name, visibility, email, picture, avatar_id").First(&m, "id = ?", ids[0]).Error; err != nil {
 		return social.Person{}, "", mapErr(err)
 	}
 	return socialPerson(m), social.Visibility(m.Visibility), nil
@@ -126,7 +126,7 @@ func (r *FriendshipRepository) ListConnections(ctx context.Context, userID strin
 	}
 	err = r.db.WithContext(ctx).
 		Table("friendships f").
-		Select("u.id, u.name, u.email, u.picture, f.requester_id, f.accepted_at, COALESCE(f.accepted_at, f.created_at) AS since").
+		Select("u.id, u.name, u.email, u.picture, u.avatar_id, f.requester_id, f.accepted_at, COALESCE(f.accepted_at, f.created_at) AS since").
 		Joins("JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END", ids[0]).
 		Where("f.requester_id = ? OR f.addressee_id = ?", ids[0], ids[0]).
 		// Not the requests of people they blocked, which only those see.

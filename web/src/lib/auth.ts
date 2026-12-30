@@ -7,7 +7,8 @@ import { api } from './api'
 export type Visibility = 'private' | 'friends' | 'public'
 
 /**
- * The account of the accounts module, with kipitrek's own setting; picture is the version of their picture (usePicture).
+ * The account of the accounts module, with kipitrek's own setting; picture is the version of their picture (usePicture),
+ * avatarId what their generated avatar is drawn from, instead of id.
  * visibilityFrom is whose choice visibility is: kipitid's, kept at the link, or picked here; kipitidVisibility is what
  * kipitid said last, once it did.
  */
@@ -16,6 +17,7 @@ export type User = Account & {
   kipitidVisibility?: Visibility
   visibilityFrom: 'kipitid' | 'link' | 'app'
   picture?: string
+  avatarId?: string
 }
 
 /**

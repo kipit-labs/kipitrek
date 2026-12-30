@@ -106,8 +106,8 @@ func (a *Accounts) Leave(ctx context.Context, issuer, adminID string) error {
 			"DELETE FROM sessions WHERE user_id IN " + theirs,
 			"DELETE FROM agents WHERE user_id IN " + theirs,
 			"DELETE FROM password_resets WHERE user_id IN " + theirs,
-			// kipitid keeps the pictures, and coming back to it is a first sync again.
-			"UPDATE users SET import_owed_at = NULL, picture = '', kipitid_visibility = NULL, link_visibility = NULL WHERE id IN " + theirs,
+			// kipitid keeps the pictures and the avatars' ids, and coming back to it is a first sync again.
+			"UPDATE users SET import_owed_at = NULL, picture = '', avatar_id = '', kipitid_visibility = NULL, link_visibility = NULL WHERE id IN " + theirs,
 			// The app's ban from now on, which its admins lift: kipitid's would hold on after them.
 			"UPDATE users SET banned_at = COALESCE(banned_at, @now), kipitid_banned = false WHERE kipitid_banned",
 			`DELETE FROM user_groups WHERE name = @group
