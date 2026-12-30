@@ -120,9 +120,15 @@ func TestSyncAfterLeaving(t *testing.T) {
 // waiting is once a query of db's waits for a lock.
 func waiting(t *testing.T, db *gorm.DB) {
 	t.Helper()
+	waitingFor(t, db, "SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation WHERE c.relname = 'kipitid_cursors' AND NOT l.granted")
+}
+
+// waitingFor is once count, a query counting those that wait, finds one.
+func waitingFor(t *testing.T, db *gorm.DB, count string) {
+	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		var n int
-		if err := db.Raw("SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation WHERE c.relname = 'kipitid_cursors' AND NOT l.granted").Scan(&n).Error; err != nil {
+		if err := db.Raw(count).Scan(&n).Error; err != nil {
 			t.Fatal(err)
 		}
 		if n > 0 {
