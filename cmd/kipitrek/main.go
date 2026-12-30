@@ -194,6 +194,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 	socialSvc := social.NewService(friendships, time.Now)
 	var friends socialhttp.Service = socialSvc
 	var picture handler.Picture
+	var theme func() kipitid.Theme
 	hikeSvc := hike.NewService(postgres.NewHikeRepository(db), gpx.NewParser(), socialSvc)
 	interactions := social.NewInteractions(socialSvc, postgres.NewInteractionRepository(db))
 	summitSvc := summit.NewService(postgres.NewPeakRepository(db), overpass.NewClient(overpass.DefaultURL), hikeSvc)
@@ -223,7 +224,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 			a.puller = c.Puller(people, postgres.SyncedFriendships{FriendshipRepository: friendships})
 			a.people = people
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
-			picture = a.puller.Picture
+			picture, theme = a.puller.Picture, a.puller.Theme
 			opts.Kipitid = kipitidWorld{a.puller, accountsRepo}
 			log.Info("connected to kipitid: people, friends and profiles are its")
 		}
@@ -259,6 +260,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		OIDC:           oidc,
 		Kipitid:        a.puller != nil,
 		Poke:           poke,
+		Theme:          theme,
 		LocalOff:       cfg.LocalLoginOff,
 		MailOff:        mailer == nil,
 		PasskeysOff:    opts.Passkeys == nil,

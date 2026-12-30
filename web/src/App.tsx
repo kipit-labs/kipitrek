@@ -41,6 +41,7 @@ import { MapPage } from '@/features/hikes/MapPage'
 import { AppLayout } from '@/features/layout/AppLayout'
 import { GuestLayout } from '@/features/layout/GuestLayout'
 import { Logo } from '@/features/layout/Logo'
+import { Theme } from '@/features/layout/Theme'
 import { PlanPage } from '@/features/plan/PlanPage'
 import { usePlan } from '@/features/plan/store'
 import { FriendsPage } from '@/features/social/FriendsPage'
@@ -75,6 +76,7 @@ export default function App() {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
+        <Theme />
         <TooltipProvider>
           <BrowserRouter>
             <Accounts>

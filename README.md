@@ -114,6 +114,9 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   - **Pictures** are added on kipitid's account page (kipitid 0.10.0, with its S3 storage set) and shown everywhere
     kipitrek shows a person. `users.picture` is only the version; the app fetches the picture from kipitid and serves it
     to the signed-in, whose browser keeps it.
+  - **The theme** is kipitid's (0.12.0 or later) when its admin says so: "Use this server's theme" on kipitrek, in Admin ›
+    Apps there, gives it the colours, corners, font and density of kipitid, within 5 minutes and at the next page load.
+    Off, or alone, it has its own; the map and chart colours always are.
   - **The first sync** pushes the friendships and blocks between accounts already signed in at kipitid, which kipitid merges,
     and gives them kipitid's name and language (a language kipitid has none of stays).
   - **Who sees the hikes** is the same as at kipitid until the person picks something else in Settings, which kipitid
@@ -321,7 +324,7 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/auth/state` | the accounts module's state (`setupRequired`, `registrationOpen`, `emailEnabled`, `passkeys`, `localOff`, `user?`, `adminAccess?`, `mfa?`…) with `oidc`, the provider's issuer when set, `kipitid` true when it is kipitid, and `account`, kipitid's account page (`<issuer>/account?from=<client id>`) |
+| GET | `/api/auth/state` | the accounts module's state (`setupRequired`, `registrationOpen`, `emailEnabled`, `passkeys`, `localOff`, `user?`, `adminAccess?`, `mfa?`…) with `oidc`, the provider's issuer when set, `kipitid` true when it is kipitid, `account`, kipitid's account page (`<issuer>/account?from=<client id>`), and `theme`, the look kipitid's admin has the app take |
 | | `/mcp`, `/.well-known/oauth-…` | the AI agents' tools (`delivery/mcp`), for an agent's token alone, and how agents get one (the accounts module's) |
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log (`/api/admin/audit`). JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |

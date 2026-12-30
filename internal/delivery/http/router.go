@@ -39,6 +39,8 @@ type Deps struct {
 	OIDC client.Config
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
 	Kipitid bool
+	// Theme is the look to take from kipitid, zero for kipitrek's own; nil unless the provider is kipitid.
+	Theme func() client.Theme
 	// Poke is kipitid saying its people changed; nil unless the provider is kipitid.
 	Poke http.HandlerFunc
 	// The account routes left out, as Accounts is set (accountshttp.Options).

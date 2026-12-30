@@ -15,7 +15,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@kipit-labs/accounts": "^0.10.0",
-    "@kipit-labs/kipitidy": "0.23.0",
+    "@kipit-labs/kipitidy": "0.25.0",
     "@kipit-labs/social": "^0.2.1",
     "@photostructure/tz-lookup": "^11.7.0",
     "@tailwindcss/vite": "^4.3.3",
