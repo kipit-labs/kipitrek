@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Account, AuthState as AccountsState } from '@kipit-labs/accounts'
+import type { AppTheme } from '@kipit-labs/kipitidy/app-theme'
 
 import { api } from './api'
 
@@ -23,9 +24,9 @@ export type User = Account & {
 /**
  * The accounts module's state, with kipitrek's: oidc is the provider's issuer, when there is one; kipitid that it is
  * kipitid (it keeps people, friends and profiles); account kipitid's account page, which links back here;
- * planner that routes can be drawn along paths.
+ * planner that routes can be drawn along paths; theme the look kipitid's admin has kipitrek take, unset for its own.
  */
-export type AuthState = AccountsState<User> & { oidc?: string; kipitid?: true; account?: string; planner?: true }
+export type AuthState = AccountsState<User> & { oidc?: string; kipitid?: true; account?: string; planner?: true; theme?: AppTheme }
 
 /** The sign-in state; the accounts package reads the same query. */
 export const authQuery = { queryKey: ['auth'], queryFn: () => api<AuthState>('/auth/state'), staleTime: Infinity } as const

@@ -78,10 +78,15 @@ func (a *api) state(_ context.Context, st accounts.State[domain.User]) any {
 		OIDC    string `json:"oidc,omitempty"`
 		Kipitid bool   `json:"kipitid,omitempty"`
 		Account string `json:"account,omitempty"`
-		Planner bool   `json:"planner,omitempty"`
+		// Theme is the look kipitid's admin has the app take, left out for its own.
+		Theme   client.Theme `json:"theme,omitzero"`
+		Planner bool         `json:"planner,omitempty"`
 	}{Planner: a.d.Routes != nil, State: st, OIDC: a.d.OIDC.Issuer, Kipitid: a.d.Kipitid}
 	if a.d.Kipitid {
 		out.Account = strings.TrimSuffix(a.d.OIDC.Issuer, "/") + "/account?" + url.Values{"from": {a.d.OIDC.ClientID}}.Encode()
+	}
+	if a.d.Theme != nil {
+		out.Theme = a.d.Theme()
 	}
 	return out
 }
