@@ -242,7 +242,7 @@ kipitid); `web/e2e/kipitid.e2e.ts` the friend journey on a second app (`E2E_PORT
 Files stay under 500 lines (revive `file-length-limit`, oxlint `max-lines`), except
 the vendored `web/src/components/ui/`.
 
-Releases: a `chore(release): X.Y.Z` PR bumping `VERSION`; merging it tags, publishes `ghcr.io/kipit-labs/kipitrek:X.Y.Z` and creates the GitHub release (`.github/workflows/release.yml`). Production runs on the homelab's k3s cluster, which pins the image in its own manifests.
+Releases: a `chore(release): X.Y.Z` PR bumping `VERSION`; merging it tags, publishes `ghcr.io/kipit-labs/kipitrek:X.Y.Z` and creates the GitHub release (`.github/workflows/release.yml`).
 
 ## Architecture
 

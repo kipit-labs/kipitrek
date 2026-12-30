@@ -1,7 +1,7 @@
 # kipitrek
 
-All your hikes on one map. Go API + embedded React app, PostgreSQL + PostGIS. Part of kipit-labs; prod runs on
-the homelab k3s cluster (ArgoCD). `README.md` has the architecture, data model, API and configuration: keep it current with every change.
+All your hikes on one map. Go API + embedded React app, PostgreSQL + PostGIS. Part of kipit-labs. `README.md` has
+the architecture, data model, API and configuration: keep it current with every change.
 
 ## Rules
 - Clean architecture, dependencies point inward: `domain` (entities, ports, errors) has no framework imports;
