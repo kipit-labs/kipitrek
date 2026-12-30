@@ -123,6 +123,33 @@ func TestPeopleSignedInAheadOfTheSync(t *testing.T) {
 	}
 }
 
+// Someone's first sign-in under way as the sync brings them: the sync waits for it, then updates who it made instead of
+// failing, which would leave out every change after theirs.
+func TestPeopleSigningInDuringTheSync(t *testing.T) {
+	ctx := t.Context()
+	p, issuer := people(t)
+	sub := uuid.NewString()
+	signIn := p.db.Begin()
+	defer signIn.Rollback()
+	cy, err := NewAccounts(signIn).CreateExternalUser(ctx, domain.User{Account: accounts.Account{Email: uuid.NewString() + "@test.local"}},
+		accounts.ExternalIdentity{Issuer: issuer, Subject: sub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	synced := make(chan error, 1)
+	go func() { synced <- p.UpsertUser(ctx, client.User{Subject: sub, Name: "Cy"}) }()
+	waitingFor(t, p.db, "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO identities%'")
+	if err := signIn.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-synced; err != nil {
+		t.Fatal(err)
+	}
+	if got := p.user(t, sub); got.ID != cy.ID || got.Name != "Cy" {
+		t.Errorf("Cy: %+v, signed in as %s", got, cy.ID)
+	}
+}
+
 // Handing over takes over the person kipitid's sync made, with their name: the account keeps its own visibility, and
 // the person's tags show as far as they did. All or nothing with the link.
 func TestUserHandOverKeepsVisibility(t *testing.T) {

@@ -35,6 +35,14 @@ func of(column string) string {
 // it doesn't know (or none) leaves the user's as it was, none for a new one. The visibility in force follows
 // kipitid's, unless the account has its own (domain.User.VisibilityFrom).
 func (p *People) UpsertUser(ctx context.Context, u client.User) error {
+	err := p.upsertUser(ctx, u)
+	if errors.Is(err, errConflict) { // their first sign-in made them meanwhile: there is someone to update now
+		err = p.upsertUser(ctx, u)
+	}
+	return err
+}
+
+func (p *People) upsertUser(ctx context.Context, u client.User) error {
 	lang := domain.Language(u.Language)
 	if !lang.Valid() {
 		lang = ""
