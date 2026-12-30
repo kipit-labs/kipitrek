@@ -89,7 +89,7 @@ function AddByIdCard() {
       <div className="flex items-center gap-3">
         <PersonLink person={profile.data.user} className="min-w-0 flex-1 hover:underline">
           <PersonRow
-            person={{ id: profile.data.user.id, name: displayName(profile.data.user) }}
+            person={{ ...profile.data.user, name: displayName(profile.data.user) }}
             src={picture(profile.data.user)}
             meta={notJoined(profile.data.user)}
           />

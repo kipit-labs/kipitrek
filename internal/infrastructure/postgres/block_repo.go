@@ -76,7 +76,7 @@ func (r *FriendshipRepository) ListBlocks(ctx context.Context, blockerID string)
 		return nil, err
 	}
 	var ms []UserModel
-	err = r.db.WithContext(ctx).Raw(`SELECT u.id, u.name, u.email, u.picture FROM blocks b JOIN users u ON u.id = b.blocked_id
+	err = r.db.WithContext(ctx).Raw(`SELECT u.id, u.name, u.email, u.picture, u.avatar_id FROM blocks b JOIN users u ON u.id = b.blocked_id
 		WHERE b.blocker_id = ? ORDER BY b.created_at DESC, u.id`, ids[0]).Scan(&ms).Error
 	if err != nil {
 		return nil, err

@@ -122,7 +122,7 @@ function Item({ notification: n, onOpen }: { notification: Notification; onOpen:
       onClick={onOpen}
       className="hover:bg-accent focus-visible:ring-ring flex items-start gap-2.5 rounded-md p-2 text-sm outline-none focus-visible:ring-2"
     >
-      <PersonAvatar person={{ id: n.actor.id, name }} src={picture(n.actor)} className="size-8 shrink-0" />
+      <PersonAvatar person={{ id: n.actor.id, avatarId: n.actor.avatarId, name }} src={picture(n.actor)} className="size-8 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className={cn('block wrap-break-word', !n.read && 'font-medium')}>
           {n.actors > 1

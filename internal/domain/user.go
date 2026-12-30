@@ -41,6 +41,9 @@ type User struct {
 	VisibilityFrom string `json:"visibilityFrom"`
 	// Picture is the version of their picture at kipitid, which keeps it, "" without one (social.Person.Picture).
 	Picture string `json:"picture,omitempty"`
+	// AvatarID is their id at kipitid, which their generated avatar is drawn from in every app, "" for an account kipitid's
+	// sync doesn't know: never another provider's subject, which can be an email.
+	AvatarID string `json:"avatarId,omitempty"`
 	// KipitidBanned is set while kipitid bans the person, and SessionsRevokedAt is their last sign-out everywhere
 	// there: no sign-in from before it starts a session. Both come from kipitid's sync.
 	KipitidBanned     bool       `json:"-"`

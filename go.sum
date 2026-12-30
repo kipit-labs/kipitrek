@@ -55,8 +55,8 @@ github.com/kipit-labs/kipitid/accounts v0.7.0 h1:ZMJj3BMFihkzH7o/5ZGyCPwuHmiPThr
 github.com/kipit-labs/kipitid/accounts v0.7.0/go.mod h1:J2O3/67aCz9pGl2Pby0tfe/yAWjAAto6jrM8hcUoSVQ=
 github.com/kipit-labs/kipitid/client v0.6.0 h1:HnCKrbmYAwuWtvDqIEKC70PpfAAwz4IX/AnZcS6s2kI=
 github.com/kipit-labs/kipitid/client v0.6.0/go.mod h1:UoBPfOSx/sboWUHpN8ZuF+RV+mLyDQwkR5TgBEXFGIs=
-github.com/kipit-labs/kipitid/social v0.4.0 h1:0MNYO1c2BwSFz2XaJFLms9cyIvqlKp9+vdZ2K7HyY5Q=
-github.com/kipit-labs/kipitid/social v0.4.0/go.mod h1:27TPwL/E6DgOSe27tb+D2MDWMwP5Wy40jUqS1P8mtVc=
+github.com/kipit-labs/kipitid/social v0.4.1-0.20261230115812-49054704a286 h1:9nrMt2NDGGL5UcMr6PiFGlxAc9UfITjhj9qqaAepW6w=
+github.com/kipit-labs/kipitid/social v0.4.1-0.20261230115812-49054704a286/go.mod h1:27TPwL/E6DgOSe27tb+D2MDWMwP5Wy40jUqS1P8mtVc=
 github.com/lib/pq v1.12.3 h1:tTWxr2YLKwIvK90ZXEw8GP7UFHtcbTtty8zsI+YjrfQ=
 github.com/lib/pq v1.12.3/go.mod h1:/p+8NSbOcwzAEI7wiMXFlgydTwcgTr3OSKMsD2BitpA=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=

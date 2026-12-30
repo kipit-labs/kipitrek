@@ -24,7 +24,7 @@ const hikeOrder = "started_at DESC NULLS LAST, created_at DESC"
 // withOwner loads each hike's owner, minus their credentials.
 func withOwner(db *gorm.DB) *gorm.DB {
 	return db.Preload("User", func(db *gorm.DB) *gorm.DB {
-		return db.Select("id, email, name, picture, visibility, created_at")
+		return db.Select("id, email, name, picture, avatar_id, visibility, created_at")
 	})
 }
 
@@ -151,7 +151,7 @@ func (r *HikeRepository) loadParticipants(ctx context.Context, viewer uuid.UUID,
 	err := r.db.WithContext(ctx).
 		Table("users").
 		// Each as far as the hike shows through them.
-		Select("p.hike_id, users.id, users.email, users.name, users.picture, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
+		Select("p.hike_id, users.id, users.email, users.name, users.picture, users.avatar_id, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
 		Joins("JOIN hikes h ON h.id = p.hike_id").
 		Where("h.id IN ?", ids).
@@ -281,7 +281,7 @@ func (r *HikeRepository) DeleteMany(ctx context.Context, userID uuid.UUID, ids [
 func (r *HikeRepository) ListParticipants(ctx context.Context, viewer, hikeID uuid.UUID) ([]domain.User, error) {
 	var ms []UserModel
 	err := r.db.WithContext(ctx).
-		Select("users.id, users.email, users.name, users.picture, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
+		Select("users.id, users.email, users.name, users.picture, users.avatar_id, "+stricter("p.visibility", "users.visibility")+" AS visibility, users.created_at").
 		Joins("JOIN hike_participants p ON p.user_id = users.id").
 		Joins("JOIN hikes h ON h.id = p.hike_id").
 		Where("h.id = ?", hikeID).

@@ -78,7 +78,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uuid.UUID, aft
 		args["at"], args["id"] = after.At, after.ID
 	}
 	var out []domain.Notification
-	err := r.db.WithContext(ctx).Raw(notifications+`SELECT n.*, u.name AS actor_name, u.picture AS actor_picture, h.name AS hike_name
+	err := r.db.WithContext(ctx).Raw(notifications+`SELECT n.*, u.name AS actor_name, u.picture AS actor_picture, u.avatar_id AS actor_avatar_id, h.name AS hike_name
 FROM n JOIN users u ON u.id = n.actor_id LEFT JOIN hikes h ON h.id = n.hike_id
 `+where+` ORDER BY n.at DESC, n.id DESC LIMIT @limit`, args).Scan(&out).Error
 	return out, err

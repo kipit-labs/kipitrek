@@ -148,7 +148,7 @@ func TestBlocksOfMergedPeople(t *testing.T) {
 	if got := relations(t, friends, dee.ID); len(got) != 2 || got["Y"] != social.RelationOutgoing || got["Z"] != social.RelationFriends {
 		t.Errorf("merged, connections = %v", got)
 	}
-	if u := p.user(t, pers.Subject); u.ID != dee.ID || u.Picture != "v1" {
+	if u := p.user(t, pers.Subject); u.ID != dee.ID || u.Picture != "v1" || u.AvatarID != pers.Subject {
 		t.Errorf("merged into %+v", u)
 	}
 
@@ -163,8 +163,8 @@ func TestBlocksOfMergedPeople(t *testing.T) {
 	if got := blocksOf(t, p.db, dee.ID); !slices.Equal(got, want) {
 		t.Errorf("left, blocks = %v, want %v", got, want)
 	}
-	if u := p.user(t, pers.Subject); u.Picture != "v1" {
-		t.Errorf("left with picture %q", u.Picture)
+	if u := p.user(t, pers.Subject); u.Picture != "v1" || u.AvatarID != pers.Subject {
+		t.Errorf("left with picture %q, avatar id %q", u.Picture, u.AvatarID)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestLeaveKeepsBlocks(t *testing.T) {
 	l.must(t, l.p.UpsertUser(ctx, client.User{Subject: "ana", Name: "ana", Picture: "v1"}))
 	block(t, l.db, l.ana, l.bo)
 	l.must(t, l.a.Leave(ctx, contractIssuer, l.ana))
-	if ana, err := l.a.GetUser(ctx, l.ana); err != nil || ana.Picture != "" {
+	if ana, err := l.a.GetUser(ctx, l.ana); err != nil || ana.Picture != "" || ana.AvatarID != "" {
 		t.Errorf("ana left with %+v, %v", ana, err)
 	}
 	synced := SyncedFriendships{l.friends}

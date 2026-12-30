@@ -294,7 +294,7 @@ func TestAPILeaveKipitid(t *testing.T) {
 	}
 	after := rows(t, l.db)
 
-	// Hikes, tags, friendships, kudos and the rest: every row the same, but for how people sign in.
+	// Hikes, tags, friendships, kudos and the rest: every row the same, but for how people sign in and what is kipitid's.
 	if ts := differ(before, after); !slices.Equal(ts, []string{"audit_events", "identities", "kipitid_cursors", "password_resets", "sessions", "user_groups", "users"}) {
 		t.Errorf("leaving changed %v", ts)
 	}
@@ -306,7 +306,7 @@ func TestAPILeaveKipitid(t *testing.T) {
 	if got := edited(after["identities"], `"left:`, `"`); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const signIn = `"(banned_at|kipitid_banned|kipitid_visibility|link_visibility|import_owed_at)": [^,}]*`
+	const signIn = `"(banned_at|kipitid_banned|kipitid_visibility|link_visibility|import_owed_at|avatar_id)": [^,}]*`
 	if got, was := edited(after["users"], signIn, ""), edited(before["users"], signIn, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
 	}

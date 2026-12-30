@@ -9,7 +9,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/kipit-labs/kipitid/accounts v0.7.0
 	github.com/kipit-labs/kipitid/client v0.6.0
-	github.com/kipit-labs/kipitid/social v0.4.0
+	github.com/kipit-labs/kipitid/social v0.4.1-0.20261230115812-49054704a286
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/muktihari/fit v0.28.8
 	github.com/pressly/goose/v3 v3.28.0

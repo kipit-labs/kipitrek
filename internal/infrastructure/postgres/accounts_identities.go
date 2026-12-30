@@ -158,7 +158,7 @@ func (a *Accounts) UnlinkIdentity(ctx context.Context, userID, id string) (accou
 	}
 	// What kipitid said of the account goes with it: linked again, its next sync is a first one.
 	is, err := a.identities(ctx, `WITH gone AS (DELETE FROM identities i WHERE i.id = ? AND i.user_id = ? AND `+signsIn+` RETURNING i.*),
-		forgotten AS (UPDATE users SET kipitid_visibility = NULL, link_visibility = NULL, picture = '' WHERE id IN (SELECT user_id FROM gone))
+		forgotten AS (UPDATE users SET kipitid_visibility = NULL, link_visibility = NULL, picture = '', avatar_id = '' WHERE id IN (SELECT user_id FROM gone))
 		SELECT * FROM gone`, i, user)
 	if err != nil || len(is) > 0 {
 		return firstOr(is), err

@@ -103,6 +103,7 @@ type accountRow struct {
 	KipitidVisibility *string    `gorm:"column:kipitid_visibility"`
 	VisibilityFrom    string     `gorm:"column:visibility_from"`
 	Picture           string     `gorm:"column:picture"`
+	AvatarID          string     `gorm:"column:avatar_id"`
 	KipitidBanned     bool       `gorm:"column:kipitid_banned"`
 	SessionsRevokedAt *time.Time `gorm:"column:sessions_revoked_at"`
 	MFA               bool       `gorm:"column:mfa"`
@@ -124,6 +125,7 @@ func (r accountRow) domain() domain.User {
 		KipitidVisibility: social.Visibility(deref(r.KipitidVisibility)),
 		VisibilityFrom:    r.VisibilityFrom,
 		Picture:           r.Picture,
+		AvatarID:          r.AvatarID,
 		KipitidBanned:     r.KipitidBanned,
 		SessionsRevokedAt: r.SessionsRevokedAt,
 	}
@@ -132,7 +134,7 @@ func (r accountRow) domain() domain.User {
 // selectAccounts reads users u whole, as accountRow.
 const selectAccounts = `SELECT u.id, u.email, u.email_verified_at, u.name, u.username, u.password_hash, u.language, u.banned_at,
 	u.ban_reason, u.created_at, u.totp_secret, u.import_owed_at IS NOT NULL AS link_owed, u.visibility, u.kipitid_visibility,
-	u.visibility_from, u.picture, u.kipitid_banned, u.sessions_revoked_at,
+	u.visibility_from, u.picture, u.avatar_id, u.kipitid_banned, u.sessions_revoked_at,
 	(u.totp_secret <> '' OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS mfa,
 	coalesce((SELECT string_agg(g.name, ',' ORDER BY g.name) FROM user_groups g WHERE g.user_id = u.id), '') AS groups`
 
