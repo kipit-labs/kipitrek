@@ -76,4 +76,4 @@ image, no browser to install; `ARGS=` passes options, e.g. `ARGS="--project=ipho
 
 ## Workflow
 Conventional commits, one PR per step; multi-step work is a stack (`gh stack`). Releases are a `chore(release): X.Y.Z`
-PR bumping `VERSION`; deploys bump the image in the homelab ops repo (see the `release` skill).
+PR bumping `VERSION` (see the `release` skill).
