@@ -39,13 +39,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// demo, in the browser's build, takes the place of run (demo_js.go).
-var demo func() error
+// serveDemo, in the browser's build, takes the place of run (demo_js.go).
+var serveDemo func() error
 
 func main() {
 	run := run
-	if demo != nil {
-		run = demo
+	if serveDemo != nil {
+		run = serveDemo
 	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
