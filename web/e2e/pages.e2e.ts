@@ -194,7 +194,7 @@ test('every admin page opens', async ({ page, account, admin: _ }) => {
   await page.goto('/admin')
   await page.getByRole('link', { name: 'Audit log' }).click()
   await renders(page, h1(page, 'Audit log'))
-  await expect(page).toHaveTitle('Audit log · kipitrek')
+  await expect(page).toHaveTitle('Audit log')
   // A table on a wide screen, a list on a phone: the other one is hidden.
   await expect(page.getByText('Authenticator app added').filter({ visible: true }).first()).toBeVisible()
   await page.goto('/admin')
