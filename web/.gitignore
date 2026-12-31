@@ -12,6 +12,8 @@ dist/*
 !dist/.gitkeep
 dist-ssr
 /pages/
+# make demo
+/src/demo/gen/
 *.local
 
 # Editor directories and files

@@ -29,6 +29,7 @@ import { usePageTitle } from '@kipit-labs/kipitidy/page-title'
 import { Toaster } from '@kipit-labs/kipitidy/sonner'
 import { SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
+import { DemoPlan } from '@/demo/DemoPlan'
 import { displayName } from '@/features/account/displayName'
 import { LanguageSwitcher } from '@/features/account/LanguageSwitcher'
 import { SettingsPage } from '@/features/account/SettingsPage'
@@ -78,7 +79,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <Theme />
         <TooltipProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL /* the demo's is a folder */}>
             <Accounts>
               <Session />
               <NewRecoveryCodes />
@@ -207,7 +208,7 @@ function AuthHeader() {
   return (
     <div className="flex items-center justify-between gap-2">
       {/* A full page load: the home page is served by the server, not the app. */}
-      <a href="/">
+      <a href={import.meta.env.BASE_URL}>
         <Logo className="text-xl" />
       </a>
       <LanguageSwitcher />
@@ -254,7 +255,9 @@ function Social({ children }: { children: ReactNode }) {
 
 /** The route planner, where the server has a router. */
 function Planner() {
-  return useAuthState().data?.planner ? <PlanPage /> : <Navigate to="/" replace />
+  const planner = useAuthState().data?.planner
+  if (import.meta.env.MODE === 'demo') return <DemoPlan />
+  return planner ? <PlanPage /> : <Navigate to="/" replace />
 }
 
 function ConnectAgentPage() {

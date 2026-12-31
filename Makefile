@@ -9,7 +9,7 @@ COVERAGE_FLOOR := 86
 # The browsers image must match the installed @playwright/test.
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 
-.PHONY: dev-db dev-api dev-web web build test test-integration cover e2e lint up down import-peaks
+.PHONY: dev-db dev-api dev-web web build test test-integration cover e2e demo e2e-demo lint up down import-peaks
 
 dev-db: ## Start PostGIS and Mailpit (inbox at http://localhost:8025)
 	docker compose up -d db mailpit
@@ -42,6 +42,20 @@ e2e: web ## UI tests in real browsers (WebKit at phone size, Chromium desktop). 
 	docker run --rm --network host --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e DATABASE_URL -e E2E_PORT \
 		-v $(CURDIR):$(CURDIR) -w $(CURDIR)/web mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble \
 		node_modules/.bin/playwright test $(ARGS)
+
+demo: ## Build the website's demo's server and database for the browser: web's `pnpm pages` puts them in web/pages/demo. Needs `make web`
+	mkdir -p web/src/demo/gen
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o web/src/demo/gen/server.wasm ./cmd/kipitrek
+	gzip -9 -n -c web/src/demo/gen/server.wasm > web/src/demo/gen/server.bin
+	rm web/src/demo/gen/server.wasm
+	cp -f "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/src/demo/gen/
+	cd web && node scripts/demo-database.mjs
+
+e2e-demo: web demo ## The website as published, its demo opened in WebKit, Chromium and Firefox
+	cd web && pnpm run pages
+	docker run --rm --network host --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e E2E_PORT \
+		-v $(CURDIR):$(CURDIR) -w $(CURDIR)/web mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble \
+		node_modules/.bin/playwright test -c playwright.demo.config.ts $(ARGS)
 
 lint: ## gofmt, vet, layer rules (.golangci.yml), oxlint
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run

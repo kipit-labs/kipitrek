@@ -1,5 +1,5 @@
 // The project's public page, web/pages/, published at https://kipit-labs.github.io/kipitrek/ (.github/workflows/pages.yml):
-// the built home page for people who don't have a server yet. The ways to sign in become the ways to install, and
+// the built home page for people who don't have a server yet. The ways to sign in become the demo (src/demo) and how to install, and
 // links go under /kipitrek/, French in /kipitrek/fr/. Run it after pnpm build. It fails when the home page no longer has
 // what it replaces.
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -17,7 +17,7 @@ const texts = {
     file: 'home.html',
     nav: 'Language and links',
     install: 'Get started',
-    source: 'Source code',
+    demo: 'Try the demo',
     closing: 'Run kipitrek on your own server, drop in your GPX or FIT files and watch the map fill up.',
   },
   fr: {
@@ -25,7 +25,7 @@ const texts = {
     file: 'home.fr.html',
     nav: 'Langue et liens',
     install: 'Installer',
-    source: 'Code source',
+    demo: 'Essayer la démo',
     closing: 'Installez kipitrek sur votre serveur, déposez vos fichiers GPX ou FIT et regardez la carte se remplir.',
   },
 }
@@ -43,14 +43,14 @@ const files = new Set(['og.png'])
 const move = (file) => (files.add(file), base + file)
 
 await rm(out, { recursive: true, force: true })
-for (const [lang, { dir, file, nav, install, source, closing }] of Object.entries(texts)) {
+for (const [lang, { dir, file, nav, install, demo, closing }] of Object.entries(texts)) {
   const { home } = JSON.parse(await readFile(path.resolve(import.meta.dirname, `../src/locales/${lang}.json`), 'utf8'))
   let html = await readFile(path.join(dist, file), 'utf8')
   html = html.replace(/<script type="module".*?<\/script>/gs, '')
   html = html.replace(/<link rel="(manifest|modulepreload)"[^>]*>|<meta name="(apple-)?mobile-web-app[^>]*>/g, '') // not the app
   html = swap(html, /<nav([^>]*) aria-label="[^"]*"/g, `<nav$1 aria-label="${nav}"`, 1)
-  html = swap(html, /<a href="\/register"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}#quick-start"$1>${install}</a>`, 3)
-  html = swap(html, /<a href="\/login"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}"$1>${source}</a>`, 3)
+  html = swap(html, /<a href="\/register"([^>]*)>[^<]*<\/a>/g, `<a href="${base}demo/?lang=${lang}"$1>${demo}</a>`, 3)
+  html = swap(html, /<a href="\/login"([^>]*)>[^<]*<\/a>/g, `<a href="${repo}#quick-start"$1>${install}</a>`, 3)
   html = swap(html, escape(home.closing.text), escape(closing), 1)
   for (const [l, { dir: to }] of Object.entries(texts)) html = swap(html, `href="/?lang=${l}"`, `href="${base}${to}"`, 1)
   html = swap(html, 'href="/"', `href="${base}${dir}"`, 1)
@@ -58,7 +58,9 @@ for (const [lang, { dir, file, nav, install, source, closing }] of Object.entrie
   html = swap(html, '{{APP_URL}}/', site + dir)
   html = swap(html, /(href|src)="\/(?!kipitrek\/)([^"]+)"/g, (_, attr, asset) => `${attr}="${move(asset)}"`)
   const alternates = Object.entries(texts).map(([l, { dir: to }]) => `<link rel="alternate" hreflang="${l}" href="${site}${to}" />`)
-  html = swap(html, '</head>', `${alternates.join('')}</head>`, 1)
+  // A phone's header has no room for both links, which are under the title too.
+  const narrow = '<style>@media (max-width: 40rem) { nav a[href$="#quick-start"] { display: none } }</style>'
+  html = swap(html, '</head>', `${alternates.join('')}${narrow}</head>`, 1)
   await mkdir(path.join(out, dir), { recursive: true })
   await writeFile(path.join(out, dir, 'index.html'), html)
 }

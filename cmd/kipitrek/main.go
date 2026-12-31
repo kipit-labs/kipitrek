@@ -39,8 +39,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// demo, in the browser's build, takes the place of run (demo_js.go).
+var demo func() error
+
 func main() {
 	run := run
+	if demo != nil {
+		run = demo
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "import-peaks":

@@ -97,7 +97,7 @@ func TestFetch(t *testing.T) {
 		{ID: bad, RawGPX: []byte("bad")},
 	}}
 	s := NewService(repo, fakeParser{}, fakeProvider{})
-	s.pause = 0
+	s.Pause = 0
 	n, err := s.Fetch(context.Background())
 	if err != nil || n != 3 {
 		t.Fatalf("n = %d, err = %v", n, err)

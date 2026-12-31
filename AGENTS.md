@@ -34,6 +34,9 @@ the architecture, data model, API and configuration: keep it current with every 
   `_many` too); API errors carry a `code` with a translation. Tests enforce both.
 - Mobile first: the PWA runs on iPhone (WebKit). No feature that needs a native wrapper.
 - Outbound calls are optional: each external service has an env var that turns it off when empty.
+- The website's demo is this server built for WebAssembly (`cmd/kipitrek/demo_js.go`, `web/src/demo`): everything `wire()`
+  reaches must build with `GOOS=js GOARCH=wasm` (`make demo`), and work with one database connection. Never fake a route
+  for it: its made-up hikes go in through the API (`web/src/demo/seed.ts`).
 
 ## Testing
 The tests are the safety net that lets agents change code: a change is done when `make cover`, `make e2e` and
@@ -70,8 +73,9 @@ The tests are the safety net that lets agents change code: a change is done when
 
 ## Commands
 `make dev-db` / `make dev-api` / `make dev-web` / `make test` / `make test-integration` / `make cover` / `make e2e` /
-`make lint` / `make build`. CI runs `make cover` (unit + integration + floor) and `make e2e` (Playwright in its Docker
-image, no browser to install; `ARGS=` passes options, e.g. `ARGS="--project=iphone hikes"`).
+`make demo` / `make e2e-demo` / `make lint` / `make build`. CI runs `make cover` (unit + integration + floor), `make e2e`
+and `make e2e-demo` (Playwright in its Docker image, no browser to install; `ARGS=` passes options, e.g.
+`ARGS="--project=iphone hikes"`).
 `go:embed` needs `web/dist` (`web/dist/.gitkeep` is committed). Skills (`.agents/skills/`): `feature`, `fix`, `release`.
 
 ## Workflow

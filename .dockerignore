@@ -2,5 +2,6 @@
 **/node_modules
 web/dist
 web/pages
+web/src/demo/gen
 web/public/maplibre-gl-*.mjs
 .env

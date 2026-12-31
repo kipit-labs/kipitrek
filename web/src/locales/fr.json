@@ -666,5 +666,18 @@
       "leaveDescription": "Quitter kipitrek efface définitivement vos randonnées, identifications, bravos et commentaires de kipitrek. Votre compte {{name}} reste.",
       "leaveConfirmHome": "Ceci supprime définitivement de kipitrek toutes vos randonnées et itinéraires prévus, avec leurs fichiers GPX, vos identifications sur les randonnées de vos amis, vos bravos et commentaires, et ceux sur vos randonnées. Votre compte {{name}} reste : supprimez-le là-bas pour quitter toutes les applis. Il faudra peut-être vous reconnecter à {{name}} d'abord."
     }
+  },
+  "demo": {
+    "banner": "Démo avec des randonnées inventées, gardées dans cet onglet : recharger la page la recommence.",
+    "install": "Installer kipitrek",
+    "starting": "Préparation de la démo…",
+    "failed": "La démo n'a pas pu démarrer : {{error}}",
+    "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée.",
+    "stuck": "ce navigateur est resté bloqué sur une visite précédente. Quittez-le, rouvrez-le et revenez.",
+    "account": "Dans cette démo, le compte disparaît avec l'onglet : aucun lien d'invitation, aucune clé d'accès ni aucun agent IA ne peut l'atteindre, et aucun e-mail n'est envoyé.",
+    "passkeys": "Pas dans la démo : une clé d'accès resterait sur votre appareil une fois ce compte disparu.",
+    "upload": "Dans la démo, votre fichier reste dans cet onglet. Il n'aura pas de météo, ni d'autres sommets que ceux des randonnées inventées : un vrai serveur les cherche en ligne.",
+    "plan": "Sur votre serveur, vous tracez ici un itinéraire en cliquant sur la carte, et il suit les sentiers. Il faut pour cela un serveur BRouter, que la démo n'a pas.",
+    "planned": "Voir les itinéraires prévus parmi les randonnées"
   }
 }

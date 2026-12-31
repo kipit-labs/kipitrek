@@ -27,12 +27,12 @@ type Service struct {
 	parser   domain.TrackParser
 	provider domain.WeatherProvider
 	now      func() time.Time
-	// pause spaces out requests to the provider.
-	pause time.Duration
+	// Pause spaces out requests to the provider.
+	Pause time.Duration
 }
 
 func NewService(repo domain.WeatherRepository, parser domain.TrackParser, provider domain.WeatherProvider) *Service {
-	return &Service{repo: repo, parser: parser, provider: provider, now: time.Now, pause: time.Second}
+	return &Service{repo: repo, parser: parser, provider: provider, now: time.Now, Pause: time.Second}
 }
 
 // Fetch stores the weather of up to one batch of hikes that lack it and
@@ -54,7 +54,7 @@ func (s *Service) Fetch(ctx context.Context) (int, error) {
 				select {
 				case <-ctx.Done():
 					return n, ctx.Err()
-				case <-time.After(s.pause):
+				case <-time.After(s.Pause):
 				}
 			}
 			if hours, err = s.provider.Hourly(ctx, qs); err != nil {

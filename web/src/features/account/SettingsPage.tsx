@@ -59,7 +59,7 @@ export function SettingsPage() {
                 </ProfileSection>
               )}
               {current.value === 'profile' && !state?.localOff && !atProvider && <EmailSection />}
-              {current.value === 'profile' && (
+              {current.value === 'profile' && import.meta.env.MODE !== 'demo' && (
                 <InstallCard
                   title={t('install.title')}
                   description={t('install.description')}
@@ -70,6 +70,7 @@ export function SettingsPage() {
               )}
               {current.value === 'security' && (
                 <>
+                  {import.meta.env.MODE === 'demo' && <p className="text-sm font-medium">{t('demo.account')}</p>}
                   {!state?.passwordsOff && !state?.localOff && !atProvider && <PasswordSection />}
                   {atProvider ? <AtProvider /> : <SecondFactors />}
                   <Sessions />

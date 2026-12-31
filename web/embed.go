@@ -2,16 +2,12 @@
 package web
 
 import (
-	"embed"
 	"io/fs"
 )
 
-//go:embed all:dist
-var dist embed.FS
-
 // Dist returns the built frontend with dist/ stripped.
 func Dist() fs.FS {
-	sub, err := fs.Sub(dist, "dist")
+	sub, err := fs.Sub(distFS, "dist")
 	if err != nil {
 		panic(err)
 	}

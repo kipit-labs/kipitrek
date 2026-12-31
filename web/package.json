@@ -7,7 +7,7 @@
     "dev": "pnpm copy-maplibre-worker && vite",
     "build": "pnpm copy-maplibre-worker && tsc -b && vite build && vite build --ssr src/home/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && node scripts/precache.mjs && touch dist/.gitkeep",
     "lint": "oxlint",
-    "pages": "node scripts/pages.mjs",
+    "pages": "node scripts/pages.mjs && vite build --mode demo --config vite.demo.config.ts",
     "preview": "vite preview",
     "test": "vitest run"
   },
@@ -39,6 +39,8 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-postgis": "0.3.4",
     "@playwright/test": "^1.65.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^24.13.3",
