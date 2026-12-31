@@ -23,7 +23,7 @@ async function signInAtProvider(page: Page, email: string) {
 async function signOut(page: Page, email: string, phone: boolean) {
   await openNav(page, phone)
   await page.getByRole('button', { name: email }).click()
-  await page.getByRole('menuitem', { name: 'Log out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
 }
 
 test('an account made before kipitid links to it with its password, once', async ({ page, account, phone }) => {
@@ -41,11 +41,11 @@ test('an account made before kipitid links to it with its password, once', async
   await onMap(page)
 
   // Its password is kipitid's now.
-  await page.goto('/settings/security')
+  await page.goto('/settings')
   await expect(
     page.getByText(/^You sign in with localhost:\d+: your password, passkeys and authenticator app are there\.$/),
   ).toBeVisible()
-  await expect(page.getByLabel('Current password')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Change password' })).toHaveCount(0)
 
   // Signing out signs out of kipitid too: it asks who signs in again, and finds the same account at once.
   await signOut(page, account.email, phone)
@@ -58,7 +58,7 @@ test('an account made before kipitid links to it with its password, once', async
   // at the provider instead.
   const login = await page.request.post('/api/auth/login', { data: { email: account.email, password: PASSWORD } })
   expect([login.status(), (await login.json()).code]).toEqual([401, 'invalid_credentials'])
-  await page.goto('/settings/account')
+  await page.goto('/settings')
   await page.getByRole('button', { name: 'Leave kipitrek' }).click()
   await expect(page.getByLabel('Password')).toHaveCount(0)
   await page.getByRole('button', { name: 'Leave kipitrek for good' }).click()

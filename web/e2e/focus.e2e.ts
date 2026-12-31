@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { expect, importGPX, openNav, test } from './fixtures'
+import { expect, importGPX, navTo, test } from './fixtures'
 
 /** The focus and the tab say the page called name, seen from its top. */
 async function arrived(page: Page, name: string, tab = name) {
@@ -10,24 +10,18 @@ async function arrived(page: Page, name: string, tab = name) {
   expect(await page.evaluate(scrolled), `${name} is scrolled`).toBe(false)
 }
 
-/** Opens a page from the sidebar. */
-async function follow(page: Page, phone: boolean, name: string) {
-  await openNav(page, phone)
-  await page.getByRole('link', { name, exact: true }).click()
-}
-
 test('each page of the menu gets the focus on its heading and its name in the tab', async ({ page, account: _, phone }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Map')
   for (const name of ['Stats', 'Calendar', 'Record', 'Map']) {
-    await follow(page, phone, name)
+    await navTo(page, phone, name)
     await arrived(page, name)
   }
-  await follow(page, phone, 'Plan')
+  await navTo(page, phone, 'Plan')
   await arrived(page, 'Plan a route', 'Plan')
 })
 
-test('so do a hike, the page before it, and a part of the settings, in French too', async ({ page, account, phone }) => {
+test('so do a hike, the page before it, and the account, in French too', async ({ page, account, phone }) => {
   // A hike is under another layout, and names itself once loaded; back is a new page too.
   const hike = await importGPX(page, 'track.gpx')
   await page.request.patch('/api/me', { data: { language: 'fr' } })
@@ -38,12 +32,11 @@ test('so do a hike, the page before it, and a part of the settings, in French to
   await page.goBack()
   await arrived(page, 'Randonnées')
 
-  // From the account's menu, on a phone inside the sidebar's sheet: both close first.
-  if (phone) await page.locator('[data-sidebar=trigger]').click()
+  // From the account's menu, on a phone inside the sheet of More: both close first.
+  if (phone) await page.getByRole('button', { name: 'Plus' }).click()
   await page.getByRole('button', { name: account.email }).click()
-  await page.getByRole('menuitem', { name: 'Paramètres' }).click()
-  await page.getByRole('menuitem', { name: 'Sécurité' }).click()
-  await arrived(page, 'Sécurité', 'Paramètres')
+  await page.getByRole('menuitem', { name: 'Compte' }).click()
+  await arrived(page, 'Compte')
 })
 
 test('signed out, a page keeps the focus on the field it asks for, and a public hike names itself', async ({ page, account, visitor }) => {
@@ -67,8 +60,7 @@ test.describe('recording', () => {
     await context.setGeolocation({ latitude: 45.901, longitude: 6.8, accuracy: 5 })
     await expect(page.getByText('GPS ± 5 m')).toBeVisible()
     for (const name of ['Stats', 'Record']) {
-      await openNav(page, phone)
-      await page.getByRole('link', { name, exact: true }).click()
+      await navTo(page, phone, name)
       await arrived(page, name)
     }
     await context.setGeolocation({ latitude: 45.902, longitude: 6.8, accuracy: 5 })

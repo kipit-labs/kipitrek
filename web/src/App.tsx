@@ -11,7 +11,6 @@ import {
   ConfirmEmail,
   ConnectAgent,
   ForgotPassword,
-  Invites,
   LinkAccount,
   Members,
   NewRecoveryCodes,
@@ -30,15 +29,16 @@ import { Toaster } from '@kipit-labs/kipitidy/sonner'
 import { SocialProvider } from '@kipit-labs/social'
 import { TooltipProvider } from '@kipit-labs/kipitidy/tooltip'
 import { DemoPlan } from '@/demo/DemoPlan'
+import { Account } from '@/features/account/Account'
 import { displayName } from '@/features/account/displayName'
 import { LanguageSwitcher } from '@/features/account/LanguageSwitcher'
-import { SettingsPage } from '@/features/account/SettingsPage'
 import { useAccountLanguage } from '@/features/account/useLanguage'
 import { AdminLayout } from '@/features/admin/AdminLayout'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { HikePage } from '@/features/hike-detail/HikePage'
 import { HikesPage } from '@/features/hikes/HikesPage'
 import { MapPage } from '@/features/hikes/MapPage'
+import { AccountsLayout } from '@/features/layout/AccountsLayout'
 import { AppLayout } from '@/features/layout/AppLayout'
 import { GuestLayout } from '@/features/layout/GuestLayout'
 import { Logo } from '@/features/layout/Logo'
@@ -89,7 +89,7 @@ export default function App() {
             </Accounts>
           </BrowserRouter>
           {/* Above the buttons floating at the bottom of a page on a phone: comments, the map's hike list. */}
-          <Toaster richColors mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 4rem)' }} />
+          <Toaster richColors mobileOffset={{ bottom: 'calc(max(var(--tab-bar-height, 0px), env(safe-area-inset-bottom)) + 4rem)' }} />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
@@ -106,9 +106,8 @@ const titles = {
   '/stats': 'stats',
   '/feed': 'activity',
   '/friends': 'friends',
-  '/settings': 'settings',
-  '/admin': 'admin',
-  '/admin/invites': 'invites',
+  '/settings': 'account',
+  '/admin': 'people',
   '/admin/audit': 'audit',
 } as const
 
@@ -116,7 +115,7 @@ const titles = {
 function useTitle(path: string) {
   const { t } = useTranslation()
   if (/^\/(hikes|u)\/./.test(path)) return undefined
-  const page = titles[path.replace(/^\/settings\/.*/, '/settings') as keyof typeof titles]
+  const page = titles[path as keyof typeof titles]
   return page ? t(`nav.${page}`) : ''
 }
 
@@ -150,12 +149,13 @@ function AppRoutes() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/stats" element={<StatsPage />} />
         <Route path="/feed" element={<FeedPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/settings/:section" element={<SettingsPage />} />
+        <Route path="/settings" element={<Account />} />
+        {/* The account's parts had pages of their own, as the invites did. */}
+        <Route path="/settings/:section" element={<Navigate to="/settings" replace />} />
         <Route path="/friends" element={<FriendsPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Members />} />
-          <Route path="invites" element={<Invites />} />
+          <Route path="invites" element={<Navigate to="/admin" replace />} />
           <Route path="audit" element={<AuditLog search={search} />} />
         </Route>
       </Route>
@@ -196,6 +196,7 @@ function Accounts({ children }: { children: ReactNode }) {
       usernames={false}
       agentScopes={{ read: t('agents.read'), write: t('agents.write') }}
       onLanguage={onLanguage}
+      page={AccountsLayout}
       picture={(u) => u.picture && `/api/social/people/${u.id}/picture?v=${u.picture}`}
     >
       {children}

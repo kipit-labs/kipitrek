@@ -17,14 +17,13 @@ import {
 } from '@kipit-labs/kipitidy/alert-dialog'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { MapMarker, MapRoute, MarkerContent, useMap } from '@/components/ui/map'
-import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
 import { useProfile } from '@/features/hike-detail/api'
 import { boundsBetween } from '@/features/hike-detail/profile'
 import { FitBounds } from '@/features/hikes/FitBounds'
 import { useEstimate } from '@/features/hikes/useEstimate'
 import { useHikes, useMarkHikeDone, useUploadHikes } from '@/features/hikes/useHikes'
 import { LayeredMap } from '@/features/map/LayeredMap'
-import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { MapButtons } from '@/features/layout/MapButtons'
 import { codeMessage, errorMessage } from '@/lib/errors'
 import { formatClock, formatDate, formatDistance, formatElevation } from '@/lib/format'
 
@@ -57,8 +56,7 @@ export function RecordPage() {
     <>
       <h1 className="sr-only">{t('nav.record')}</h1>
       <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-        <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
-        <NotificationBell className="bg-background shadow-sm" variant="outline" />
+        <MapButtons />
       </div>
       <LayeredMap className="size-full" center={here ? [here.lon, here.lat] : undefined} zoom={here ? 15 : 2}>
         {plan && <PlannedRouteLine profile={plan} />}

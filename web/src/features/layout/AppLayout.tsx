@@ -1,24 +1,22 @@
-import { Activity, CalendarDays, ChartColumn, Footprints, Map as MapIcon, Route, TableProperties, UsersRound } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useLocation } from 'react-router'
-
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  useSidebar,
-} from '@kipit-labs/kipitidy/sidebar'
+  Activity,
+  CalendarDays,
+  ChartColumn,
+  Footprints,
+  Map as MapIcon,
+  Route,
+  ScrollText,
+  ShieldCheck,
+  TableProperties,
+  UsersRound,
+} from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Link, Outlet, useLocation } from 'react-router'
+
+import { isAdmin } from '@kipit-labs/accounts'
+import { AppShell, type AppShellGroup, type AppShellItem } from '@kipit-labs/kipitidy/app-shell'
 import { SidebarBrand } from '@kipit-labs/kipitidy/sidebar-brand'
+import { useIsMobile } from '@kipit-labs/kipitidy/use-mobile'
 import { useConnections } from '@kipit-labs/social'
 import { DemoBanner } from '@/demo/DemoBanner'
 import { NavUser } from '@/features/account/NavUser'
@@ -30,28 +28,7 @@ import { useStorageAlert } from '@/features/record/useStorageAlert'
 
 import { LogoMark } from './Logo'
 
-// Your own hikes, then what friends share; labels are under nav.
-const groups = [
-  {
-    label: 'yourHikes',
-    items: [
-      { to: '/', label: 'map', icon: MapIcon },
-      { to: '/hikes', label: 'hikes', icon: TableProperties },
-      { to: '/plan', label: 'plan', icon: Route },
-      { to: '/record', label: 'record', icon: Footprints },
-      { to: '/calendar', label: 'calendar', icon: CalendarDays },
-      { to: '/stats', label: 'stats', icon: ChartColumn },
-    ],
-  },
-  {
-    label: 'social',
-    items: [
-      { to: '/feed', label: 'activity', icon: Activity },
-      { to: '/friends', label: 'friends', icon: UsersRound },
-    ],
-  },
-] as const
-
+/** The signed-in app: a sidebar from md; on phones a bottom tab bar, with the pages it has no room for under More. */
 export function AppLayout() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
@@ -60,73 +37,80 @@ export function AppLayout() {
   useGps(status === 'recording' || pathname === '/record')
   useStorageAlert(pathname === '/record')
   return (
-    <SidebarProvider>
-      <Sidebar variant="inset">
-        <SidebarHeader className="gap-3">
+    <AppShell
+      nav={useNav()}
+      moreLabel={t('nav.more')}
+      navLabel={t('nav.main')}
+      skipLabel={t('nav.skip')}
+      renderLink={(item, children) => <Link to={item.href}>{children}</Link>}
+      header={
+        <>
           <SidebarBrand logo={<LogoMark />} name="kipitrek" version={__APP_VERSION__} />
           <UploadDialog />
-        </SidebarHeader>
-        <SidebarContent>
-          {groups.map((group) => (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{t(`nav.${group.label}`)}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <ViewNav items={group.items} />
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
-        </SidebarContent>
-        <SidebarFooter>
-          <NavUser />
-        </SidebarFooter>
-      </Sidebar>
-
-      {/* The inset variant adds an m-2 margin from md up, so the height gives it back. */}
-      <SidebarInset className="relative h-svh overflow-hidden md:h-[calc(100svh-1rem)]">
-        {import.meta.env.MODE === 'demo' ? (
-          <div className="flex h-full flex-col">
-            <DemoBanner />
-            <div className="relative min-h-0 flex-1">
-              <Outlet />
-            </div>
-          </div>
-        ) : (
-          <Outlet />
-        )}
-      </SidebarInset>
-    </SidebarProvider>
+        </>
+      }
+      footer={<NavUser />}
+      // The inset variant adds an m-2 margin from md up, so the height gives it back.
+      className="h-svh overflow-hidden md:h-[calc(100svh-1rem)]"
+    >
+      {import.meta.env.MODE === 'demo' && <DemoBanner />}
+      <div className="relative min-h-0 flex-1">
+        <Outlet />
+      </div>
+    </AppShell>
   )
 }
 
-function ViewNav({ items }: { items: (typeof groups)[number]['items'] }) {
+/** The pages opened every day, then the admin's, folded. */
+function useNav(): AppShellGroup[] {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const { setOpenMobile } = useSidebar()
+  const phone = useIsMobile()
+  const state = useAuthState().data
   const requests = useConnections().data?.incoming.length ?? 0
   const recording = useRecord((s) => s.status !== 'idle')
-  const planner = useAuthState().data?.planner
-  const shown = items.filter(({ to }) => to !== '/plan' || planner || import.meta.env.MODE === 'demo')
 
-  return (
-    <SidebarMenu>
-      {shown.map(({ to, label, icon: Icon }) => (
-        <SidebarMenuItem key={to}>
-          <SidebarMenuButton asChild isActive={pathname === to}>
-            <NavLink to={to} onClick={() => setOpenMobile(false)}>
-              <Icon />
-              {t(`nav.${label}`)}
-            </NavLink>
-          </SidebarMenuButton>
-          {to === '/record' && recording && (
-            <SidebarMenuBadge aria-label={t('nav.recording')}>
-              <span className="size-2 animate-pulse rounded-full bg-red-500" />
-            </SidebarMenuBadge>
-          )}
-          {to === '/friends' && requests > 0 && (
-            <SidebarMenuBadge aria-label={t('nav.friendRequests', { count: requests })}>{requests}</SidebarMenuBadge>
-          )}
-        </SidebarMenuItem>
-      ))}
-    </SidebarMenu>
-  )
+  const page = (href: string, label: string, icon: AppShellItem['icon'], more?: Partial<AppShellItem>): AppShellItem => ({
+    href,
+    label,
+    icon,
+    current: pathname === href,
+    // A hike is under Hikes; the map and the people have no page under them.
+    active: pathname === href || (href === '/hikes' && pathname.startsWith('/hikes/')),
+    ...more,
+  })
+  const waiting = requests > 0 && { badge: requests, badgeLabel: t('nav.friendRequests', { count: requests }) }
+  const live = recording && {
+    badge: <span className="block size-2 animate-pulse rounded-full bg-red-500" />,
+    badgeLabel: t('nav.recording'),
+  }
+  const planner = state?.planner || import.meta.env.MODE === 'demo'
+
+  return [
+    {
+      items: [
+        page('/', t('nav.map'), MapIcon),
+        page('/hikes', t('nav.hikes'), TableProperties),
+        page('/record', t('nav.record'), Footprints, { ...live }),
+        ...(planner ? [page('/plan', t('nav.plan'), Route, { tab: false })] : []),
+        page('/calendar', t('nav.calendar'), CalendarDays, { tab: false }),
+        page('/stats', t('nav.stats'), ChartColumn, { tab: false }),
+        // On phones a waiting friend request counts here too: More hides Friends.
+        page('/feed', t('nav.activity'), Activity, { ...(phone && waiting) }),
+        page('/friends', t('nav.friends'), UsersRound, { tab: false, ...waiting }),
+      ],
+    },
+    ...(state?.user && isAdmin(state.user)
+      ? [
+          {
+            label: t('nav.admin'),
+            fold: true,
+            items: [
+              page('/admin', t('nav.people'), ShieldCheck, { tab: false }),
+              page('/admin/audit', t('nav.audit'), ScrollText, { tab: false }),
+            ],
+          },
+        ]
+      : []),
+  ]
 }

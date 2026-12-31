@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import postgres from 'postgres'
 
 import { databaseURL } from '../playwright.config'
-import { test as base, expect, importGPX, PASSWORD } from './fixtures'
+import { test as base, expect, importGPX, navTo, PASSWORD } from './fixtures'
 import { totp } from './totp'
 
 // Every page and every tab, opened once with data in it. The app has no error boundary: a component that throws
@@ -17,15 +17,6 @@ async function renders(page: Page, where: Locator) {
 }
 
 const h1 = (page: Page, name: string) => page.getByRole('heading', { name, level: 1, exact: true })
-
-/** Opens each section of a page that has its own URL, from the page's own navigation. */
-async function everySection(page: Page, nav: Locator) {
-  await expect(nav.getByRole('link').first()).toBeVisible()
-  for (const name of await nav.getByRole('link').allInnerTexts()) {
-    await page.goto((await nav.getByRole('link', { name, exact: true }).getAttribute('href'))!)
-    await renders(page, h1(page, name).first()) // the header and the section both name it
-  }
-}
 
 /** Picks every option of a segmented control in turn: each one renders the page another way. */
 async function everyOption(page: Page, name: string, where: Locator) {
@@ -132,9 +123,14 @@ test('every view of a hike opens, planned and recording too', async ({ page, acc
   await renders(page, page.getByText(`Following ${planned.name}`))
 })
 
-test('every settings section opens', async ({ page, account: _ }) => {
-  await page.goto('/settings')
-  await everySection(page, page.getByRole('navigation', { name: 'Settings' }))
+test('the account opens, from the addresses its parts had too', async ({ page, account: _ }) => {
+  for (const path of ['/settings', '/settings/security', '/settings/preferences', '/settings/account']) {
+    await page.goto(path)
+    await renders(page, h1(page, 'Account'))
+    await expect(page).toHaveURL(/\/settings$/)
+  }
+  for (const name of ['Profile', 'Signing in', "Where you're signed in", 'Connected AI agents', 'Your data'])
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
 })
 
 test('every page about a friend opens, with their hikes in it', async ({ page, account: _, friend }) => {
@@ -179,7 +175,7 @@ test('every shared and signed-out page opens', async ({ page, account, visitor }
   }
 })
 
-test('every admin page opens', async ({ page, account, admin: _ }) => {
+test('every admin page opens', async ({ page, account, admin: _, phone }) => {
   await page.goto('/admin')
   await renders(page, h1(page, 'People'))
   // The shared database may hold many people: this one, found by email.
@@ -187,12 +183,15 @@ test('every admin page opens', async ({ page, account, admin: _ }) => {
   await page.getByRole('button', { name: 'Trail Admin', exact: true }).click()
   await renders(page, page.getByRole('dialog', { name: 'Trail Admin' }))
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Invite someone' }).click()
-  await renders(page, h1(page, 'Invites'))
+  await page.getByRole('button', { name: 'Invite someone' }).click()
+  await renders(page, page.getByRole('dialog', { name: 'Invite someone' }))
+  await page.keyboard.press('Escape')
+  await page.goto('/admin/invites') // a page of its own before
+  await renders(page, h1(page, 'People'))
+  await expect(page).toHaveURL(/\/admin$/)
 
-  // The audit log, from the page and from someone's sheet: their events alone.
-  await page.goto('/admin')
-  await page.getByRole('link', { name: 'Audit log' }).click()
+  // The audit log, from the navigation and from someone's sheet: their events alone.
+  await navTo(page, phone, 'Audit log')
   await renders(page, h1(page, 'Audit log'))
   await expect(page).toHaveTitle('Audit log')
   // A table on a wide screen, a list on a phone: the other one is hidden.

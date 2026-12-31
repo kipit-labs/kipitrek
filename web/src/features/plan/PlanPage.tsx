@@ -7,14 +7,13 @@ import { toast } from 'sonner'
 import { Button } from '@kipit-labs/kipitidy/button'
 import { FloatingInput } from '@kipit-labs/kipitidy/floating-input'
 import { Segmented, SegmentedItem } from '@kipit-labs/kipitidy/segmented'
-import { SidebarTrigger } from '@kipit-labs/kipitidy/sidebar'
 import { MapControls, MapMarker, MapRoute, MarkerContent, useMap } from '@/components/ui/map'
 import { MAX_NAME_LENGTH } from '@/features/hikes/api'
 import { unionBounds } from '@/features/hikes/bounds'
 import { useEstimate } from '@/features/hikes/useEstimate'
 import { useHikes, useUploadHikes } from '@/features/hikes/useHikes'
 import { LayeredMap } from '@/features/map/LayeredMap'
-import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { MapButtons } from '@/features/layout/MapButtons'
 import { ElevationLine } from '@/features/record/ElevationLine'
 import { ROUTE_COLOR } from '@/features/record/route'
 import { distanceM, toGpx } from '@/features/record/track'
@@ -37,8 +36,7 @@ export function PlanPage() {
   return (
     <>
       <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-        <SidebarTrigger className="bg-background shadow-sm" variant="outline" />
-        <NotificationBell className="bg-background shadow-sm" variant="outline" />
+        <MapButtons />
       </div>
       <h1 className="sr-only">{t('plan.title')}</h1>
       {/* Opens on the route being drawn, else where you hike, so once that is known. */}
