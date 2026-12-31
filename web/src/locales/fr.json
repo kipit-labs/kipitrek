@@ -387,7 +387,7 @@
     "noData": "Cette randonnée n'a ni altitude, ni temps, ni données de capteurs à afficher.",
     "speedUnit": "Unité de vitesse",
     "zoomRange": "Plage de zoom",
-    "brushHint": "Glissez ici ou Maj + glisser sur un graphique pour zoomer · double-clic pour réinitialiser"
+    "brushHint": "Glissez ici ou Maj + glisser sur un graphique pour zoomer, double-clic pour réinitialiser"
   },
   "series": {
     "elevation": "Altitude",
@@ -608,7 +608,7 @@
     "following": "Itinéraire : {{name}}",
     "stopFollowing": "Ne plus suivre cet itinéraire",
     "followRoute": "Suivre sur le terrain",
-    "left": "Reste {{distance}} · {{gain}} D+",
+    "left": "Reste {{distance}} et {{gain}} D+",
     "arrival": "Arrivée vers {{time}}",
     "elevationAhead": "Dénivelé de l'itinéraire"
   },

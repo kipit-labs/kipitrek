@@ -176,12 +176,12 @@ func hikePageHandler(static fs.FS, appURL string, hikes HikeMeta) http.HandlerFu
 
 // withHikeMeta replaces the page title and adds preview tags before </head>.
 func withHikeMeta(page []byte, h *domain.Hike, base string) []byte {
-	desc := fmt.Sprintf("%.1f km · %d m D+", h.DistanceM/1000, int(h.ElevationGainM+0.5))
+	desc := fmt.Sprintf("%.1f km, %d m D+", h.DistanceM/1000, int(h.ElevationGainM+0.5))
 	if h.StartedAt != nil {
-		desc += " · " + h.StartedAt.Format("January 2, 2006")
+		desc += ", on " + h.StartedAt.Format("January 2, 2006")
 	}
 	if h.Owner != nil && h.Owner.Name != "" {
-		desc += " · by " + h.Owner.Name
+		desc += " by " + h.Owner.Name
 	}
 	title := html.EscapeString(h.Name)
 	url := html.EscapeString(base + "/hikes/" + h.ID.String())
@@ -199,6 +199,6 @@ func withHikeMeta(page []byte, h *domain.Hike, base string) []byte {
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>`, title, desc, url, image)
-	page = bytes.Replace(page, []byte("<title>kipitrek</title>"), []byte("<title>"+title+" · kipitrek</title>"), 1)
+	page = bytes.Replace(page, []byte("<title>kipitrek</title>"), []byte("<title>"+title+"</title>"), 1)
 	return bytes.Replace(page, []byte("</head>"), []byte(tags), 1)
 }

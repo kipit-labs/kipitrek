@@ -111,7 +111,7 @@ test('a long comment thread scrolls in its panel, the comment box stays in view'
     expect(posted.ok()).toBeTruthy()
   }
   await page.goto(`/hikes/${hike.id}`)
-  await page.getByRole('button', { name: 'Comments · 15' }).click()
+  await page.getByRole('button', { name: 'Comments (15)' }).click()
   const panel = page.getByRole('region', { name: 'Comments' })
   const box = panel.getByLabel('Add a comment')
   await box.fill('The newest one')

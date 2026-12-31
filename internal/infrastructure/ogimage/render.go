@@ -95,7 +95,7 @@ func Render(h *domain.Hike, segments []domain.Segment) ([]byte, error) {
 	}
 	if h.Owner != nil {
 		if sub != "" {
-			sub += " · "
+			sub += " "
 		}
 		sub += "by " + ownerName(h.Owner)
 	}

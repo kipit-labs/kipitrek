@@ -371,7 +371,7 @@
     "noData": "This hike has no elevation, time or sensor data to chart.",
     "speedUnit": "Speed unit",
     "zoomRange": "Zoom range",
-    "brushHint": "Drag here or Shift + drag on a chart to zoom · double-click to reset"
+    "brushHint": "Drag here or Shift + drag on a chart to zoom, double-click to reset"
   },
   "series": {
     "elevation": "Elevation",
@@ -588,7 +588,7 @@
     "following": "Following {{name}}",
     "stopFollowing": "Stop following this route",
     "followRoute": "Follow on the trail",
-    "left": "{{distance}} left · {{gain}} D+",
+    "left": "{{distance}} and {{gain}} D+ left",
     "arrival": "Arrival around {{time}}",
     "elevationAhead": "Elevation along the route"
   },
