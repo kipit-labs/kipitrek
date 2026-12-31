@@ -1,13 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { demo } from "@kipit-labs/kipitidy/demo-vite";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 
 import app from "./vite.config.ts";
-
-const base = "/kipitrek/demo/";
-
-/** What shows while the server downloads: in the page itself, before any script. */
-const start = readFileSync(path.resolve(import.meta.dirname, "src/demo/start.html"), "utf8");
 
 const licence = (name: string) => readFileSync(path.resolve(import.meta.dirname, "node_modules/@electric-sql", name, "LICENSE"), "utf8");
 /** Published beside the database, as PostGIS's licence asks. The source is that of the packages' versions. */
@@ -29,29 +25,19 @@ ${licence("pglite-postgis")}
 
 ${licence("pglite")}`;
 
-/** The app's page, started by the demo, and the demo's service worker beside it. */
-const demo: Plugin = {
-  name: "demo",
-  transformIndexHtml: {
-    order: "pre",
-    handler: (html) => {
-      const page = html
-        .replace('<div id="root"></div>', () => `<div id="root">${start}</div>`)
-        .replace("/src/main.tsx", "/src/demo/main.ts")
-        .replace(/\s*<link rel="manifest"[^>]*>/, "") // not to install
-        .replace("<title>kipitrek</title>", '<meta name="robots" content="noindex" />\n    <title>kipitrek</title>');
-      if (!page.includes("/src/demo/main.ts") || page.includes("manifest") || !page.includes("noindex") || !page.includes(start)) throw new Error("index.html isn't as the demo expects");
-      return page;
-    },
-  },
+const database: Plugin = {
+  name: "demo-database",
   generateBundle(_, bundle) {
     this.emitFile({ type: "asset", fileName: "licences.txt", source: licences });
     // What PGlite reads when it isn't given its files: never asked for, and large.
     for (const file of Object.keys(bundle)) if (/(pglite|initdb)-[^/]*\.(wasm|data)$/.test(file)) delete bundle[file];
-    this.emitFile({ type: "asset", fileName: "demo-sw.js", source: readFileSync(path.resolve(import.meta.dirname, "src/demo/sw.js"), "utf8") });
   },
 };
 
-const config = mergeConfig(app, defineConfig({ base, worker: { format: "es" }, plugins: [demo], build: { target: "es2022", outDir: "pages/demo" } }));
-config.build.rollupOptions.input = path.resolve(import.meta.dirname, "index.html"); // not the home page
-export default config;
+export default mergeConfig(
+  app,
+  defineConfig({
+    worker: { format: "es" },
+    plugins: [demo({ id: "kipitrek", icon: "/favicon.svg", light: { ink: "#0a0a0a", bar: "#2f8f6b" }, dark: { ink: "#fafafa", bar: "#4fbf95" } }), database],
+  }),
+);

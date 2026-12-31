@@ -1,17 +1,17 @@
 // The demo's PostgreSQL with PostGIS: PGlite, on the database scripts/demo-database.mjs made.
 import { PGlite, type Extension } from '@electric-sql/pglite'
+import { compile, download, unzip } from '@kipit-labs/kipitidy/demo-worker'
 
 import data from './gen/database.bin?url'
 import files from './gen/files.bin?url'
 import extension from './gen/postgis.bin?url'
 import postgres from './gen/postgres.bin?url'
-import { load, packed, program } from './load'
 
 const blob = async (res: Promise<Response>) => (await res).blob()
 
 /** Starts it, and gives what runs messages of its protocol. */
 export async function startDatabase() {
-  const [pgliteWasmModule, fsBundle, loadDataDir, archive] = await Promise.all([program(load(postgres)), blob(load(files)), blob(load(data)), blob(packed(extension))])
+  const [pgliteWasmModule, fsBundle, loadDataDir, archive] = await Promise.all([compile(postgres), blob(unzip(files)), blob(unzip(data)), blob(download(extension))])
   const postgis: Extension = {
     name: 'postgis',
     setup: async (_pg, emscriptenOpts) => {
