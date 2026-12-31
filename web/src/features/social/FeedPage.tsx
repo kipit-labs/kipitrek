@@ -4,15 +4,17 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { Button } from '@kipit-labs/kipitidy/button'
+import { Meta, MetaItem } from '@kipit-labs/kipitidy/meta'
 import { PersonAvatar } from '@kipit-labs/kipitidy/person-avatar'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { KudosButton, usePicture } from '@kipit-labs/social'
 import { displayName } from '@/features/account/displayName'
 import { useMe } from '@/lib/auth'
 import type { Hike } from '@/features/hikes/api'
+import { HikeFacts } from '@/features/hikes/HikeFacts'
 import { conditionIcons, conditionLabel, conditionOf, tempRange, weatherDetails } from '@/features/hikes/weather'
 import { api } from '@/lib/api'
-import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { PageHeader } from '@/features/layout/PageHeader'
 
 type FeedPage = { hikes: Hike[]; next: string | null }
@@ -70,11 +72,6 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
   const picture = usePicture()
   const others = (hike.participants ?? []).filter((p) => p.id !== viewerId)
   const taggedMe = hike.participants?.some((p) => p.id === viewerId) ?? false
-  const stats = [
-    formatDistance(hike.distanceM),
-    t('hike.gainValue', { value: formatElevation(hike.elevationGainM) }),
-    hike.durationS > 0 ? formatDuration(hike.movingS ?? hike.durationS) : null,
-  ].filter(Boolean)
   const WeatherIcon = hike.weather && conditionIcons[conditionOf(hike.weather.code)]
 
   return (
@@ -91,14 +88,15 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
       <Link to={`/hikes/${hike.id}`} className="block text-base font-semibold hover:underline">
         {hike.name}
       </Link>
-      <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums">
-        {stats.join('\u2003')}
+      <Meta className="text-sm tabular-nums [&_svg]:size-3.5">
+        <HikeFacts distanceM={hike.distanceM} elevationGainM={hike.elevationGainM} durationS={hike.durationS > 0 ? (hike.movingS ?? hike.durationS) : 0} />
         {hike.weather && WeatherIcon && (
-          <span className="inline-flex items-center gap-1" title={weatherDetails(hike.weather)}>
-           &emsp;<WeatherIcon className="size-4" aria-label={conditionLabel(conditionOf(hike.weather.code))} /> {tempRange(hike.weather)}
-          </span>
+          <MetaItem>
+            <WeatherIcon aria-label={conditionLabel(conditionOf(hike.weather.code))} />
+            <span title={weatherDetails(hike.weather)}>{tempRange(hike.weather)}</span>
+          </MetaItem>
         )}
-      </p>
+      </Meta>
       {(taggedMe || others.length > 0) && (
         <p className="text-muted-foreground text-xs">
           {others.length === 0

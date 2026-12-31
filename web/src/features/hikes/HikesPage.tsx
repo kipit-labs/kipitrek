@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@kipit-labs/kipitidy/button'
 import { Checkbox } from '@kipit-labs/kipitidy/checkbox'
+import { Meta, MetaItem } from '@kipit-labs/kipitidy/meta'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import { useMe } from '@/lib/auth'
 import i18n from '@/i18n'
@@ -36,6 +37,7 @@ import { DeleteHikesDialog } from './DeleteHikesDialog'
 import { FilterBar } from './FilterBar'
 import { filterHikes, useHikeFilters } from './filters'
 import { HikeActionsMenu } from './HikeActionsMenu'
+import { HikeFacts } from './HikeFacts'
 import { PlannedBadge } from './PlannedBadge'
 import { TaggedBy } from './TaggedBy'
 import { useExportHikes, useHikes } from './useHikes'
@@ -369,8 +371,6 @@ function NameCell({ row }: { row: HikeRow }) {
   const hike = row.original
   // Shown when the date and distance columns are hidden, on phones.
   const summary = !row.table.getColumn('date')?.getIsVisible()
-    ? [formatDate(hike.startedAt), formatDistance(hike.distanceM), i18n.t('hike.gainValue', { value: formatElevation(hike.elevationGainM) })].filter(Boolean)
-    : null
 
   return (
     <div className="min-w-0">
@@ -382,7 +382,12 @@ function NameCell({ row }: { row: HikeRow }) {
         {hike.planned && <PlannedBadge />}
       </div>
       <TaggedBy hike={hike} userId={userId} className="mt-0.5 pl-4.5" />
-      {summary && <p className="text-muted-foreground mt-0.5 truncate pl-4.5 text-xs tabular-nums">{summary.join('\u2003')}</p>}
+      {summary && (
+        <Meta className="mt-0.5 pl-4.5 tabular-nums">
+          {hike.startedAt && <MetaItem>{formatDate(hike.startedAt)}</MetaItem>}
+          <HikeFacts distanceM={hike.distanceM} elevationGainM={hike.elevationGainM} />
+        </Meta>
+      )}
     </div>
   )
 }

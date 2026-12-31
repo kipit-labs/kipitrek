@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@kipit-labs/kipitidy/button'
-import { formatDate, formatDistance, formatElevation } from '@/lib/format'
+import { Meta, MetaItem } from '@kipit-labs/kipitidy/meta'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import type { Bounds, Hike } from './api'
 import { intersects } from './bounds'
+import { HikeFacts } from './HikeFacts'
 import { PlannedBadge } from './PlannedBadge'
 
 type Props = {
@@ -77,11 +79,10 @@ export function HikeList({ hikes, colors, view, selectedId, onSelect, onHover }:
                     <span className="truncate text-sm font-medium">{h.name}</span>
                     {h.planned && <PlannedBadge />}
                   </span>
-                  <span className="text-muted-foreground block text-xs tabular-nums">
-                    {[formatDate(h.startedAt), formatDistance(h.distanceM), t('hike.gainValue', { value: formatElevation(h.elevationGainM) })]
-                      .filter(Boolean)
-                      .join('\u2003')}
-                  </span>
+                  <Meta className="tabular-nums">
+                    {h.startedAt && <MetaItem>{formatDate(h.startedAt)}</MetaItem>}
+                    <HikeFacts distanceM={h.distanceM} elevationGainM={h.elevationGainM} />
+                  </Meta>
                 </span>
               </button>
             </li>
