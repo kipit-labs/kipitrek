@@ -382,7 +382,7 @@ function NameCell({ row }: { row: HikeRow }) {
         {hike.planned && <PlannedBadge />}
       </div>
       <TaggedBy hike={hike} userId={userId} className="mt-0.5 pl-4.5" />
-      {summary && <p className="text-muted-foreground mt-0.5 truncate pl-4.5 text-xs tabular-nums">{summary.join(' · ')}</p>}
+      {summary && <p className="text-muted-foreground mt-0.5 truncate pl-4.5 text-xs tabular-nums">{summary.join('\u2003')}</p>}
     </div>
   )
 }

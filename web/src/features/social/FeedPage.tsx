@@ -92,10 +92,10 @@ function FeedCard({ hike, viewerId }: { hike: Hike; viewerId: string | undefined
         {hike.name}
       </Link>
       <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums">
-        {stats.join(' · ')}
+        {stats.join('\u2003')}
         {hike.weather && WeatherIcon && (
           <span className="inline-flex items-center gap-1" title={weatherDetails(hike.weather)}>
-            · <WeatherIcon className="size-4" aria-label={conditionLabel(conditionOf(hike.weather.code))} /> {tempRange(hike.weather)}
+           &emsp;<WeatherIcon className="size-4" aria-label={conditionLabel(conditionOf(hike.weather.code))} /> {tempRange(hike.weather)}
           </span>
         )}
       </p>

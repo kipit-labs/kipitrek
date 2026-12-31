@@ -43,9 +43,9 @@ func TestHikePageMeta(t *testing.T) {
 		t.Fatalf("status %d, body %q", rec.Code, page)
 	}
 	for _, want := range []string{
-		`<title>Lac &#34;Blanc&#34; &lt;3 · kipitrek</title>`,
+		`<title>Lac &#34;Blanc&#34; &lt;3</title>`,
 		`<meta property="og:title" content="Lac &#34;Blanc&#34; &lt;3" />`,
-		`content="12.3 km · 850 m D+ · September 20, 2026 · by Ana"`,
+		`content="12.3 km, 850 m D+, on September 20, 2026 by Ana"`,
 		`<meta property="og:image" content="https://hikes.example/api/hikes/` + public.ID.String() + `/card.png" />`,
 		`<link rel="canonical" href="https://hikes.example/hikes/` + public.ID.String() + `" />`,
 	} {

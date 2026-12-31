@@ -80,7 +80,7 @@ export function HikeList({ hikes, colors, view, selectedId, onSelect, onHover }:
                   <span className="text-muted-foreground block text-xs tabular-nums">
                     {[formatDate(h.startedAt), formatDistance(h.distanceM), t('hike.gainValue', { value: formatElevation(h.elevationGainM) })]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join('\u2003')}
                   </span>
                 </span>
               </button>

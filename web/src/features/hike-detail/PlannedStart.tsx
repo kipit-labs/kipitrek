@@ -53,7 +53,7 @@ export function PlannedStart({ distanceM, pace, start: [lon, lat], timeZone }: P
               {t('planned.after', { duration: formatDuration(durationS) })}
             </span>
             {f.dusk && !f.alwaysUp && !f.alwaysDown && (
-              <span className="text-muted-foreground"> · {t('planned.dusk', { time: formatTime(f.dusk, timeZone) })}</span>
+              <span className="text-muted-foreground">, {t('planned.dusk', { time: formatTime(f.dusk, timeZone) })}</span>
             )}
           </p>
           {f.alwaysDown ? (

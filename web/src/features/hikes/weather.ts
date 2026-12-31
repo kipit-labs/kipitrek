@@ -82,7 +82,7 @@ export function tempRange(w: WeatherSummary): string {
   return lo === hi ? degrees(lo) : `${formatNumber(lo)}–${degrees(hi)}`
 }
 
-/** "Rain · 4 mm · gusts 45 km/h", leaving out what is negligible. */
+/** "Rain, 4 mm, gusts 45 km/h", leaving out what is negligible. */
 export function weatherDetails(w: WeatherSummary): string {
   const t = i18n.t
   return [
@@ -92,7 +92,7 @@ export function weatherDetails(w: WeatherSummary): string {
     w.maxGustKmh >= 30 ? t('weather.gusts', { value: formatNumber(Math.round(w.maxGustKmh)) }) : null,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
 }
 
 /**

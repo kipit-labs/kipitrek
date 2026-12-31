@@ -35,7 +35,7 @@ export function CommentsPanel({ hike }: { hike: Hike }) {
       )}
       <Button className="rounded-full shadow-lg" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? <ChevronDown /> : <MessageCircle />}
-        {open ? t('comments.hide') : count > 0 ? `${t('comments.title')} · ${count}` : t('comments.comment')}
+        {open ? t('comments.hide') : count > 0 ? `${t('comments.title')} (${count})` : t('comments.comment')}
       </Button>
     </div>
   )

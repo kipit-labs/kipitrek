@@ -190,7 +190,7 @@ function MonthSummary({ count, distance, elevation }: { count: number; distance:
   const { t } = useTranslation()
   return (
     <>
-      {t('admin.hikeCount', { count })} · {formatDistance(distance)} ·{' '}
+      {t('admin.hikeCount', { count })}&emsp;{formatDistance(distance)}&emsp;
       {t('hike.gainValue', { value: formatElevation(elevation) })}
     </>
   )
@@ -248,8 +248,8 @@ function AgendaItem({ hike, color }: DatedHike) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{hike.name}</span>
           <span className="text-muted-foreground block truncate text-xs tabular-nums">
-            {hikeDetails(hike).join(' · ')}
-            {owner && ` · ${t('calendar.taggedBy', { name: owner })}`}
+            {hikeDetails(hike).join('\u2003')}
+            {owner && `\u2003${t('calendar.taggedBy', { name: owner })}`}
           </span>
         </span>
       </Link>
@@ -272,7 +272,7 @@ function HikeChip({ hike, color, muted }: DatedHike & { muted: boolean }) {
     <div className="flex min-w-0 items-center">
       <Link
         to={`/hikes/${hike.id}`}
-        title={`${hike.name}${owner ? ` (${t('calendar.taggedBy', { name: owner })})` : ''} — ${hikeDetails(hike).join(' · ')}`}
+        title={`${hike.name}${owner ? ` (${t('calendar.taggedBy', { name: owner })})` : ''}: ${hikeDetails(hike).join(', ')}`}
         className={cn(
           'hover:bg-accent flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-1 py-0.5 text-xs transition-colors',
           muted && 'opacity-60',
