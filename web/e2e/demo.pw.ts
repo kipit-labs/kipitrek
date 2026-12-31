@@ -50,10 +50,10 @@ test("shows how far it is while it downloads, and says when it can't start", asy
 test("a file dropped in it is a hike, and every page has something in it", async ({ page, isMobile, browserName }) => {
   await open(page, "en");
   const nav = async (name: string) => {
-    if (isMobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
-    await page.getByRole("link", { name, exact: true }).click();
+    if (isMobile && name !== "Activity") await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: new RegExp(`^${name}( \\(|$)`) }).click();
   };
-  if (isMobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  if (isMobile) await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Import hikes" }).click();
   const dialog = page.getByRole("dialog", { name: "Import hikes" });
   await expect(dialog.getByText("your file stays in this tab")).toBeVisible();
@@ -61,7 +61,7 @@ test("a file dropped in it is a hike, and every page has something in it", async
   await dialog.getByRole("button", { name: "Import 1" }).click();
   await expect(page.getByText("Imported 1 hike")).toBeVisible();
   await expect(dialog).toBeHidden();
-  if (isMobile) await page.keyboard.press("Escape"); // the sidebar
+  if (isMobile) await page.keyboard.press("Escape"); // More
   await page.getByRole("searchbox", { name: "Search hikes" }).fill("Col de la Croix");
   if (browserName !== "firefox") {
     await page.getByRole("link", { name: "Col de la Croix", exact: true }).filter({ visible: true }).click();
@@ -78,13 +78,13 @@ test("a file dropped in it is a hike, and every page has something in it", async
 
 test("an address of the app opens after a first visit, and the hikes download", async ({ page }) => {
   await open(page, "en");
-  await page.goto("settings/account");
+  await page.goto("settings");
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download my hikes" }).click({ timeout: 40_000 });
+  await page.getByRole("link", { name: "Download", exact: true }).click({ timeout: 40_000 });
   expect(await (await download).failure()).toBeNull();
 });
 
 test("keeps passkeys for a real server", async ({ page }) => {
-  await open(page, "en", "settings/security");
+  await open(page, "en", "settings");
   await expect(page.getByText("Not in the demo: a passkey would stay on your device once this account is gone.")).toBeVisible();
 });

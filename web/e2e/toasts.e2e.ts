@@ -35,12 +35,12 @@ test('a toast on the map leaves the hike list clear', async ({ page, account: _,
   await dialog.locator('input[type=file]').setInputFiles(gpxFile('track.gpx'))
   await dialog.getByRole('button', { name: 'Import 1' }).click()
   await expect(dialog).toBeHidden()
-  if (phone) await page.keyboard.press('Escape') // back to the map, out of the sidebar
+  if (phone) await page.keyboard.press('Escape') // back to the map, out of More
 
   // Folded into a button on a phone, open beside the map on a desktop.
   const list = page.getByRole('button', { name: '1 hike' }).or(page.getByRole('region', { name: 'Hikes' }))
   await expect(list).toBeVisible()
-  await expectClear(toast(page, 'Imported 1 hike'), [list, page.getByRole('button', { name: 'Toggle sidebar' })])
+  await expectClear(toast(page, 'Imported 1 hike'), [list, phone ? page.getByRole('navigation', { name: 'Main' }) : page.getByRole('button', { name: 'Toggle sidebar' })])
 })
 
 test('a toast on a hike leaves its header actions and the comments button clear', async ({ page, account: _ }) => {

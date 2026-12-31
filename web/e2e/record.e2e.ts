@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 
-import { expect, openNav, PASSWORD, test } from './fixtures'
+import { expect, navTo, openNav, PASSWORD, test } from './fixtures'
 
 test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.9, longitude: 6.8 } })
 
@@ -180,8 +180,7 @@ test('a full device is said at once, and what it refused is kept once it can be'
   await distance(page, '222 m') // recording goes on
 
   // On the other pages too.
-  await openNav(page, phone)
-  await page.getByRole('link', { name: 'Stats', exact: true }).click()
+  await navTo(page, phone, 'Stats')
   const toast = page.getByRole('listitem').filter({ hasText: "The recording can't be kept on this device" })
   await expect(toast).toBeVisible()
   await setFull(page, false)
@@ -305,7 +304,7 @@ test('signing out keeps the recording on the device', async ({ page, context, ac
   await expect.poll(() => count(page, 'points')).toBe(2)
   await openNav(page, phone)
   await page.getByRole('button', { name: account.email }).click()
-  await page.getByRole('menuitem', { name: 'Log out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()

@@ -19,7 +19,7 @@ export function CommentsPanel({ hike }: { hike: Hike }) {
   if (viewerId === undefined && count === 0) return null
 
   return (
-    <div className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+    <div className="fixed right-4 bottom-[calc(var(--tab-bar-height,0px)+1rem)] z-30 flex flex-col items-end gap-2">
       {open && (
         <section
           aria-label={t('comments.title')}
@@ -29,7 +29,7 @@ export function CommentsPanel({ hike }: { hike: Hike }) {
             path={`/api/hikes/${hike.id}`}
             ownerId={hike.userId}
             plain
-            className="max-h-[min(34rem,calc(100svh-7rem))]"
+            className="max-h-[min(34rem,calc(100svh-7rem-var(--tab-bar-height,0px)))]"
           />
         </section>
       )}

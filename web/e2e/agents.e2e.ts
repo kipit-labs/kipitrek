@@ -9,7 +9,7 @@ test('an AI agent connects by signing in, for what it was allowed, until disconn
   const hike = await importGPX(page, 'track.gpx')
   await openNav(page, phone)
   await page.getByRole('button', { name: account.email }).click()
-  await page.getByRole('menuitem', { name: 'Log out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
 
   // The agent sends its person to the app, signed out: they sign in and let it only read.
@@ -58,7 +58,7 @@ test('an AI agent connects by signing in, for what it was allowed, until disconn
   const listed = await (await call('tools/call', { name: 'list_hikes', arguments: {} })).json()
   expect(listed.result.structuredContent.hikes).toMatchObject([{ id: hike.id, name: hike.name }])
 
-  await page.goto('/settings/security')
+  await page.goto('/settings')
   await page.getByRole('button', { name: 'Disconnect Test agent' }).click()
   await expect(page.getByRole('button', { name: 'Disconnect Test agent' })).toBeHidden()
   expect((await call('tools/list')).status()).toBe(401)

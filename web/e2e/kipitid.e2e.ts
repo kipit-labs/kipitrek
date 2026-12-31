@@ -38,9 +38,9 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   const ana = await member('Ana')
   const bo = await member('Bo')
 
-  // Ana asks Bo by the ID he shared; he sees it at once, and accepts.
+  // Ana asks Bo by the link he shared; he sees it at once, and accepts.
   await ana.page.goto('/friends')
-  await ana.page.getByLabel('Friend ID').fill(bo.id)
+  await ana.page.getByLabel('Their profile link').fill(`${connectedURL}/u/${bo.id}`)
   await ana.page.getByRole('button', { name: 'Add friend' }).click()
   const sent = ana.page.getByRole('list', { name: 'Sent requests' })
   await expect(sent.getByRole('link', { name: 'Bo' })).toBeVisible()
@@ -53,16 +53,19 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await ana.page.reload()
   await expect(ana.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Bo' })).toBeVisible()
 
-  // Her profile is kipitid's: Settings show it, to read alone, and link to its account page.
+  // Her profile is kipitid's: the account page shows it, to read alone, and links to its account page.
   const speaks = await request.post(`${kipitidURL}/test/profile`, { data: { subject: `sub-${ana.email}`, language: 'en' } })
   expect(speaks.ok()).toBeTruthy()
   await ana.page.goto('/settings')
-  await expect(ana.page.getByRole('link', { name: /^Open your localhost:\d+ account$/ })).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
+  // For the profile, and again for the ways to sign in.
+  const account = ana.page.getByRole('link', { name: /^Open your localhost:\d+ account$/ })
+  await expect(account).toHaveCount(2)
+  await expect(account.first()).toHaveAttribute('href', `${kipitidURL}/account?from=kipitrek`)
   await expect(ana.page.getByRole('main').getByText(ana.email)).toBeVisible()
   await expect(ana.page.getByRole('group', { name: 'Name' })).toContainText('Ana')
   await expect(ana.page.getByRole('group', { name: 'Language' })).toContainText('English')
-  for (const role of ['textbox', 'radio'] as const) await expect(ana.page.getByRole('main').getByRole(role)).toHaveCount(0)
-  await ana.page.goto('/settings/preferences')
+  await expect(ana.page.getByRole('main').getByRole('textbox')).toHaveCount(0)
+  await expect(ana.page.getByRole('button', { name: 'Change your name' })).toHaveCount(0)
   await expect(ana.page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
   await expect(ana.page.getByRole('radiogroup', { name: 'Language' })).toHaveCount(0)
 
@@ -73,7 +76,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   await expect(bo.page.getByRole('list', { name: '1 friend' }).getByRole('link', { name: 'Ana K' })).toBeVisible()
 
   // She leaves kipitrek: her kipitid account and her friends stay, and Bo sees her as not on kipitrek.
-  await ana.page.goto('/settings/account')
+  await ana.page.goto('/settings')
   await expect(ana.page.getByText(/^Leaving removes your hikes, .* Your localhost:\d+ account stays\. Your name, language and friends stay there too, for your other apps\.$/)).toBeVisible()
   await ana.page.getByRole('button', { name: 'Leave kipitrek' }).click()
   const leave = ana.page.getByRole('dialog', { name: 'Leave kipitrek?' })
@@ -88,7 +91,7 @@ test('friends, profile and leaving kipitrek go through kipitid', async ({ member
   const friends = bo.page.getByRole('list', { name: '1 friend' })
   await expect(friends.getByRole('link', { name: 'Ana K' })).toBeVisible()
   await expect(friends.getByText('Not on kipitrek yet')).toBeVisible()
-  await bo.page.getByLabel('Friend ID').fill(ana.id)
+  await bo.page.getByLabel('Their profile link').fill(ana.id)
   await expect(bo.page.getByRole('main').getByText('Not on kipitrek yet')).toHaveCount(2)
 })
 
@@ -118,7 +121,7 @@ test('who sees the hikes follows kipitid, until picked in kipitrek', async ({ me
   await expect(main.getByRole('radio', { name: 'Only me' })).toBeChecked()
 
   await main.getByRole('switch', { name: 'Same as kipitid (Friends)' }).click()
-  await expect(main.getByRole('radio')).toHaveCount(0)
+  await expect(main.getByRole('radio', { name: 'Only me' })).toHaveCount(0)
   await bo.page.reload()
   await expect(bo.page.getByText("Only Ana's friends can see their hikes.")).toBeVisible()
 })
@@ -139,7 +142,8 @@ test('pictures come from kipitid, and blocks go there', async ({ member, request
   await expect(bo.page.getByRole('heading', { name: 'Ana', level: 2 })).toBeVisible()
   await expect(bo.page.locator('img[src*="/picture"]')).toHaveCount(0)
 
-  await bo.page.getByRole('button', { name: 'Block' }).click()
+  await bo.page.getByRole('button', { name: 'Actions for Ana' }).click()
+  await bo.page.getByRole('menuitem', { name: 'Block' }).click()
   await bo.page.getByRole('alertdialog', { name: 'Block Ana?' }).getByRole('button', { name: 'Block' }).click()
   await expect(bo.page.getByText('You blocked Ana.')).toBeVisible()
   const blocks = async () => (await (await request.get(`${kipitidURL}/test/blocks`)).json()) as { blocker: string; blocked: string }[]
@@ -163,6 +167,6 @@ test('the admin pages send to kipitid for what is managed there', async ({ visit
   await page.waitForLoadState('networkidle') // as member does
 
   await page.goto('/admin')
-  await expect(page.getByRole('link', { name: /^Manage people at localhost:\d+$/ })).toHaveAttribute('href', `${kipitidURL}/admin`)
+  await expect(page.getByRole('link', { name: /^Manage people at localhost:\d+/ })).toHaveAttribute('href', `${kipitidURL}/admin`)
   expect((await request.post(`${kipitidURL}/test/delete`, { data: { subject: `sub-${email}` } })).ok()).toBeTruthy()
 })

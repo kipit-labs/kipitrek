@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { connectedURL } from '../playwright.config'
-import { expect, importGPX, openNav, test } from './fixtures'
+import { expect, importGPX, navTo, test } from './fixtures'
 
 /** Clicks the map at a place of its visible part, as fractions of the screen. */
 async function clickMap(page: Page, x: number, y: number) {
@@ -22,8 +22,7 @@ const point = (page: Page, n: number) => page.getByRole('button', { name: `Remov
 test('draw a route along paths and save it as a planned hike', async ({ page, account: _, phone }) => {
   await importGPX(page, 'track.gpx') // the map opens where one hikes
   await page.goto('/')
-  await openNav(page, phone)
-  await page.getByRole('link', { name: 'Plan', exact: true }).click()
+  await navTo(page, phone, 'Plan')
   await expect(page.getByText('Click the map where the route starts.')).toBeVisible()
 
   await firstClick(page, 1, 0.55, 0.2)
@@ -71,8 +70,7 @@ test('the route being drawn is kept until it is saved, cleared or signed out fro
   await expect(point(page, 2)).toBeVisible()
 
   // Another page, then a reload.
-  await openNav(page, phone)
-  await page.getByRole('link', { name: 'Hikes', exact: true }).click()
+  await navTo(page, phone, 'Hikes')
   await expect(page).toHaveURL(/\/hikes/)
   await page.goto('/plan')
   await expect(point(page, 2)).toBeVisible()

@@ -18,7 +18,8 @@ test('blocking someone hides you from each other until you unblock them', async 
   // From his profile, once confirmed: his hikes go at once, and the friendship.
   await page.goto(`/u/${id}`)
   await expect(page.getByRole('link', { name: his.name }).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Block' }).click()
+  await page.getByRole('button', { name: 'Actions for Bo' }).click()
+  await page.getByRole('menuitem', { name: 'Block' }).click()
   await page.getByRole('alertdialog', { name: 'Block Bo?' }).getByRole('button', { name: 'Block' }).click()
   await expect(page.getByText('Bo is blocked')).toBeVisible()
   await expect(page.getByText('You blocked Bo.')).toBeVisible()

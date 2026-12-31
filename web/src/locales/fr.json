@@ -29,48 +29,31 @@
     "friendRequests_other": "{{count}} demandes d'ami",
     "friendRequests_many": "{{count}} demandes d'ami",
     "profile": "Profil",
-    "settings": "Paramètres",
     "admin": "Administration",
-    "invites": "Invitations",
     "audit": "Journal d'audit",
-    "theme": "Thème",
-    "language": "Langue",
-    "logOut": "Se déconnecter",
-    "yourHikes": "Mes randonnées",
-    "social": "Social",
     "record": "Enregistrer",
     "recording": "Enregistrement en cours",
-    "plan": "Tracer"
-  },
-  "theme": {
-    "light": "Clair",
-    "lightDescription": "Toujours clair.",
-    "dark": "Sombre",
-    "darkDescription": "Toujours sombre.",
-    "system": "Système",
-    "systemDescription": "Suit le réglage de votre appareil."
+    "plan": "Tracer",
+    "account": "Compte",
+    "people": "Personnes",
+    "signOut": "Se déconnecter",
+    "main": "Principal",
+    "skip": "Aller au contenu",
+    "more": "Plus"
   },
   "settings": {
-    "title": "Paramètres",
-    "profile": "Profil",
-    "memberSince": "Membre depuis le {{date}}",
-    "visibilityLabel": "Visibilité du profil",
+    "visibilityLabel": "Qui voit vos randonnées",
     "visibilityUpdated": "Visibilité mise à jour",
     "visibilityFailed": "Impossible de mettre à jour la visibilité",
+    "exportDescription": "Téléchargez les fichiers GPX d'origine de toutes vos randonnées dans un zip. Les randonnées où vous êtes identifié restent à leur propriétaire.",
+    "exportButton": "Télécharger",
+    "theme": "Thème",
+    "data": "Vos données",
+    "language": "Langue",
     "private": "Privé",
     "friends": "Amis",
     "public": "Public",
-    "export": "Export",
-    "exportDescription": "Téléchargez les fichiers GPX d'origine de toutes vos randonnées dans un zip. Les randonnées où vous êtes identifié restent à leur propriétaire.",
-    "exportButton": "Télécharger mes randonnées",
-    "theme": "Thème",
-    "language": "Langue",
-    "sections": {
-      "profile": "Profil",
-      "security": "Sécurité",
-      "preferences": "Préférences",
-      "account": "Compte"
-    }
+    "exportHikes": "Vos randonnées"
   },
   "errors": {
     "duplicate": "Vous avez déjà cette randonnée.",
@@ -115,8 +98,6 @@
   "admin": {
     "hikeCount_one": "{{count}} randonnée",
     "hikeCount_other": "{{count}} randonnées",
-    "copied": "Copié",
-    "copy": "Copier",
     "hikeCount_many": "{{count}} randonnées",
     "atKipitid": "Les comptes qui se connectent avec {{provider}} ont leur mot de passe, leur second facteur et leurs droits d'administration là-bas. Les bannissements, déconnexions et suppressions faits ici ne valent que pour kipitrek.",
     "manageAtKipitid": "Gérer les personnes sur {{provider}}"
@@ -176,17 +157,14 @@
     "hide": "Masquer les commentaires"
   },
   "friends": {
-    "copyFailed": "Impossible de copier votre identifiant",
-    "yourId": "Votre identifiant d'ami",
-    "yourIdDescription": "Envoyez-le à un ami pour qu'il puisse vous ajouter.",
-    "ownId": "C'est votre propre identifiant.",
-    "idNotFound": "Aucun randonneur n'a cet identifiant.",
-    "lookupFailed": "Impossible de rechercher cet identifiant.",
-    "notAnId": "Ça ne ressemble pas à un identifiant d'ami.",
+    "ownId": "C'est votre propre profil.",
+    "lookupFailed": "Impossible de rechercher ce profil.",
+    "notAnId": "Ce n'est pas un lien de profil.",
     "addTitle": "Ajouter un ami",
-    "addDescription": "Collez l'identifiant d'ami qu'on vous a partagé.",
-    "idLabel": "Identifiant d'ami",
-    "idPlaceholder": "Collez un identifiant ou un lien de profil"
+    "addDescription": "Envoyez-lui le lien de votre profil, ou collez le sien.",
+    "idLabel": "Le lien de son profil",
+    "notFound": "Personne n'a ce lien de profil.",
+    "share": "Partager mon lien"
   },
   "profile": {
     "notFound": "Profil introuvable",

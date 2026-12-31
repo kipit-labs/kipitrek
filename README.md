@@ -58,7 +58,7 @@ Open http://localhost:8080, paste the setup token and create the admin account, 
 sets the token instead of the random one in the logs). Anyone may then sign up, confirming their email by a link that
 lands in Mailpit at http://localhost:8025; `REGISTRATION_ENABLED=false` makes the instance invite-only.
 
-The admin pages (`/admin`, from the account menu) list the members (searchable), show and end where each is signed in, delete accounts (an invite from 1.8.0 included), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
+The admin pages (`/admin`, under Admin in the sidebar, or More on a phone) list the members (searchable), show and end where each is signed in, delete accounts (an invite from 1.8.0 included), invite people (a link that works once, for 7 days, copied or emailed), hand out password reset links, ban
 people with a reason they see when they try to sign in, and make other members admins. They need a
 second factor from the last 15 minutes: an authenticator app (needs `SECRET_KEY`) or a passkey (needs `APP_URL` at a
 host name, over HTTPS or localhost). kipitrek logs an error at start when neither can be set up. `ADMIN_MFA=false` lets
@@ -83,7 +83,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
   Then set `ROUTER_URL=http://localhost:17777/brouter`, or `http://brouter:17777/brouter` from a container on the same
   network, and *Plan* shows in the menu.
 - **Email is optional.** Without `SMTP_HOST`, nothing is emailed and sign-ups don't confirm their email. Invites and password resets become links the admin copies from the admin pages. With it, a sign-up confirms its address by a link before the account exists, and "Forgot password?" mails a reset link. A mail server on another host or container must offer TLS (STARTTLS, or port 465), or nothing is sent and the log says why; `SMTP_INSECURE=true` sends in clear text anyway. The Docker Compose file sets it for its Mailpit only: with `SMTP_HOST_DOCKER` naming your own server, it is off until you set it.
-- **Changing the email.** Settings › Profile changes the address an account made here signs in with, after its password. With `SMTP_HOST`, a link goes to the new address; opened within an hour, signed in to that account, it makes the change and the old address is told. Without, the change is immediate. An account kipitid signs in changes it there. Admins can't change someone else's.
+- **Changing the email.** The account page changes the address an account made here signs in with, after its password. With `SMTP_HOST`, a link goes to the new address; opened within an hour, signed in to that account, it makes the change and the old address is told. Without, the change is immediate. An account kipitid signs in changes it there. Admins can't change someone else's.
 - **Behind a reverse proxy**, set `REAL_IP_HEADER` to the header it puts the client IP in and `TRUSTED_PROXIES` to the proxy's addresses. Rate limits and sessions then see real clients. The header is ignored on requests from anywhere else, so clients cannot fake it. Examples:
   - Cloudflare Tunnel into Kubernetes: `REAL_IP_HEADER=CF-Connecting-IP`, `TRUSTED_PROXIES=10.42.0.0/16` (the pod network).
   - nginx or Caddy on the same host: `REAL_IP_HEADER=X-Forwarded-For`, `TRUSTED_PROXIES=127.0.0.1,::1`.
@@ -109,7 +109,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     once; the sync is the only writer of `friendships` and `blocks`. kipitid unreachable is `503` `code: oidc_unavailable`, a
     refusal `502` `code: kipitid_refused`.
   - **The name and language** are edited on kipitid's account page, for every app, and come only from the sync:
-    Settings link there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404`
+    the account page links there (`<issuer>/account?from=<client id>`, which links back to kipitrek), and `PATCH /api/me` is `404`
     for them on an account kipitid signs in. An account made here and not linked keeps its own profile, and has no friend buttons (`404`), except to end a
     friendship from before, which kipitid doesn't hold (either side can). It can be blocked and block, here alone.
   - **Pictures** are added on kipitid's account page (kipitid 0.10.0, with its S3 storage set) and shown everywhere
@@ -120,7 +120,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     Off, or alone, it has its own; the map and chart colours always are.
   - **The first sync** pushes the friendships and blocks between accounts already signed in at kipitid, which kipitid merges,
     and gives them kipitid's name and language (a language kipitid has none of stays).
-  - **Who sees the hikes** is the same as at kipitid until the person picks something else in Settings, which kipitid
+  - **Who sees the hikes** is the same as at kipitid until the person picks something else on the account page, which kipitid
     isn't told and doesn't change; "Same as kipitid" goes back to following it. `users.visibility` is the one in force,
     `kipitid_visibility` the last one kipitid gave, and `visibility_from` whose choice it is: `kipitid`, `link` or `app`.
   - **Taking kipitid's profile never shows hikes to anyone new.** An account signed in before the first sync, or linked,
@@ -191,7 +191,7 @@ claude mcp add --transport http kipitrek https://trek.example.com/mcp
 ```
 
 Then run `/mcp` in Claude Code and pick kipitrek: your browser opens, you sign in if you aren't, and choose whether it
-may read, change, or both. Settings › Security lists the agents connected and disconnects them; one not used for 30
+may read, change, or both. The account page lists the agents connected and disconnects them; one not used for 30
 days, or a new password, disconnects them too. The agent must describe itself by a client ID metadata document, as
 Claude Code does.
 

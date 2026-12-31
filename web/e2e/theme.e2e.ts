@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, openAccount, test } from './fixtures'
 
 // No service worker: it would answer the request page.route changes.
 test.use({ serviceWorkers: 'block' })
@@ -21,4 +21,17 @@ test("the app wears kipitid's theme", async ({ page }) => {
   await expect(button).toHaveCSS('background-color', 'rgb(136, 192, 208)')
   await expect(button).toHaveCSS('color', 'rgb(22, 22, 26)')
   await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test("the account page's theme choice holds over the device's", async ({ page, account, phone }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await openAccount(page, phone, account.email)
+  const html = page.locator('html')
+  await expect(html).toHaveClass(/light/)
+  await page.getByRole('radio', { name: 'Dark' }).click()
+  await expect(html).toHaveClass(/dark/)
+  await page.reload()
+  await expect(html).toHaveClass(/dark/)
+  await page.getByRole('radio', { name: 'System' }).click()
+  await expect(html).toHaveClass(/light/)
 })

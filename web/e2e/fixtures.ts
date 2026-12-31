@@ -82,7 +82,7 @@ type Fixtures = {
   account: Account
   /** Opens a signed-out browser, offline like page, on baseURL (the project's by default). */
   visitor: (baseURL?: string) => Promise<Page>
-  /** Whether the project runs at phone size, where navigation hides behind the sidebar toggle. */
+  /** Whether the project runs at phone size, where navigation is a tab bar. */
   phone: boolean
 }
 
@@ -144,9 +144,27 @@ async function newContext(browser: Browser, baseURL?: string) {
   return context
 }
 
-/** Opens the app navigation: the sidebar on a phone, already there on a desktop. */
+/** Opens what the sidebar has: under More on a phone, already there on a desktop. */
 export async function openNav(page: Page, phone: boolean) {
-  if (phone) await page.getByRole('button', { name: 'Toggle sidebar' }).click()
+  if (phone) await page.getByRole('button', { name: 'More' }).click()
+}
+
+const tabs = ['Map', 'Hikes', 'Record', 'Activity']
+
+/** Goes to a page from the navigation: its tab or, on a phone, under More; the admin's are folded on a desktop. */
+export async function navTo(page: Page, phone: boolean, name: string) {
+  if (!tabs.includes(name)) await openNav(page, phone)
+  // The name, then its badge: "Friends (1 friend request)".
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(`^${name}( \\(|$)`) })
+  if (!phone && ['People', 'Audit log'].includes(name) && !(await link.isVisible())) await page.getByRole('button', { name: 'Admin', exact: true }).click()
+  await link.click()
+}
+
+/** Goes to the account, from the menu on the person's name. */
+export async function openAccount(page: Page, phone: boolean, email: string) {
+  await openNav(page, phone)
+  await page.getByRole('button', { name: email }).click()
+  await page.getByRole('menuitem', { name: 'Account' }).click()
 }
 
 /** Imports a GPX file through the API, faster than the UI when the import is not what is tested. */

@@ -6,7 +6,7 @@ test.use({ serviceWorkers: 'block' })
 test('sign out, a wrong password, and sign in again', async ({ page, account, phone }) => {
   await openNav(page, phone)
   await page.getByRole('button', { name: account.email }).click()
-  await page.getByRole('menuitem', { name: 'Log out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
 
   await page.getByLabel('Email').fill(account.email)
@@ -35,7 +35,7 @@ test('the language switch translates the page', async ({ visitor }) => {
 })
 
 // This server sends no email: the change is made at once. With one, TestAPIChangeEmail opens the link.
-test('an email changes from the settings', async ({ page, account }) => {
+test('an email changes from the account', async ({ page, account }) => {
   const email = `new-${account.email}`
   await page.goto('/settings')
   const dialog = page.getByRole('dialog', { name: 'Change email' })
@@ -89,7 +89,7 @@ test('a server with no account yet asks for its first admin', async ({ page }) =
 })
 
 test('deleting an account says what goes with it', async ({ page, account }) => {
-  await page.goto('/settings/account')
+  await page.goto('/settings')
   await expect(
     page.getByText('Deleting your account removes your hikes, tags, friends, kudos and comments for good. It cannot be undone.'),
   ).toBeVisible()

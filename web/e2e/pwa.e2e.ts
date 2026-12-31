@@ -1,8 +1,8 @@
 import { expect, test } from './fixtures'
 
-test('the settings invite to install the app', async ({ page, account: _, phone }) => {
+test('the account invites to install the app', async ({ page, account: _, phone }) => {
   await page.goto('/settings')
-  await expect(page.getByLabel('Name')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Change your name' })).toBeVisible()
   const card = page.getByRole('region', { name: 'Install the app' })
   if (phone) {
     // iPhone Safari has no install prompt: the card says how.
