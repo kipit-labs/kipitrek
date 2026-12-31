@@ -5,7 +5,7 @@ import { expect, importGPX, openNav, test } from './fixtures'
 /** The focus and the tab say the page called name, seen from its top. */
 async function arrived(page: Page, name: string, tab = name) {
   await expect(page.getByRole('heading', { level: 1, name, exact: true }).first()).toBeFocused()
-  await expect(page).toHaveTitle(`${tab} · kipitrek`)
+  await expect(page).toHaveTitle(`${tab}`)
   const scrolled = () => [document.scrollingElement!, ...document.querySelectorAll('main')].some((e) => e.scrollTop > 0 || e.scrollLeft > 0)
   expect(await page.evaluate(scrolled), `${name} is scrolled`).toBe(false)
 }
@@ -18,7 +18,7 @@ async function follow(page: Page, phone: boolean, name: string) {
 
 test('each page of the menu gets the focus on its heading and its name in the tab', async ({ page, account: _, phone }) => {
   await page.goto('/')
-  await expect(page).toHaveTitle('Map · kipitrek')
+  await expect(page).toHaveTitle('Map')
   for (const name of ['Stats', 'Calendar', 'Record', 'Map']) {
     await follow(page, phone, name)
     await arrived(page, name)
@@ -32,7 +32,7 @@ test('so do a hike, the page before it, and a part of the settings, in French to
   const hike = await importGPX(page, 'track.gpx')
   await page.request.patch('/api/me', { data: { language: 'fr' } })
   await page.goto('/hikes')
-  await expect(page).toHaveTitle('Randonnées · kipitrek')
+  await expect(page).toHaveTitle('Randonnées')
   await page.getByRole('link', { name: hike.name }).filter({ visible: true }).first().click()
   await arrived(page, hike.name)
   await page.goBack()
