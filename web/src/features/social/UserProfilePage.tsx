@@ -68,7 +68,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
   const card = useUserCard(user.id)
 
   function copyLink() {
-    navigator.clipboard.writeText(`${location.origin}/u/${user.id}`).then(
+    navigator.clipboard.writeText(`${location.origin}${import.meta.env.BASE_URL}u/${user.id}`).then(
       () => toast.success(t('profile.linkCopied')),
       () => toast.error(t('profile.copyFailed')),
     )

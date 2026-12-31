@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -20,9 +19,13 @@ func Open(ctx context.Context, dsn string) (*gorm.DB, error) {
 		TranslateError: true,
 		Logger:         logger.Default.LogMode(logger.Warn),
 	}
+	d, err := dialector(dsn)
+	if err != nil {
+		return nil, err
+	}
 	var lastErr error
 	for attempt := 1; attempt <= 10; attempt++ {
-		db, err := gorm.Open(postgres.Open(dsn), cfg)
+		db, err := gorm.Open(d, cfg)
 		if err == nil {
 			sqlDB, err := db.DB()
 			if err == nil {

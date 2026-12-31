@@ -147,6 +147,8 @@ export function UploadDialog() {
               </ul>
             )}
 
+            {import.meta.env.MODE === 'demo' && <p className="text-muted-foreground text-xs">{t('demo.upload')}</p>}
+
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={planned} onChange={(e) => setPlanned(e.target.checked)} className="accent-primary mt-0.5" />
               <span>

@@ -18,9 +18,10 @@ const transparentPNG = Buffer.from(
 )
 const cors = { 'access-control-allow-origin': '*' }
 
-async function offline(context: BrowserContext) {
+/** Answers the map's services for context. */
+export async function offline(context: BrowserContext) {
   await context.route(
-    (url) => url.hostname !== 'localhost',
+    (url) => url.hostname !== 'localhost' && url.protocol !== 'blob:', // a page's own files
     (route) => {
       const path = new URL(route.request().url()).pathname
       if (path.endsWith('style.json')) return route.fulfill({ headers: cors, contentType: 'application/json', body: emptyStyle })

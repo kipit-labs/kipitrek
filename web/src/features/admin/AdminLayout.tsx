@@ -27,6 +27,7 @@ export function AdminLayout() {
       <PageHeader crumbs={crumbs} />
       <main data-page-scroll className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-4 p-4">
+          {import.meta.env.MODE === 'demo' && <p className="text-sm font-medium">{t('demo.account')}</p>}
           {state?.kipitid && state.oidc && <AtKipitid issuer={state.oidc} />}
           <AdminGate>
             <Outlet />

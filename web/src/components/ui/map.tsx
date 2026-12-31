@@ -25,7 +25,7 @@ import i18n from "@/i18n";
 
 if (typeof window !== "undefined" && !MapLibreGL.getWorkerUrl()) {
   // Self-hosted: copied to public/ by the `copy-maplibre-worker` script.
-  MapLibreGL.setWorkerUrl("/maplibre-gl-worker.mjs");
+  MapLibreGL.setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 }
 
 const defaultStyles = {

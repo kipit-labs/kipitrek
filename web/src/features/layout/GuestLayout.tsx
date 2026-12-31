@@ -13,7 +13,7 @@ export function GuestLayout() {
     <div className="flex h-svh flex-col">
       <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
         {/* A full page load: the home page is served by the server, not the app. */}
-        <a href="/">
+        <a href={import.meta.env.BASE_URL}>
           <Logo className="text-lg" />
         </a>
         <div className="flex items-center gap-2">

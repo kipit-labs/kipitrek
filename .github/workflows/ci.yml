@@ -73,8 +73,6 @@ jobs:
       - run: pnpm test
       # Type-checks too (tsc -b).
       - run: pnpm build
-      # The public page fails when the home page no longer has what it replaces.
-      - run: pnpm pages
 
   ui:
     name: UI
@@ -115,6 +113,9 @@ jobs:
         env:
           DATABASE_URL: postgres://gpx:gpx@localhost:5432/gpx?sslmode=disable
         run: make e2e
+
+      # The website: its page still finds what it replaces on the home page, and its demo starts.
+      - run: make e2e-demo
 
       - uses: actions/upload-artifact@v7
         if: failure()

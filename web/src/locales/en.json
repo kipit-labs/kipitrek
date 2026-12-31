@@ -646,5 +646,18 @@
       "leaveDescription": "Leaving removes your hikes, tags, kudos and comments from kipitrek for good. Your {{name}} account stays.",
       "leaveConfirmHome": "This permanently deletes from kipitrek all your hikes and planned routes with their GPX files, your tags on friends' hikes, your kudos and comments, and those on your hikes. Your {{name}} account stays: delete it there to leave every app. You may have to sign in again at {{name}} first."
     }
+  },
+  "demo": {
+    "banner": "Demo with made-up hikes, kept in this tab: a reload starts it over.",
+    "install": "Install kipitrek",
+    "starting": "Getting the demo ready…",
+    "failed": "The demo couldn't start: {{error}}",
+    "unsupported": "this browser window doesn't allow service workers. Try outside private browsing.",
+    "stuck": "this browser is stuck on an earlier visit. Quit it, open it again and come back.",
+    "account": "In this demo, the account goes with the tab: no invite link, passkey or AI agent can reach it, and no email is sent.",
+    "passkeys": "Not in the demo: a passkey would stay on your device once this account is gone.",
+    "upload": "In the demo, your file stays in this tab. It gets no weather, and no summits but those of the made-up hikes: a real server looks them up online.",
+    "plan": "On your own server, you draw a route here by clicking on the map, and it follows the paths. That takes a BRouter server, which the demo doesn't have.",
+    "planned": "See the planned routes among the hikes"
   }
 }

@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://kipit-labs.github.io/kipitrek/">Website</a> ·
+  <a href="https://kipit-labs.github.io/kipitrek/demo/">Demo</a> ·
   <a href="#quick-start">Quick start</a>
 </p>
 
@@ -43,7 +44,7 @@
 - **Frontend**: React, Vite, TypeScript, shadcn/ui, [mapcn](https://mapcn.dev) (MapLibre)
 - The Go binary embeds the built frontend and serves it alongside the API.
 - `/hikes/{id}` pages of hikes anyone may see get their title and Open Graph tags filled in server-side, pointing at the hike's `card.png`, so shared links unfurl with a preview.
-- The home page (`web/home.html`, `web/src/home/`) is prerendered to static HTML at build time and served at `/` to signed-out visitors; signed-in users get the app there. `robots.txt` and `sitemap.xml` are generated from `APP_URL`. The [website](https://kipit-labs.github.io/kipitrek/) is the same page without the ways to sign in, published from `main` (`web/scripts/pages.mjs`).
+- The home page (`web/home.html`, `web/src/home/`) is prerendered to static HTML at build time and served at `/` to signed-out visitors; signed-in users get the app there. `robots.txt` and `sitemap.xml` are generated from `APP_URL`. The [website](https://kipit-labs.github.io/kipitrek/) is the same page without the ways to sign in, published from `main` (`web/scripts/pages.mjs`), with the demo (below).
 - The app is in English and French. UI strings live in `web/src/locales/{en,fr}.json` (react-i18next); a test fails when a key is missing from either catalog or used in code without existing. The choice is kept in a `lang` cookie and on the account (`users.language`), so it follows the user across devices; emails go out in it. The home page is prerendered once per language (`home.html`, `home.fr.html`) and served by that cookie, else `Accept-Language`. API errors carry a `code` (and `params`) the app translates; a Go test checks every code has a translation.
 
 ## Quick start
@@ -224,6 +225,7 @@ make test               # Go and frontend (vitest) unit tests
 make test-integration   # repository tests against the dev database
 make cover              # both, with coverage; fails under COVERAGE_FLOOR (what CI runs)
 make e2e                # UI tests in WebKit (iPhone size) and Chromium (desktop), in Playwright's Docker image
+make e2e-demo           # the website as published, its demo in WebKit, Chromium and Firefox
 make lint               # golangci-lint (gofmt, vet, layer rules), oxlint
 ```
 
@@ -243,6 +245,23 @@ Files stay under 500 lines (revive `file-length-limit`, oxlint `max-lines`), exc
 the vendored `web/src/components/ui/`.
 
 Releases: a `chore(release): X.Y.Z` PR bumping `VERSION`; merging it tags, publishes `ghcr.io/kipit-labs/kipitrek:X.Y.Z` and creates the GitHub release (`.github/workflows/release.yml`).
+
+### The demo
+
+The website's [demo](https://kipit-labs.github.io/kipitrek/demo/) is this same server built for WebAssembly, with
+PostgreSQL and PostGIS beside it ([PGlite](https://pglite.dev)), all in the visitor's tab (`make demo`,
+`cmd/kipitrek/demo_js.go`, `web/src/demo`). Its hikes are made up, on real paths, and entered through the API on each
+visit; a reload starts it over. The map's tiles, relief and fonts come from their usual services. The rest of what
+kipitrek asks online is off there: summits come from a short list, the weather is made up, and there is no route planner.
+
+About 23 MB to download. `web/scripts/demo-database.mjs` makes the database at build time, so nothing of PGlite or
+PostGIS is in this repository.
+
+kipitrek is MIT, but the demo publishes PostGIS, which is under the GNU General Public License, version 2 or later. Its
+licence and links to its source are published with it, in
+[licences.txt](https://kipit-labs.github.io/kipitrek/demo/licences.txt) (`web/vite.demo.config.ts`: change the links
+with the version of `@electric-sql/pglite-postgis`). The paths and summits are © OpenStreetMap contributors, under the
+[Open Database License](https://www.openstreetmap.org/copyright); the paths were drawn with BRouter.
 
 ## Architecture
 

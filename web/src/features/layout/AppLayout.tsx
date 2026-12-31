@@ -20,6 +20,7 @@ import {
 } from '@kipit-labs/kipitidy/sidebar'
 import { SidebarBrand } from '@kipit-labs/kipitidy/sidebar-brand'
 import { useConnections } from '@kipit-labs/social'
+import { DemoBanner } from '@/demo/DemoBanner'
 import { NavUser } from '@/features/account/NavUser'
 import { UploadDialog } from '@/features/hikes/UploadDialog'
 import { useAuthState } from '@/lib/auth'
@@ -82,7 +83,16 @@ export function AppLayout() {
 
       {/* The inset variant adds an m-2 margin from md up, so the height gives it back. */}
       <SidebarInset className="relative h-svh overflow-hidden md:h-[calc(100svh-1rem)]">
-        <Outlet />
+        {import.meta.env.MODE === 'demo' ? (
+          <div className="flex h-full flex-col">
+            <DemoBanner />
+            <div className="relative min-h-0 flex-1">
+              <Outlet />
+            </div>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </SidebarInset>
     </SidebarProvider>
   )
@@ -95,7 +105,7 @@ function ViewNav({ items }: { items: (typeof groups)[number]['items'] }) {
   const requests = useConnections().data?.incoming.length ?? 0
   const recording = useRecord((s) => s.status !== 'idle')
   const planner = useAuthState().data?.planner
-  const shown = items.filter(({ to }) => to !== '/plan' || planner)
+  const shown = items.filter(({ to }) => to !== '/plan' || planner || import.meta.env.MODE === 'demo')
 
   return (
     <SidebarMenu>
