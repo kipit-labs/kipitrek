@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@kipit-labs/kipitidy/button'
+import { Meta, MetaItem } from '@kipit-labs/kipitidy/meta'
 import { Skeleton } from '@kipit-labs/kipitidy/skeleton'
 import type { Hike } from '@/features/hikes/api'
 import { hikeColor } from '@/features/hikes/colors'
 import { useMe } from '@/lib/auth'
 import { FilterBar } from '@/features/hikes/FilterBar'
+import { HikeFacts } from '@/features/hikes/HikeFacts'
 import { HikeActionsMenu } from '@/features/hikes/HikeActionsMenu'
 import { filterHikes, useHikeFilters } from '@/features/hikes/filters'
 import { taggedBy } from '@/features/hikes/owner'
@@ -189,10 +191,10 @@ export function CalendarPage() {
 function MonthSummary({ count, distance, elevation }: { count: number; distance: number; elevation: number }) {
   const { t } = useTranslation()
   return (
-    <>
-      {t('admin.hikeCount', { count })}&emsp;{formatDistance(distance)}&emsp;
-      {t('hike.gainValue', { value: formatElevation(elevation) })}
-    </>
+    <Meta className="text-sm">
+      <MetaItem>{t('admin.hikeCount', { count })}</MetaItem>
+      <HikeFacts distanceM={distance} elevationGainM={elevation} />
+    </Meta>
   )
 }
 
@@ -247,10 +249,10 @@ function AgendaItem({ hike, color }: DatedHike) {
         <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{hike.name}</span>
-          <span className="text-muted-foreground block truncate text-xs tabular-nums">
-            {hikeDetails(hike).join('\u2003')}
-            {owner && `\u2003${t('calendar.taggedBy', { name: owner })}`}
-          </span>
+          <Meta className="tabular-nums">
+            <HikeFacts distanceM={hike.distanceM} elevationGainM={hike.elevationGainM} durationS={hike.durationS} />
+            {owner && <MetaItem>{t('calendar.taggedBy', { name: owner })}</MetaItem>}
+          </Meta>
         </span>
       </Link>
       <HikeActionsMenu hike={hike} />
