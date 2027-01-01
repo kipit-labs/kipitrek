@@ -9,8 +9,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/kipit-labs/kipitid/accounts v0.7.0
-	github.com/kipit-labs/kipitid/client v0.7.0
-	github.com/kipit-labs/kipitid/social v0.5.0
+	github.com/kipit-labs/kipitid/client v0.7.1-0.20261231212736-f0255455ecb4
+	github.com/kipit-labs/kipitid/social v0.6.0
 	github.com/kipit-labs/kipitidy/demo v0.28.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/muktihari/fit v0.28.8

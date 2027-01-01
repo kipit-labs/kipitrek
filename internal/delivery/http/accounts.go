@@ -19,13 +19,13 @@ import (
 )
 
 // publicRoutes are kipitrek's own routes reachable without a session, beside the accounts module's.
-var publicRoutes = []string{
+var publicRoutes = append([]string{
 	"GET /api/health",
 	// kipitid's poke says only "pull": anyone may send one (client.PokePath).
 	"POST " + client.PokePath,
 	"GET " + client.StartPath,
 	"GET " + client.CallbackPath, // the browser's sign-in cookie and the provider's code are the credential
-}
+}, worldRoutes...) // another app's server calls these, with a pass
 
 // optionalRoutes read the session when there is one: signed out, they show what anyone may see (a public hike, a
 // profile).

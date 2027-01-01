@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"github.com/kipit-labs/kipitrek/internal/delivery/http/middleware"
 	"github.com/kipit-labs/kipitrek/internal/domain"
 	"github.com/kipit-labs/kipitrek/internal/usecase/account"
+	"github.com/kipit-labs/kipitrek/internal/usecase/hike"
 )
 
 type Deps struct {
@@ -41,6 +43,10 @@ type Deps struct {
 	Kipitid bool
 	// Theme is the look to take from kipitid, zero for kipitrek's own; nil unless the provider is kipitid.
 	Theme func() client.Theme
+	// Person is the account here of kipitid's subject, and Planned the hikes, for other kipit apps (world.go). Person is
+	// nil unless the provider is kipitid, and an unknown subject accounts.ErrNotFound.
+	Person  func(ctx context.Context, subject string) (domain.User, error)
+	Planned *hike.Service
 	// Poke is kipitid saying its people changed; nil unless the provider is kipitid.
 	Poke http.HandlerFunc
 	// The account routes left out, as Accounts is set (accountshttp.Options).
@@ -92,6 +98,9 @@ func newRouter(d Deps) (*api, http.Handler) {
 	}
 	if d.Poke != nil {
 		handle("POST "+client.PokePath, d.Poke)
+	}
+	if a.oidc != nil && d.Person != nil {
+		a.mountWorld(handle)
 	}
 	a.mountAccounts(mux, d)
 

@@ -154,6 +154,11 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
   - kipitrek's bell leaves friend requests out: kipitid notifies.
+- **Other kipit apps.** Connected to kipitid, a kipit app such as kipitogether can read the hikes a person plans, once an
+  admin lets it at kipitid (Sign-in › Manage apps › "Use other apps": *See*). It asks with a pass, signed by kipitid for one
+  person, kipitrek and 5 minutes, and gets that person's own planned hikes alone: their route, heights and the time to walk
+  them at their pace. Hikes walked, and everyone else's, are never in reach, and nothing can be changed. An app that
+  shows a route to others, as a trip does, keeps its own copy: deleting the hike here doesn't take it back.
 - **Leaving kipitid.** One command takes kipitrek off kipitid and keeps everyone, with their hikes and friends. It asks
   kipitid nothing, so it works once kipitid is gone.
   1. Stop kipitrek and back up its database.
@@ -347,6 +352,9 @@ with kipitrek's sessions and error JSON; a malformed id there is a `404`.
 | | `/mcp`, `/.well-known/oauth-…` | the AI agents' tools (`delivery/mcp`), for an agent's token alone, and how agents get one (the accounts module's) |
 | | `/api/auth/…`, `/api/me/…`, `/api/invites/…`, `/api/admin/users…`, `/api/admin/invites…`, `/api/admin/groups`, `/api/admin/audit` | the accounts module's routes (`accountshttp`, see its `routes.go`): setup, sign-in, sign-up and its email check, resets, recovery, second factors, passkeys, sessions, invites, members, bans, the audit log (`/api/admin/audit`). JSON bodies need `Content-Type: application/json`. `routes_test.go` checks each one's access |
 | POST | `/api/kipitid/poke` | connected to kipitid only: `202`, and the app pulls kipitid's changes (once a second at most) |
+| GET | `/api/world/v1/app` | connected to kipitid only, as the rest of `/api/world/v1`: `{"app": "kipitrek"}`, for a kipit app that knows this one by its client id alone |
+| GET | `/api/world/v1/hikes` | with a pass of kipitid's as `Authorization: Bearer`, the person's planned hikes: `[{id, name, distanceM, elevationGainM, elevationLossM, maxEleM?, walkS, profile?}]`; `walkS` is the time to walk it at their pace, `profile` up to about 100 `[distance, height]` in meters (the first 20 hikes) |
+| GET | `/api/world/v1/hikes/{id}` | with a pass, one of them with its `track` too: segments of `[lon, lat]` or `[lon, lat, height]`, up to about 1,500 points. `404` when it isn't theirs, or is walked |
 | GET | `/api/auth/oidc/start` | `?next=/page`: sends the browser to the provider to sign in |
 | GET | `/api/auth/oidc/callback` | signs in or makes the account, then lands on `next`; the email of an account made here lands on `/link-account`; a failure on `/login?external_error=<code>`. Refused or expired sign-ins count against the network like failed password sign-ins (then `too_many_attempts`) |
 | PATCH | `/api/me` | `{name}` to set the display name (up to 80 characters, empty clears it), `{visibility}` to set who sees your hikes, null for the same as at kipitid (`404` when it hasn't said yet), `{language}`; name and language are `404` for an account kipitid signs in, edited at kipitid |
