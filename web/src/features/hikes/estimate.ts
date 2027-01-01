@@ -1,3 +1,5 @@
+// Other kipit apps get the same estimate from walkS (internal/usecase/hike/planned.go): keep the two alike.
+
 /** The ground covered around one gradient, in percent, and the time spent moving on it (0 without times). */
 export type PaceBucket = { gradient: number; distanceM: number; movingS: number }
 

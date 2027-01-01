@@ -207,6 +207,7 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 
 	a := &app{hikes: hikeSvc}
 	var poke http.HandlerFunc
+	var person func(ctx context.Context, subject string) (domain.User, error)
 	oidc := kipitid.Config{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
 		AppURL: cfg.AppURL, SecureCookies: cfg.CookieSecure, HTTPClient: providerHTTP}
 	if cfg.OIDCIssuer != "" {
@@ -229,6 +230,13 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		} else {
 			a.puller = c.Puller(people, postgres.SyncedFriendships{FriendshipRepository: friendships})
 			a.people = people
+			person = func(ctx context.Context, subject string) (domain.User, error) {
+				id, err := people.UserID(ctx, subject)
+				if err != nil {
+					return domain.User{}, err
+				}
+				return accountsRepo.GetUser(ctx, id)
+			}
 			friends, poke = kipitidFriends{a.puller.Friends(socialSvc), socialSvc, people}, a.puller.Poke
 			picture, theme = a.puller.Picture, a.puller.Theme
 			opts.Kipitid = kipitidWorld{a.puller, accountsRepo}
@@ -266,6 +274,8 @@ func wire(ctx context.Context, cfg *config.Config, db *gorm.DB, mailer accounts.
 		OIDC:           oidc,
 		Kipitid:        a.puller != nil,
 		Poke:           poke,
+		Person:         person,
+		Planned:        hikeSvc,
 		Theme:          theme,
 		LocalOff:       cfg.LocalLoginOff,
 		MailOff:        mailer == nil,

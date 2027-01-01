@@ -27,6 +27,7 @@ const (
 	user                 // signed in
 	admin                // signed in as an admin past their second factor
 	agent                // an AI agent's token alone: a session is no way in
+	pass                 // another kipit app's server, with a pass kipitid signed for someone: a session is no way in
 )
 
 // routeAccess is the security contract of kipitrek's own routes: each declares who may call it. A new route fails
@@ -37,6 +38,10 @@ var routeAccess = map[string]access{
 	"GET /api/auth/oidc/start":    public,
 	"GET /api/auth/oidc/callback": public, // the browser's sign-in cookie and the provider's code are the credential
 	"POST /api/kipitid/poke":      public, // kipitid saying "pull": it carries nothing, and pulls once a second at most
+
+	"GET /api/world/v1/app":        public,
+	"GET /api/world/v1/hikes":      pass,
+	"GET /api/world/v1/hikes/{id}": pass,
 
 	"GET /api/hikes/{id}":              public,
 	"GET /api/hikes/{id}/profile":      public,
@@ -134,7 +139,7 @@ func fullRouter(t *testing.T) (*api, http.Handler) {
 	t.Helper()
 	issuer := "http://127.0.0.1:1"
 	svc := fakeAccounts(t, &accounts.Provider{Name: "id", Issuer: issuer}, map[string][]string{"user": nil, "admin": {accounts.GroupAdmin}})
-	return newRouter(Deps{Accounts: svc, Routes: handler.NewRouteHandler(nil), Poke: func(http.ResponseWriter, *http.Request) {}, MCP: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
+	return newRouter(Deps{Accounts: svc, Routes: handler.NewRouteHandler(nil), Person: func(context.Context, string) (domain.User, error) { return domain.User{}, accounts.ErrNotFound }, Poke: func(http.ResponseWriter, *http.Request) {}, MCP: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}),
 		OIDC: client.Config{Issuer: issuer, ClientID: "kipitrek", ClientSecret: "s", AppURL: "http://localhost"}})
 }
 
@@ -205,13 +210,13 @@ func TestRoutesRejectWhoMayNotCallThem(t *testing.T) {
 		}
 		acc, _ := accessOf(t, a, r)
 		switch acc {
-		case user, agent:
+		case user, agent, pass:
 			for _, s := range []string{"", "expired"} {
 				if got := call(s); got != http.StatusUnauthorized {
 					t.Errorf("%s with session %q: %d, want 401", r, s, got)
 				}
 			}
-			if got := call("user"); acc == agent && got != http.StatusUnauthorized {
+			if got := call("user"); acc != user && got != http.StatusUnauthorized {
 				t.Errorf("%s with a person's session: %d, want 401", r, got)
 			}
 		case admin:
