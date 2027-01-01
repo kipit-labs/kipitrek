@@ -12,7 +12,8 @@ the architecture, data model, API and configuration: keep it current with every 
   hikes. A tool never answers with a track or coordinates; one that writes needs the `write` scope; none imports, deletes
   or touches accounts. Letting agents in is the accounts module's.
 - `/api/world/v1/` (`delivery/http/world.go`) answers other kipit apps' servers: kipitid's pass is the only credential, and
-  it reads the person's own planned hikes, nothing walked and nobody else's.
+  it reads the person's own hikes, planned, or recorded between two times, and nobody else's. The app asking shares one
+  only when its owner says so.
 - Interfaces only where the code meets the outside (database, mail, HTTP APIs, files, clock when it matters), declared
   by the side that uses them. No interface for code with one implementation inside the app.
 - Files stay under 500 lines (revive, oxlint); split by concern, not by size. `web/src/components/ui/` is vendored

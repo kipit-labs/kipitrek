@@ -42,6 +42,8 @@ var routeAccess = map[string]access{
 	"GET /api/world/v1/app":        public,
 	"GET /api/world/v1/hikes":      pass,
 	"GET /api/world/v1/hikes/{id}": pass,
+	"GET /api/world/v1/walks":      pass,
+	"GET /api/world/v1/walks/{id}": pass,
 
 	"GET /api/hikes/{id}":              public,
 	"GET /api/hikes/{id}/profile":      public,

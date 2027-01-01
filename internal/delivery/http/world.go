@@ -17,7 +17,8 @@ import (
 )
 
 // The routes other kipit apps call, server to server, as a person: a pass kipitid signed for them is the credential
-// (client.VerifyPass), a session is none. They read the hikes that person plans, and nothing else.
+// (client.VerifyPass), a session is none. They read the hikes that person plans, and
+// those they recorded (world_walks.go).
 const (
 	// worldApp says which app this is, to one that knows only its client id, which the operator picked.
 	worldApp   = "GET /api/world/v1/app"
@@ -25,7 +26,7 @@ const (
 	worldHike  = "GET /api/world/v1/hikes/{id}"
 )
 
-var worldRoutes = []string{worldApp, worldHikes, worldHike}
+var worldRoutes = []string{worldApp, worldHikes, worldHike, worldWalks, worldWalk}
 
 // plannedHike is a hike someone plans. Near is the middle of where it goes, [lon, lat], for the sun there. Profile is [distance, height] in meters, Track its segments as [lon, lat] or
 // [lon, lat, height].
@@ -68,6 +69,7 @@ func (a *api) mountWorld(handle func(string, http.HandlerFunc)) {
 		answer(w, toPlanned(p))
 		return nil
 	}))
+	a.mountWorldWalks(handle)
 }
 
 func answer(w http.ResponseWriter, v any) {
