@@ -7,6 +7,7 @@ package main
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	kipitid "github.com/kipit-labs/kipitid/client"
 	"github.com/kipit-labs/kipitid/client/clienttest"
@@ -98,4 +99,54 @@ type plannedJSON struct {
 	Near                             [2]float64
 	Profile                          [][2]float64
 	Track                            [][][]float64
+}
+
+type walkedJSON struct {
+	ID, Name             string
+	StartedAt            time.Time
+	DurationS, DistanceM float64
+	Track                [][][4]float64
+}
+
+func TestAPIWorldWalks(t *testing.T) {
+	a, k := connected(t)
+	ana, bo := person(k, "Ana"), person(k, "Bo")
+	a.sync(t)
+	here := a.join(t, k, ana)
+	walked := here.upload("track.gpx", "")
+	plan := here.upload("route.gpx", "?planned=true")
+	untimed := here.upload("no_time_no_ele.gpx", "")
+
+	const day = "/api/world/v1/walks?from=2026-07-01T00:00:00Z&to=2026-07-02T00:00:00Z"
+	start := time.Date(2026, 7, 1, 8, 0, 0, 0, time.UTC)
+	var list []walkedJSON
+	a.as(t, k, ana).do(http.MethodGet, day, nil, &list, http.StatusOK)
+	if len(list) != 1 || list[0].ID != walked.ID || list[0].Name != "Col de la Croix" || !list[0].StartedAt.Equal(start) || list[0].DurationS != 7200 || list[0].Track != nil {
+		t.Fatalf("walks %+v", list)
+	}
+	a.as(t, k, ana).do(http.MethodGet, "/api/world/v1/walks?from=2026-07-02T00:00:00Z&to=2026-07-03T00:00:00Z", nil, &list, http.StatusOK)
+	if len(list) != 0 {
+		t.Errorf("another day's %+v", list)
+	}
+	for _, q := range []string{"", "?from=2026-07-01T00:00:00Z", "?from=yesterday&to=today"} {
+		a.as(t, k, ana).do(http.MethodGet, "/api/world/v1/walks"+q, nil, nil, http.StatusBadRequest)
+	}
+
+	var one walkedJSON
+	a.as(t, k, ana).do(http.MethodGet, "/api/world/v1/walks/"+walked.ID, nil, &one, http.StatusOK)
+	if len(one.Track) != 2 || len(one.Track[0]) != 3 || one.Track[0][0] != [4]float64{6.8, 45.9, 0, 0} || one.Track[0][1][2] != 1800 || one.Track[1][2][2] != 7200 ||
+		one.Track[1][2][3] <= one.Track[1][1][3] {
+		t.Errorf("track %+v", one.Track)
+	}
+
+	// Nobody else's, and none without times.
+	for _, id := range []string{plan.ID, untimed.ID, "nothing"} {
+		a.as(t, k, ana).do(http.MethodGet, "/api/world/v1/walks/"+id, nil, nil, http.StatusNotFound)
+	}
+	a.join(t, k, bo)
+	a.as(t, k, bo).do(http.MethodGet, "/api/world/v1/walks/"+walked.ID, nil, nil, http.StatusNotFound)
+	a.as(t, k, bo).do(http.MethodGet, day, nil, &list, http.StatusOK)
+	if len(list) != 0 {
+		t.Errorf("bo's %+v", list)
+	}
 }
