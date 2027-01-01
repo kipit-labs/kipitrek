@@ -46,7 +46,7 @@ func TestAPIWorldPlannedHikes(t *testing.T) {
 	}
 	byID := map[string]plannedJSON{list[0].ID: list[0], list[1].ID: list[1]}
 	if got := byID[plan.ID]; got.Name != "Planned route" || got.DistanceM != plan.DistanceM || got.WalkS < 900 || got.WalkS > 3600 ||
-		got.ElevationGainM != 60 || got.MaxEleM == nil || *got.MaxEleM != 260 || len(got.Profile) != 2 || got.Profile[1][1] != 260 || got.Track != nil {
+		got.ElevationGainM != 60 || got.MaxEleM == nil || *got.MaxEleM != 260 || len(got.Profile) != 2 || got.Profile[1][1] != 260 || got.Near != [2]float64{5.405, 43.505} || got.Track != nil {
 		t.Errorf("listed %+v", got)
 	}
 	if got := byID[flat.ID]; got.Profile != nil || got.MaxEleM != nil || got.WalkS == 0 {
@@ -95,6 +95,7 @@ type plannedJSON struct {
 	ID, Name                         string
 	DistanceM, ElevationGainM, WalkS float64
 	MaxEleM                          *float64
+	Near                             [2]float64
 	Profile                          [][2]float64
 	Track                            [][][]float64
 }
