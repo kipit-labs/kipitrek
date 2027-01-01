@@ -27,7 +27,7 @@ const (
 
 var worldRoutes = []string{worldApp, worldHikes, worldHike}
 
-// plannedHike is a hike someone plans. Profile is [distance, height] in meters, Track its segments as [lon, lat] or
+// plannedHike is a hike someone plans. Near is the middle of where it goes, [lon, lat], for the sun there. Profile is [distance, height] in meters, Track its segments as [lon, lat] or
 // [lon, lat, height].
 type plannedHike struct {
 	ID             uuid.UUID     `json:"id"`
@@ -37,6 +37,7 @@ type plannedHike struct {
 	ElevationLossM float64       `json:"elevationLossM"`
 	MaxEleM        *float64      `json:"maxEleM,omitempty"`
 	WalkS          float64       `json:"walkS"`
+	Near           [2]float64    `json:"near"`
 	Profile        [][2]float64  `json:"profile,omitempty"`
 	Track          [][][]float64 `json:"track,omitempty"`
 }
@@ -112,7 +113,8 @@ func (a *api) passHolder(r *http.Request) (uuid.UUID, error) {
 
 func toPlanned(p hike.PlannedRoute) plannedHike {
 	out := plannedHike{ID: p.ID, Name: p.Name, DistanceM: p.DistanceM, ElevationGainM: p.ElevationGainM,
-		ElevationLossM: p.ElevationLossM, MaxEleM: p.MaxEleM, WalkS: math.Round(p.WalkS)}
+		ElevationLossM: p.ElevationLossM, MaxEleM: p.MaxEleM, WalkS: math.Round(p.WalkS),
+		Near: [2]float64{round((p.Bounds.MinLon+p.Bounds.MaxLon)/2, 1e5), round((p.Bounds.MinLat+p.Bounds.MaxLat)/2, 1e5)}}
 	for _, pt := range p.Sketch {
 		out.Profile = append(out.Profile, [2]float64{math.Round(pt.DistM), math.Round(*pt.Ele)})
 	}
