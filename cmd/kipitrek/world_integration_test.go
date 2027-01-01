@@ -23,7 +23,7 @@ func (a *testApp) passed(t *testing.T, token string) *client {
 
 func (a *testApp) as(t *testing.T, k *clienttest.Kipitid, u kipitid.User) *client {
 	t.Helper()
-	return a.passed(t, k.PassFrom("kipitogether", u.Subject, false))
+	return a.passed(t, k.PassFrom("kipitrip", u.Subject, false))
 }
 
 func TestAPIWorldPlannedHikes(t *testing.T) {
@@ -78,7 +78,7 @@ func TestAPIWorldRefuses(t *testing.T) {
 	a.join(t, k, ana)
 	const path = "/api/world/v1/hikes"
 	a.as(t, k, ana).do(http.MethodGet, path, nil, nil, http.StatusOK)
-	for name, token := range map[string]string{"nobody": k.PassFrom("kipitogether", "sub-nobody", false), "not a pass": "x.y.z", "empty": ""} {
+	for name, token := range map[string]string{"nobody": k.PassFrom("kipitrip", "sub-nobody", false), "not a pass": "x.y.z", "empty": ""} {
 		if code := a.passed(t, token).errorCode(http.MethodGet, path, nil, http.StatusUnauthorized); code != "unauthorized" {
 			t.Errorf("%s: %q", name, code)
 		}
