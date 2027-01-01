@@ -154,7 +154,7 @@ sign-in stays): `AUDIT_RETENTION_DAYS` changes it, `0` keeps them for ever.
     accounts made here and not linked go). Deleting the account is done at kipitid,
     for every app.
   - kipitrek's bell leaves friend requests out: kipitid notifies.
-- **Other kipit apps.** Connected to kipitid, a kipit app such as kipitogether can read the hikes a person plans, once an
+- **Other kipit apps.** Connected to kipitid, a kipit app such as kipitrip can read the hikes a person plans, once an
   admin lets it at kipitid (Sign-in › Manage apps › "Use other apps": *See*). It asks with a pass, signed by kipitid for one
   person, kipitrek and 5 minutes, and gets that person's own planned hikes alone: their route, heights and the time to walk
   them at their pace. Hikes walked, and everyone else's, are never in reach, and nothing can be changed. An app that
